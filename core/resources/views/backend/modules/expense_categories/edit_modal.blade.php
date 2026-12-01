@@ -39,6 +39,17 @@
 
 
 
+            <div class="col-12 mb-16">
+                <label class="form-label text-sm mb-4">Requires Location / Route?</label>
+                <div class="form-switch switch-purple d-flex align-items-center gap-3">
+                    <input type="hidden" name="requires_location" value="0">
+                    <input class="form-check-input" type="checkbox" name="requires_location" value="1" id="categoryRequiresLocation"
+                        {{ (int) ($expenseCategory->requires_location ?? 0) === 1 ? 'checked' : '' }}>
+                    <label class="form-check-label text-sm" for="categoryRequiresLocation">Yes, this expense requires From &amp; To Location (e.g. Travel / TA)</label>
+                </div>
+                <div class="invalid-feedback d-block requires_location-error" style="display:none"></div>
+            </div>
+
             <div class="col-12 mb-8">
                 <label class="form-label text-sm mb-8">Active?</label>
                 <div class="form-switch switch-purple d-flex align-items-center gap-3">
@@ -90,13 +101,13 @@
     };
 
 
-    @if (!empty($paymentType->image))
+    @if (!empty($expenseCategory->image))
 
 
         // Add it manually
         $("#icon").append(
             '<div class="img_" style="position:relative; display:inline-block; margin:5px;">' +
-            '<img src="{{ image($paymentType->image) }}" class="img-responsive" style="height:200px; width:auto;">' +
+            '<img src="{{ image($expenseCategory->image) }}" class="img-responsive" style="height:200px; width:auto;">' +
             '</div>'
         );
     @endif

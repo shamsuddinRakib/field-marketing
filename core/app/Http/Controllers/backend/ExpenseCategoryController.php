@@ -6,18 +6,48 @@ use App\Models\backend\ExpenseCategory;
 use App\Support\BranchScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class ExpenseCategoryController extends Controller
 {
+    private function ensureRequiresLocationColumnExists(): void
+    {
+        if (Schema::hasTable('expense_categories')) {
+            if (!Schema::hasColumn('expense_categories', 'requires_location')) {
+                Schema::table('expense_categories', function ($table) {
+                    $table->boolean('requires_location')->default(0)->after('is_active');
+                });
+            }
+
+            static $synced = false;
+            if (!$synced) {
+                $hasAny = DB::table('expense_categories')->where('requires_location', 1)->exists();
+                if (!$hasAny) {
+                    DB::table('expense_categories')
+                        ->where(function ($q) {
+                            $q->where('name', 'like', '%Transport%')
+                              ->orWhere('name', 'like', '%TA%')
+                              ->orWhere('name', 'like', '%Travel%')
+                              ->orWhere('name', 'like', '%Conveyance%');
+                        })
+                        ->update(['requires_location' => 1]);
+                }
+                $synced = true;
+            }
+        }
+    }
+
     public function index()
     {
+        $this->ensureRequiresLocationColumnExists();
         return view('backend.modules.expense_categories.index');
     }
 
     public function listAjax(Request $request)
     {
-        $columns   = ['id', 'name', 'slug', 'image', 'is_active'];
+        $this->ensureRequiresLocationColumnExists();
+        $columns   = ['id', 'name', 'slug', 'image', 'requires_location', 'is_active'];
         $draw      = (int) $request->input('draw');
         $start     = (int) $request->input('start', 0);
         $length    = (int) $request->input('length', 10);
@@ -28,7 +58,7 @@ class ExpenseCategoryController extends Controller
         $branchId  = current_branch_id();
 
         $base = ExpenseCategory::query()
-            ->select(['id', 'branch_id', 'name', 'slug', 'image', 'is_active']);
+            ->select(['id', 'branch_id', 'name', 'slug', 'image', 'requires_location', 'is_active']);
 
         if (! $branchAll && $branchId) {
             $base->where(function ($query) use ($branchId) {
@@ -57,7 +87,16 @@ class ExpenseCategoryController extends Controller
 
         $data = [];
         foreach ($rows as $b) {
-            $nameCol = '<strong>' . e($b->name) . '</strong>';
+            $locationBadge = $b->requires_location
+                ? '<span class="badge text-2xs px-8 py-2 radius-4 bg-success-focus text-success-main border border-success-200 fw-semibold">Allow</span>'
+                : '<span class="badge text-2xs px-8 py-2 radius-4 bg-neutral-200 text-neutral-600 border border-neutral-300 fw-semibold">N/A</span>';
+
+            $nameCol = '<div>
+                <strong class="text-dark">' . e($b->name) . '</strong>
+                <div class="text-xs text-muted mt-1 d-flex align-items-center gap-1">
+                    <span>Location:</span> ' . $locationBadge . '
+                </div>
+            </div>';
 
             $active = $b->is_active
                 ? '<span class="badge text-sm fw-semibold bg-dark-success-gradient px-20 py-9 radius-4 text-white">Active</span>'
@@ -68,8 +107,8 @@ class ExpenseCategoryController extends Controller
                     bg-success-focus text-success-main AjaxModal"
                     data-ajax-modal="' . route('expenseCategories.edit', $b->id) . '"
                     data-size="lg"
-                    data-onload="PaymentTypeIndex.onLoad"
-                    data-onsuccess="PaymentTypeIndex.onSaved"
+                    data-onload="CategoryIndex.onLoad"
+                    data-onsuccess="CategoryIndex.onSaved"
                     title="Edit">
                     <iconify-icon icon="lucide:edit"></iconify-icon>
                 </a>
@@ -104,22 +143,13 @@ class ExpenseCategoryController extends Controller
 
     public function createModal()
     {
-       
+        $this->ensureRequiresLocationColumnExists();
         return view('backend.modules.expense_categories.create_modal'); // partial only
     }
 
     public function store(Request $req)
     {
-        // $branchId  = current_branch_id();
-        // $branchAll = BranchScope::isAll();
-
-        // if ($branchAll || ! $branchId) {
-        //     return response()->json([
-        //         'ok'  => false,
-        //         'msg' => 'Please select a specific branch first',
-        //     ], 422);
-        // }
-
+        $this->ensureRequiresLocationColumnExists();
         $data = $req->validate([
             'name'             => [
                 'required',
@@ -134,6 +164,7 @@ class ExpenseCategoryController extends Controller
                
             ],
             'image'             => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
+            'requires_location' => ['nullable', 'boolean'],
             'is_active'        => ['required', 'integer'],
 
         ]);
@@ -142,18 +173,20 @@ class ExpenseCategoryController extends Controller
 
         $expenseCategory = ExpenseCategory::create([
             // 'branch_id'        => $branchId,
-            'name'             => ucwords($data['name']),
-            'slug'             => $data['slug'],
+            'name'              => ucwords($data['name']),
+            'slug'              => $data['slug'],
             'image'             => $iconPath,
-            'is_active'        => $data['is_active'] ?? null,
+            'requires_location' => !empty($data['requires_location']) ? 1 : 0,
+            'is_active'         => $data['is_active'] ?? null,
 
         ]);
 
-        return response()->json(['ok' => true, 'msg' => 'Expense created', 'id' => $expenseCategory->id]);
+        return response()->json(['ok' => true, 'msg' => 'Expense category created', 'id' => $expenseCategory->id]);
     }
 
     public function editModal(ExpenseCategory $expenseCategory)
     {
+        $this->ensureRequiresLocationColumnExists();
         $this->ensureCategoryAccess($expenseCategory);
 
         return view('backend.modules.expense_categories.edit_modal', compact('expenseCategory'));
@@ -163,6 +196,7 @@ class ExpenseCategoryController extends Controller
    
     public function update(Request $req, ExpenseCategory $expenseCategory)
     {
+        $this->ensureRequiresLocationColumnExists();
         $this->ensureCategoryAccess($expenseCategory);
         $branchId = $expenseCategory->branch_id ?? current_branch_id();
 
@@ -184,6 +218,7 @@ class ExpenseCategoryController extends Controller
                     ->ignore($expenseCategory->id),
             ],
             'image'             => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
+            'requires_location' => ['nullable', 'boolean'],
             'is_active'        => ['required', 'integer'],
         ]);
 
@@ -199,13 +234,14 @@ class ExpenseCategoryController extends Controller
         }
 
 
-        $expenseCategory->name             = ucwords($data['name']);
-        $expenseCategory->slug             = $data['slug'];
-        $expenseCategory->is_active        = $data['is_active'];
+        $expenseCategory->name              = ucwords($data['name']);
+        $expenseCategory->slug              = $data['slug'];
+        $expenseCategory->requires_location = !empty($data['requires_location']) ? 1 : 0;
+        $expenseCategory->is_active         = $data['is_active'];
 
         $expenseCategory->save();
 
-        return response()->json(['ok' => true, 'msg' => 'PaymentType updated']);
+        return response()->json(['ok' => true, 'msg' => 'Expense category updated']);
     }
 
     public function destroy(ExpenseCategory $expenseCategory)
@@ -234,6 +270,7 @@ class ExpenseCategoryController extends Controller
 
     public function select2(Request $r)
     {
+        $this->ensureRequiresLocationColumnExists();
         $q         = trim($r->input('q', ''));
         $branchAll = BranchScope::isAll();
         $branchId  = current_branch_id();
@@ -256,13 +293,14 @@ class ExpenseCategoryController extends Controller
         }
 
         $items = $base->orderBy('id')->orderBy('name')
-                      ->limit(20)->get(['id','name']);
+                      ->limit(20)->get(['id', 'name', 'requires_location']);
 
 
         return response()->json([
             'results' => $items->map(fn($t)=>[
-                'id'   => $t->id,
-                'text' => $t->name 
+                'id'                => $t->id,
+                'text'              => $t->name,
+                'requires_location' => (bool) ($t->requires_location ?? false),
             ])
         ]);
     }

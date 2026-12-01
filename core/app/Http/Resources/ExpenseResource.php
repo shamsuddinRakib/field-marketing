@@ -41,17 +41,20 @@ class ExpenseResource extends JsonResource
 
             'items' => $this->whenLoaded('items', function () {
                 return $this->items->map(function ($item) {
+                    $categoryRequiresLocation = $item->category ? (bool) ($item->category->requires_location ?? false) : (!empty($item->from_location) || !empty($item->to_location));
+
                     return [
                         'id'                  => $item->id,
                         'expense_category_id' => $item->expense_category_id,
-                        'from_location'       => $item->from_location,
-                        'to_location'         => $item->to_location,
+                        'from_location'       => $categoryRequiresLocation ? $item->from_location : null,
+                        'to_location'         => $categoryRequiresLocation ? $item->to_location : null,
                         'description'         => $item->description,
                         'amount'              => (float) $item->amount,
 
                         'category' => $item->category ? [
-                            'id'   => $item->category->id,
-                            'name' => $item->category->name,
+                            'id'                => $item->category->id,
+                            'name'              => $item->category->name,
+                            'requires_location' => (bool) ($item->category->requires_location ?? false),
                         ] : null,
                     ];
                 });

@@ -7,9 +7,14 @@ use App\Http\Resources\BookRequestResource;
 use App\Http\Resources\SpotSaleResource;
 use App\Models\backend\BookRequest;
 use App\Models\backend\DailyVisit;
+use App\Models\backend\AssignSpecimen;
+use App\Models\backend\CurrentFund;
 use App\Models\backend\Expense;
+use App\Models\backend\SaleDeposit;
 use App\Models\backend\SpotSale;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class DashboardController extends Controller
 {
@@ -152,13 +157,26 @@ class DashboardController extends Controller
             return $query;
         };
 
-        // 1. Total visits
-        $visitQuery = DailyVisit::where('user_id', $userId);
+        // 1. Total visits (counted from assign_specimens with fallback to daily_visits)
+        $specimenVisitQuery = AssignSpecimen::where('user_id', $userId);
+        if ($request->filled('date')) {
+            $specimenVisitQuery->whereRaw('COALESCE(visit_date, DATE(created_at)) = ?', [$request->date]);
+        } elseif ($request->filled('from_date') && $request->filled('to_date')) {
+            $specimenVisitQuery->whereRaw('COALESCE(visit_date, DATE(created_at)) BETWEEN ? AND ?', [$request->from_date, $request->to_date]);
+        } else {
+            $specimenVisitQuery->whereRaw('COALESCE(visit_date, DATE(created_at)) = ?', [$today]);
+        }
+        $specimenVisitCount = $specimenVisitQuery->count();
 
-        $totalVisit = $applyDateFilter(
-            $visitQuery,
-            'visit_date'
-        )->count();
+        if ($specimenVisitCount > 0) {
+            $totalVisit = $specimenVisitCount;
+        } else {
+            $visitQuery = DailyVisit::where('user_id', $userId);
+            $totalVisit = $applyDateFilter(
+                $visitQuery,
+                'visit_date'
+            )->count();
+        }
 
         // 2. Total posted expenses (matching ExpenseController query scope)
         $expenseQuery = Expense::where(function ($q) use ($userId) {
@@ -245,7 +263,15 @@ class DashboardController extends Controller
             ->latest()
             ->get();
 
-        // 5. Response
+        // 5. Fund & Spot Sale Balances
+        $currentFundBalance = (float) (CurrentFund::where('user_id', $userId)->value('balance') ?? 0.0);
+        $totalSpotSaleAmount = (float) SpotSale::where('user_id', $userId)->where('status', 'approved')->sum('total');
+        $totalSpotSaleDeposited = Schema::hasTable('sale_amount_deposits')
+            ? (float) DB::table('sale_amount_deposits')->where('user_id', $userId)->where('status', 'approved')->sum('amount')
+            : 0.0;
+        $currentSpotSaleCash = max(0.0, round($totalSpotSaleAmount - $totalSpotSaleDeposited, 2));
+
+        // 6. Response
         return response()->json([
             'success' => true,
             'message' => 'Dashboard data fetched successfully.',
@@ -262,6 +288,11 @@ class DashboardController extends Controller
 
                 'total_visit' => $totalVisit,
                 'total_expense' => (float) $totalExpense,
+
+                'current_fund_balance'      => $currentFundBalance,
+                'total_spot_sale_amount'    => $totalSpotSaleAmount,
+                'total_spot_sale_deposited' => $totalSpotSaleDeposited,
+                'current_spot_sale_amount'  => $currentSpotSaleCash,
 
                 'total_book_requests' => $totalBookRequests,
                 'pending_book_requests' => $pendingBookRequestCount,

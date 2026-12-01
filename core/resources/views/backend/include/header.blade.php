@@ -76,46 +76,41 @@
         #AjaxModal table.items-table-fixed .select2-container { width: 100% !important; }
 
         /* === Modern Select2 Multiple Styling to match Single Select === */
+        select.select2-hidden-accessible {
+            position: absolute !important;
+            width: 1px !important;
+            height: 1px !important;
+            padding: 0 !important;
+            margin: -1px !important;
+            overflow: hidden !important;
+            clip: rect(0, 0, 0, 0) !important;
+            white-space: nowrap !important;
+            border: 0 !important;
+        }
         .select2-container--default .select2-selection--multiple {
-            min-height: 44px !important;
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 5px !important;
+            min-height: 42px !important;
             height: auto !important;
             border: 1px solid #d1d5db !important;
             border-radius: 8px !important;
-            padding: 4px 48px 4px 10px !important;
+            padding: 4px 10px !important;
             background-color: #ffffff !important;
             position: relative !important;
-            display: flex !important;
-            align-items: center !important;
-            flex-wrap: wrap !important;
-            cursor: pointer !important;
-            overflow: visible !important;
+            cursor: text !important;
             transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
-        }
-        .select2-container--default .select2-selection--multiple::after {
-            content: "";
-            position: absolute;
-            right: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 0;
-            height: 0;
-            border-left: 4px solid transparent;
-            border-right: 4px solid transparent;
-            border-top: 5px solid #6b7280;
-            pointer-events: none;
-        }
-        .select2-container--default.select2-container--open .select2-selection--multiple::after {
-            border-top: none;
-            border-bottom: 5px solid #6b7280;
+            box-sizing: border-box !important;
         }
         .select2-container--default .select2-selection--multiple .select2-selection__clear {
             position: absolute !important;
-            right: 26px !important;
+            right: 10px !important;
             top: 50% !important;
             transform: translateY(-50%) !important;
             margin: 0 !important;
             padding: 0 4px !important;
-            font-size: 18px !important;
+            font-size: 16px !important;
             font-weight: 600 !important;
             line-height: 1 !important;
             color: #9ca3af !important;
@@ -138,28 +133,18 @@
             cursor: not-allowed !important;
             opacity: 0.85;
         }
-        .select2-container--default.select2-container--disabled .select2-selection--multiple::after {
-            border-top-color: #9ca3af !important;
-        }
         .select2-container--default .select2-selection--multiple .select2-selection__rendered {
-            display: flex !important;
-            flex-wrap: wrap !important;
-            align-items: center !important;
-            gap: 4px !important;
+            display: contents !important;
+            list-style: none !important;
             padding: 0 !important;
             margin: 0 !important;
-            width: 100% !important;
-            min-height: 34px !important;
-            height: auto !important;
-            white-space: normal !important;
-            overflow: visible !important;
         }
         .select2-container--default .select2-selection--multiple .select2-selection__choice {
             background-color: #f3e8ff !important;
             border: 1px solid #d8b4fe !important;
             color: #6b21a8 !important;
             border-radius: 6px !important;
-            padding: 3px 10px 3px 24px !important;
+            padding: 3px 8px 3px 22px !important;
             margin: 2px 0 !important;
             font-size: 13px !important;
             font-weight: 500 !important;
@@ -171,13 +156,13 @@
         }
         .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
             position: absolute !important;
-            left: 6px !important;
+            left: 5px !important;
             top: 50% !important;
             transform: translateY(-50%) !important;
             border: none !important;
             background: transparent !important;
             color: #9333ea !important;
-            font-size: 13px !important;
+            font-size: 14px !important;
             font-weight: bold !important;
             cursor: pointer !important;
             padding: 0 !important;
@@ -190,24 +175,36 @@
         .select2-container--default .select2-selection--multiple .select2-search--inline {
             display: inline-flex !important;
             align-items: center !important;
-            margin: 2px 0 !important;
-            flex-grow: 1 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            flex: 1 1 auto !important;
+            min-width: 120px !important;
+            max-width: 100% !important;
         }
         .select2-container--default .select2-selection--multiple .select2-search__field {
             margin: 0 !important;
+            padding: 2px 4px !important;
             height: 28px !important;
-            line-height: 28px !important;
+            min-height: 28px !important;
+            max-height: 28px !important;
+            line-height: 24px !important;
             font-size: 14px !important;
-            color: #374151 !important;
             font-family: inherit !important;
-            min-width: 80px !important;
+            color: #374151 !important;
+            width: 100% !important;
             border: none !important;
             outline: none !important;
             box-shadow: none !important;
+            background: transparent !important;
+            resize: none !important;
+            overflow: hidden !important;
+            vertical-align: middle !important;
         }
         .select2-container--default .select2-selection--multiple .select2-search__field::placeholder {
             color: #9ca3af !important;
             font-size: 14px !important;
+            opacity: 1 !important;
+            line-height: 24px !important;
         }
         .select2-dropdown {
             border: 1px solid #d1d5db !important;

@@ -114,7 +114,8 @@ class BookRequestController extends Controller
                 MAX(br.marketing_representative_id) as marketing_representative_id,
                 MAX(br.note) as note,
                 MAX(br.request_date) as request_date,
-                MAX(br.status) as status
+                MAX(br.status) as status,
+                MAX(br.received_at) as received_at
             ")
             ->selectRaw('COUNT(bri.id) as product_count')
             ->groupByRaw("COALESCE(br.request_group_id, CONCAT('legacy-', br.id))");
@@ -151,9 +152,11 @@ class BookRequestController extends Controller
 
         $data = $query->skip($start)->take($length)->get()->map(function ($bookRequest) {
             $status = match ($bookRequest->status) {
-                'approved' => '<span class="bg-success-focus text-success-600 border border-success-main px-12 py-4 radius-4 fw-medium text-sm">Approved</span>',
-                'rejected' => '<span class="bg-danger-focus text-danger-600 border border-danger-main px-12 py-4 radius-4 fw-medium text-sm">Rejected</span>',
-                default => '<span class="bg-warning-focus text-warning-600 border border-warning-main px-12 py-4 radius-4 fw-medium text-sm">Pending</span>',
+                'received' => '<span class="badge bg-success-focus text-success-600 border border-success-main px-12 py-4 radius-4 fw-medium text-sm d-inline-flex align-items-center gap-1"><iconify-icon icon="solar:check-circle-bold"></iconify-icon> Received</span>'
+                    . ($bookRequest->received_at ? '<div class="text-muted small mt-1" style="font-size:11px;">' . \Illuminate\Support\Carbon::parse($bookRequest->received_at)->format('d M, h:i A') . '</div>' : ''),
+                'approved' => '<span class="badge bg-primary-focus text-primary-600 border border-primary-main px-12 py-4 radius-4 fw-medium text-sm" title="Dispatched / In Transit">Dispatched</span>',
+                'rejected' => '<span class="badge bg-danger-focus text-danger-600 border border-danger-main px-12 py-4 radius-4 fw-medium text-sm">Rejected</span>',
+                default => '<span class="badge bg-warning-focus text-warning-600 border border-warning-main px-12 py-4 radius-4 fw-medium text-sm">Pending</span>',
             };
 
             $showUrl = route('book-request.book-requests.show', $bookRequest->id);

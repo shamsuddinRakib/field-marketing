@@ -48,6 +48,22 @@ class TeacherController extends Controller
             });
         }
 
+        if ($request->filled('district_id')) {
+            $districtId = $request->district_id;
+            $query->where(function ($sub) use ($districtId) {
+                $sub->where('district_id', $districtId)
+                    ->orWhereHas('institution', fn($inst) => $inst->where('district_id', $districtId));
+            });
+        }
+
+        if ($request->filled('division_id')) {
+            $divisionId = $request->division_id;
+            $query->where(function ($sub) use ($divisionId) {
+                $sub->where('division_id', $divisionId)
+                    ->orWhereHas('institution', fn($inst) => $inst->where('division_id', $divisionId));
+            });
+        }
+
         // if ($request->filled('search')) {
         //     $search = $request->input('search');
         //     $query->where(function ($q) use ($search) {

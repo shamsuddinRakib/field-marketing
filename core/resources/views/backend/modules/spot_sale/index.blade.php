@@ -34,6 +34,10 @@
           @include('backend.include.buttons')
         </ul>
 
+        <a href="{{ route('sale-deposits.index') }}"
+            class="d-flex align-items-center gap-1 btn btn-outline-success btn-sm px-12 py-8 radius-8">
+            <iconify-icon icon="solar:hand-money-outline" class="text-xl"></iconify-icon>Sale Amount Deposit
+        </a>
         @perm('spot-sales.store')
             <a href="{{ route('spot-sales.create') }}"
                 class="d-flex align-items-center gap-1 btn btn-primary btn-sm px-12 py-8 radius-8">

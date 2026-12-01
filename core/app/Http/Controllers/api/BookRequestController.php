@@ -5,7 +5,10 @@ namespace App\Http\Controllers\api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BookRequestResource;
 use App\Models\backend\BookRequest;
+use App\Models\backend\CurrentStock;
 use App\Models\backend\MarketingRepresentative;
+use App\Models\backend\ProductDistribution;
+use App\Models\backend\StockLedger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -281,5 +284,182 @@ class BookRequestController extends Controller
             'success' => true,
             'message' => 'Book request deleted successfully.',
         ]);
+    }
+
+    /**
+     * MR confirms receipt of requested books once received in hand.
+     * Transitions status to 'received', records received_at,
+     * and credits the items into MR's CurrentStock & StockLedger.
+     */
+    public function confirmReceipt(Request $request, $id)
+    {
+        $mr = MarketingRepresentative::where('user_id', auth()->id())->first();
+
+        if (!$mr) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Marketing representative profile not found.',
+            ], 404);
+        }
+
+        $bookRequest = BookRequest::with(['items.product', 'distribution.items'])
+            ->where('id', $id)
+            ->where('marketing_representative_id', $mr->id)
+            ->first();
+
+        if (!$bookRequest) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Book request not found.',
+            ], 404);
+        }
+
+        if ($bookRequest->status === 'received' || !is_null($bookRequest->received_at)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This book request has already been marked as received.',
+            ], 422);
+        }
+
+        if ($bookRequest->status === 'pending') {
+            return response()->json([
+                'success' => false,
+                'message' => 'This book request is still pending admin approval or dispatch.',
+            ], 422);
+        }
+
+        if ($bookRequest->status === 'rejected') {
+            return response()->json([
+                'success' => false,
+                'message' => 'This book request has been rejected and cannot be confirmed.',
+            ], 422);
+        }
+
+        $receivedNote = $request->input('received_note', $request->input('note', null));
+        $now = now();
+
+        DB::beginTransaction();
+        try {
+            // If part of a grouped request, mark all items in group as received
+            $requestsToUpdate = $bookRequest->request_group_id
+                ? BookRequest::where('request_group_id', $bookRequest->request_group_id)->get()
+                : collect([$bookRequest]);
+
+            foreach ($requestsToUpdate as $reqItem) {
+                $reqItem->update([
+                    'status' => 'received',
+                    'received_at' => $now,
+                    'received_note' => $receivedNote,
+                ]);
+            }
+
+            // Check linked ProductDistribution
+            $distribution = null;
+            if ($bookRequest->product_distribution_id) {
+                $distribution = ProductDistribution::with('items')->find($bookRequest->product_distribution_id);
+            }
+
+            $distType = in_array($bookRequest->request_type, ['specimen', 'sale'])
+                ? $bookRequest->request_type
+                : ($distribution->distribution_type ?? 'specimen');
+
+            if ($distribution && $distribution->status !== 'delivered') {
+                // Fulfill through distribution items
+                foreach ($distribution->items as $item) {
+                    $stock = CurrentStock::where('user_id', $distribution->user_id)
+                        ->where('product_id', $item->product_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($stock) {
+                        if ($distType === 'sale') {
+                            $stock->increment('sale_stock', $item->quantity);
+                        } else {
+                            $stock->increment('specimen_stock', $item->quantity);
+                        }
+                        $stock->current_stock = (int) $stock->specimen_stock + (int) $stock->sale_stock;
+                        $stock->save();
+                    } else {
+                        CurrentStock::create([
+                            'user_id'        => $distribution->user_id,
+                            'product_id'     => $item->product_id,
+                            'specimen_stock' => $distType === 'specimen' ? $item->quantity : 0,
+                            'sale_stock'     => $distType === 'sale' ? $item->quantity : 0,
+                            'current_stock'  => $item->quantity,
+                        ]);
+                    }
+
+                    StockLedger::create([
+                        'ref_type'   => 'Distribution',
+                        'ref_id'     => $distribution->id,
+                        'product_id' => $item->product_id,
+                        'stock_type' => $distType,
+                        'quantity'   => $item->quantity,
+                        'direction'  => 'IN',
+                        'note'       => 'MR confirmed receipt for Book Request #' . $bookRequest->id . ($receivedNote ? " ($receivedNote)" : ''),
+                    ]);
+                }
+
+                $distribution->status = 'delivered';
+                $distribution->received_at = $now;
+                $distribution->save();
+            } elseif (!$distribution) {
+                // If direct approval without a separate distribution record, credit stock directly from book_request_items
+                $items = $bookRequest->request_group_id
+                    ? BookRequest::where('request_group_id', $bookRequest->request_group_id)->with('items')->get()->flatMap(fn($r) => $r->items)
+                    : $bookRequest->items;
+
+                foreach ($items as $item) {
+                    $stock = CurrentStock::where('user_id', $mr->user_id)
+                        ->where('product_id', $item->product_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($stock) {
+                        if ($distType === 'sale') {
+                            $stock->increment('sale_stock', $item->quantity);
+                        } else {
+                            $stock->increment('specimen_stock', $item->quantity);
+                        }
+                        $stock->current_stock = (int) $stock->specimen_stock + (int) $stock->sale_stock;
+                        $stock->save();
+                    } else {
+                        CurrentStock::create([
+                            'user_id'        => $mr->user_id,
+                            'product_id'     => $item->product_id,
+                            'specimen_stock' => $distType === 'specimen' ? $item->quantity : 0,
+                            'sale_stock'     => $distType === 'sale' ? $item->quantity : 0,
+                            'current_stock'  => $item->quantity,
+                        ]);
+                    }
+
+                    StockLedger::create([
+                        'ref_type'   => 'BookRequest',
+                        'ref_id'     => $bookRequest->id,
+                        'product_id' => $item->product_id,
+                        'stock_type' => $distType,
+                        'quantity'   => $item->quantity,
+                        'direction'  => 'IN',
+                        'note'       => 'MR confirmed receipt for Book Request #' . $bookRequest->id . ($receivedNote ? " ($receivedNote)" : ''),
+                    ]);
+                }
+            }
+
+            DB::commit();
+
+            $bookRequest->refresh()->load(['items.product:id,name,slug,sku,brand_id']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Book request receipt confirmed successfully. Products added to your stock.',
+                'data' => new BookRequestResource($bookRequest),
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to confirm book receipt: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 }

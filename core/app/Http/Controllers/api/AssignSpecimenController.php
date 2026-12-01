@@ -11,6 +11,7 @@ use App\Models\backend\Library;
 use App\Models\backend\Institution;
 use App\Models\backend\CurrentStock;
 use App\Models\backend\Product;
+use App\Models\backend\StockLedger;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
@@ -60,6 +61,18 @@ class AssignSpecimenController extends Controller
 
         if ($request->filled('assign_inst_type')) {
             $query->where('assign_inst_type', $request->assign_inst_type);
+        }
+
+        if ($request->filled('visit_date')) {
+            $query->whereDate(DB::raw('COALESCE(visit_date, DATE(created_at))'), $request->visit_date);
+        }
+
+        if ($request->filled('from_date')) {
+            $query->whereDate(DB::raw('COALESCE(visit_date, DATE(created_at))'), '>=', $request->from_date);
+        }
+
+        if ($request->filled('to_date')) {
+            $query->whereDate(DB::raw('COALESCE(visit_date, DATE(created_at))'), '<=', $request->to_date);
         }
 
         if ($request->filled('upazila_id')) {
@@ -174,6 +187,9 @@ class AssignSpecimenController extends Controller
             'district_id'        => ['nullable', 'integer', 'exists:districts,district_id'],
             'division_id'        => ['nullable', 'integer', 'exists:divisions,id'],
             'address'            => ['nullable', 'string', 'max:255'],
+            'visit_date'         => ['nullable', 'date_format:Y-m-d'],
+            'latitude'           => ['nullable', 'numeric'],
+            'longitude'          => ['nullable', 'numeric'],
             'note'               => ['nullable', 'string', 'max:255'],
             'items'              => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
@@ -272,9 +288,9 @@ class AssignSpecimenController extends Controller
             }
         }
 
-        $specimen = DB::transaction(function () use ($data, $merged, $teacherId, $libraryId, $institutionId, $assignInstType, $upazilaId, $districtId, $divisionId, $address) {
+        $specimen = DB::transaction(function () use ($data, $merged, $teacherId, $libraryId, $institutionId, $assignInstType, $upazilaId, $districtId, $divisionId, $address, $userId) {
             $payload = [
-                'user_id'          => auth()->id(),
+                'user_id'          => $userId,
                 'teacher_id'       => $teacherId,
                 'library_id'       => $libraryId,
                 'assign_inst_type' => $assignInstType,
@@ -282,8 +298,11 @@ class AssignSpecimenController extends Controller
                 'district_id'      => $districtId,
                 'division_id'      => $divisionId,
                 'address'          => $address,
+                'visit_date'       => $data['visit_date'] ?? now()->toDateString(),
+                'latitude'         => $data['latitude'] ?? null,
+                'longitude'        => $data['longitude'] ?? null,
                 'note'             => $data['note'] ?? null,
-                'status'           => 'pending',
+                'status'           => 'approved',
             ];
 
             if ($institutionId && Schema::hasColumn('assign_specimens', 'institution_id')) {
@@ -296,6 +315,26 @@ class AssignSpecimenController extends Controller
                 $specimen->items()->create([
                     'product_id' => $productId,
                     'quantity'   => $qty,
+                ]);
+
+                $stock = CurrentStock::where('user_id', $userId)
+                    ->where('product_id', $productId)
+                    ->first();
+
+                if ($stock) {
+                    $stock->decrement('specimen_stock', $qty);
+                    $stock->current_stock = (int) $stock->specimen_stock + (int) $stock->sale_stock;
+                    $stock->save();
+                }
+
+                StockLedger::create([
+                    'ref_type'   => 'Assign',
+                    'ref_id'     => $specimen->id,
+                    'product_id' => $productId,
+                    'stock_type' => 'specimen',
+                    'quantity'   => $qty,
+                    'direction'  => 'OUT',
+                    'note'       => $specimen->note ?? '',
                 ]);
             }
 
@@ -389,6 +428,9 @@ class AssignSpecimenController extends Controller
             'district_id'        => ['nullable', 'integer', 'exists:districts,district_id'],
             'division_id'        => ['nullable', 'integer', 'exists:divisions,id'],
             'address'            => ['nullable', 'string', 'max:255'],
+            'visit_date'         => ['nullable', 'date_format:Y-m-d'],
+            'latitude'           => ['nullable', 'numeric'],
+            'longitude'          => ['nullable', 'numeric'],
             'note'               => ['nullable', 'string', 'max:255'],
             'items'              => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
@@ -424,10 +466,11 @@ class AssignSpecimenController extends Controller
             ], 404);
         }
 
-        if ($specimen->status !== 'pending') {
+        // Approved assign specimens cannot be edited once assigned and stock is deducted
+        if ($specimen->status === 'approved') {
             return response()->json([
                 'success' => false,
-                'message' => 'Only pending assign specimens can be edited.',
+                'message' => 'Approved assign specimens cannot be edited.',
             ], 403);
         }
 
@@ -514,6 +557,9 @@ class AssignSpecimenController extends Controller
                 'district_id'      => $districtId,
                 'division_id'      => $divisionId,
                 'address'          => $address,
+                'visit_date'       => $data['visit_date'] ?? now()->toDateString(),
+                'latitude'         => $data['latitude'] ?? null,
+                'longitude'        => $data['longitude'] ?? null,
                 'note'             => $data['note'] ?? null,
             ];
 
@@ -565,10 +611,11 @@ class AssignSpecimenController extends Controller
             ], 404);
         }
 
-        if ($specimen->status !== 'pending') {
+        // Approved assign specimens cannot be deleted once assigned and stock is deducted
+        if ($specimen->status === 'approved') {
             return response()->json([
                 'success' => false,
-                'message' => 'Only pending assign specimens can be deleted.',
+                'message' => 'Approved assign specimens cannot be deleted.',
             ], 403);
         }
 

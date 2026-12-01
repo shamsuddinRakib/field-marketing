@@ -30,7 +30,7 @@ class AssignSpecimenController extends Controller
         $searchVal = trim($request->input('search.value', ''));
 
         $base = AssignSpecimen::query()
-            ->select(['id', 'user_id', 'teacher_id', 'library_id', 'assign_inst_type', 'upazila_id', 'district_id', 'division_id', 'address', 'note', 'status', 'created_at'])
+            ->select(['id', 'user_id', 'teacher_id', 'library_id', 'assign_inst_type', 'upazila_id', 'district_id', 'division_id', 'address', 'visit_date', 'latitude', 'longitude', 'note', 'status', 'created_at'])
             ->with([
                 'user:id,name,phone',
                 'upazila',
@@ -116,8 +116,11 @@ class AssignSpecimenController extends Controller
             $visited .= '</div>';
 
 
-            $whenCol = $b->created_at
-                ? $b->created_at->format('d M Y') : '—';
+            $visitDateObj = $b->visit_date ? \Illuminate\Support\Carbon::parse($b->visit_date) : ($b->created_at ?? null);
+            $whenCol = $visitDateObj ? $visitDateObj->format('d M Y') : '—';
+            if ($b->latitude && $b->longitude) {
+                $whenCol .= '<div class="text-muted" style="font-size:11px;"><iconify-icon icon="solar:map-point-bold" class="text-danger align-middle"></iconify-icon> GPS</div>';
+            }
 
             $qty = (float) ($b->items_qty ?? 0);
 
@@ -152,23 +155,26 @@ class AssignSpecimenController extends Controller
             </div>';
 
             $statusLabel = match ($b->status) {
-                'pending'   => '<span class="badge text-sm fw-semibold bg-info-600 px-20 py-9 radius-4 text-white">Pending</span>',
+                // 'pending'   => '<span class="badge text-sm fw-semibold bg-info-600 px-20 py-9 radius-4 text-white">Pending</span>',
                 'approved'  => '<span class="badge text-sm fw-semibold bg-success-600 px-20 py-9 radius-4 text-white">Approved</span>',
-                'cancel'    => '<span class="badge text-sm fw-semibold bg-danger-600 px-20 py-9 radius-4 text-white">Cancel</span>',
+                // 'cancel'    => '<span class="badge text-sm fw-semibold bg-danger-600 px-20 py-9 radius-4 text-white">Cancel</span>',
                 default     => '<span class="badge text-sm fw-semibold bg-lilac-600 px-20 py-9 radius-4 text-white">' . e(ucfirst($b->status)) . '</span>',
             };
 
-            $statusBadge = ($b->status === 'approved' || $b->status === 'cancel')
-                ? $statusLabel
-                : '<a href="javascript:void(0)" class="AjaxModal" data-ajax-modal="' . route('assign-specimen.statusModal', $b->id) . '" data-onsuccess="BranchesIndex.onSaved" data-size="sm">' . $statusLabel . '</a>';
+            // All specimens are directly approved; status change modal commented out
+            $statusBadge = $statusLabel;
+            // $statusBadge = ($b->status === 'approved' || $b->status === 'cancel')
+            //     ? $statusLabel
+            //     : '<a href="javascript:void(0)" class="AjaxModal" data-ajax-modal="' . route('assign-specimen.statusModal', $b->id) . '" data-onsuccess="BranchesIndex.onSaved" data-size="sm">' . $statusLabel . '</a>';
 
             $actions = '<div class="d-inline-flex align-items-center gap-1">';
             $actions .= '<a href="#" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-info-focus text-info-main AjaxModal" data-ajax-modal="' . route('assign-specimen.show', $b->id) . '" data-size="lg" title="View Details"><iconify-icon icon="mdi:eye"></iconify-icon></a>';
 
-            if ($b->status !== 'approved' && $b->status !== 'cancel') {
-                $actions .= '<a href="' . route('assign-specimen.edit', $b->id) . '" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-success-focus text-success-main" title="Edit"><iconify-icon icon="lucide:edit"></iconify-icon></a>';
-                $actions .= '<a href="#" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-danger-focus text-danger-main btn-branch-delete" data-id="' . $b->id . '" data-url="' . route('assign-specimen.destroy', $b->id) . '" title="Delete"><iconify-icon icon="mdi:delete"></iconify-icon></a>';
-            }
+            // Edit and delete for pending commented out since records are directly auto-approved
+            // if ($b->status !== 'approved' && $b->status !== 'cancel') {
+            //     $actions .= '<a href="' . route('assign-specimen.edit', $b->id) . '" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-success-focus text-success-main" title="Edit"><iconify-icon icon="lucide:edit"></iconify-icon></a>';
+            //     $actions .= '<a href="#" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-danger-focus text-danger-main btn-branch-delete" data-id="' . $b->id . '" data-url="' . route('assign-specimen.destroy', $b->id) . '" title="Delete"><iconify-icon icon="mdi:delete"></iconify-icon></a>';
+            // }
 
             $actions .= '</div>';
 
@@ -215,6 +221,9 @@ class AssignSpecimenController extends Controller
             'district_id'         => ['nullable', 'integer', 'exists:districts,district_id'],
             'division_id'         => ['nullable', 'integer', 'exists:divisions,id'],
             'address'             => ['nullable', 'string', 'max:255'],
+            'visit_date'          => ['nullable', 'date'],
+            'latitude'            => ['nullable', 'numeric'],
+            'longitude'           => ['nullable', 'numeric'],
             'note'                => ['nullable', 'string', 'max:255'],
             'items'               => ['required', 'array', 'min:1'],
             'items.*.product_id'  => ['required', 'integer', 'exists:products,id'],
@@ -229,6 +238,22 @@ class AssignSpecimenController extends Controller
 
         DB::beginTransaction();
         try {
+            // 1. Verify MR has sufficient specimen stock in hand before assigning
+            foreach ($merged as $productId => $qty) {
+                $stock = CurrentStock::where('user_id', $data['user_id'])
+                    ->where('product_id', $productId)
+                    ->lockForUpdate()
+                    ->first();
+
+                $available = $stock ? (int) $stock->specimen_stock : 0;
+                if ($available < $qty) {
+                    $prod = \App\Models\backend\Product::find($productId);
+                    $productName = $prod?->name ?? ("Product #" . $productId);
+                    throw new \Exception("Insufficient specimen stock for '{$productName}' (Available: {$available}, Requested: {$qty})");
+                }
+            }
+
+            // 2. Create AssignSpecimen directly with approved status
             $specimen = AssignSpecimen::create([
                 'user_id'          => $data['user_id'],
                 'teacher_id'       => $data['customer_type'] === 'teacher' ? $data['teacher_id'] : null,
@@ -238,15 +263,39 @@ class AssignSpecimenController extends Controller
                 'district_id'      => $data['district_id'] ?? null,
                 'division_id'      => $data['division_id'] ?? null,
                 'address'          => $data['address'] ?? null,
+                'visit_date'       => !empty($data['visit_date']) ? $data['visit_date'] : now()->toDateString(),
+                'latitude'         => $data['latitude'] ?? null,
+                'longitude'        => $data['longitude'] ?? null,
                 'note'             => $data['note'] ?? null,
-                'status'           => 'pending',
+                'status'           => 'approved',
             ]);
 
+            // 3. Create items, decrement CurrentStock, and record StockLedger OUT
             foreach ($merged as $productId => $qty) {
                 AssignSpecimenItem::create([
                     'assign_specimen_id' => $specimen->id,
                     'product_id'         => $productId,
                     'quantity'           => $qty,
+                ]);
+
+                $stock = CurrentStock::where('user_id', $data['user_id'])
+                    ->where('product_id', $productId)
+                    ->first();
+
+                if ($stock) {
+                    $stock->decrement('specimen_stock', $qty);
+                    $stock->current_stock = (int) $stock->specimen_stock + (int) $stock->sale_stock;
+                    $stock->save();
+                }
+
+                StockLedger::create([
+                    'ref_type'   => 'Assign',
+                    'ref_id'     => $specimen->id,
+                    'product_id' => $productId,
+                    'stock_type' => 'specimen',
+                    'quantity'   => $qty,
+                    'direction'  => 'OUT',
+                    'note'       => $specimen->note ?? '',
                 ]);
             }
 
@@ -255,18 +304,18 @@ class AssignSpecimenController extends Controller
             if ($req->ajax() || $req->wantsJson()) {
                 return response()->json([
                     'ok'       => true,
-                    'msg'      => 'Specimen assigned successfully (pending)',
+                    'msg'      => 'Specimen assigned and approved successfully',
                     'redirect' => route('assign-specimen.index'),
                     'data'     => ['id' => $specimen->id]
                 ]);
             }
 
-            return redirect()->route('assign-specimen.index')->with('success', 'Specimen assigned successfully (pending)');
+            return redirect()->route('assign-specimen.index')->with('success', 'Specimen assigned and approved successfully');
         } catch (\Throwable $e) {
             DB::rollBack();
 
             if ($req->ajax() || $req->wantsJson()) {
-                return response()->json(['ok' => false, 'msg' => $e->getMessage()], 500);
+                return response()->json(['ok' => false, 'msg' => $e->getMessage()], 422);
             }
 
             return back()->withInput()->with('error', $e->getMessage());
@@ -324,12 +373,13 @@ class AssignSpecimenController extends Controller
 
     public function update(AssignSpecimen $assignSpecimen, Request $req)
     {
-        if ($assignSpecimen->status !== 'pending') {
-            if ($req->ajax() || $req->wantsJson()) {
-                return response()->json(['ok' => false, 'msg' => 'Only pending records can be updated'], 422);
-            }
-            return back()->with('error', 'Only pending records can be updated');
-        }
+        // Pending check commented out - all assign specimens are auto-approved on creation
+        // if ($assignSpecimen->status !== 'pending') {
+        //     if ($req->ajax() || $req->wantsJson()) {
+        //         return response()->json(['ok' => false, 'msg' => 'Only pending records can be updated'], 422);
+        //     }
+        //     return back()->with('error', 'Only pending records can be updated');
+        // }
 
         $data = $req->validate([
             'user_id'             => ['required', 'integer', 'exists:users,id'],
@@ -341,6 +391,9 @@ class AssignSpecimenController extends Controller
             'district_id'         => ['nullable', 'integer', 'exists:districts,district_id'],
             'division_id'         => ['nullable', 'integer', 'exists:divisions,id'],
             'address'             => ['nullable', 'string', 'max:255'],
+            'visit_date'          => ['nullable', 'date'],
+            'latitude'            => ['nullable', 'numeric'],
+            'longitude'           => ['nullable', 'numeric'],
             'note'                => ['nullable', 'string', 'max:255'],
             'items'               => ['required', 'array', 'min:1'],
             'items.*.product_id'  => ['required', 'integer', 'exists:products,id'],
@@ -364,6 +417,9 @@ class AssignSpecimenController extends Controller
                 'district_id'      => $data['district_id'] ?? null,
                 'division_id'      => $data['division_id'] ?? null,
                 'address'          => $data['address'] ?? null,
+                'visit_date'       => !empty($data['visit_date']) ? $data['visit_date'] : now()->toDateString(),
+                'latitude'         => $data['latitude'] ?? null,
+                'longitude'        => $data['longitude'] ?? null,
                 'note'             => $data['note'] ?? null,
             ]);
 
@@ -570,9 +626,10 @@ class AssignSpecimenController extends Controller
 
     public function destroy(AssignSpecimen $assignSpecimen)
     {
-        if ($assignSpecimen->status !== 'pending') {
-            return response()->json(['ok' => false, 'msg' => 'Only pending records can be deleted.'], 422);
-        }
+        // Pending check commented out - all assign specimens are auto-approved on creation
+        // if ($assignSpecimen->status !== 'pending') {
+        //     return response()->json(['ok' => false, 'msg' => 'Only pending records can be deleted.'], 422);
+        // }
 
         $assignSpecimen->items()->delete();
         $assignSpecimen->delete();
@@ -589,6 +646,8 @@ class AssignSpecimenController extends Controller
 
     public function updateStatus(AssignSpecimen $assignSpecimen, Request $req)
     {
+        // Direct auto-approval is now active on creation; manual pending/cancel status transitions commented out
+        /*
         $data = $req->validate([
             'status' => ['required', 'string', 'in:pending,approved,cancel'],
         ]);
@@ -610,6 +669,11 @@ class AssignSpecimenController extends Controller
             $assignSpecimen->save();
 
             return response()->json(['ok' => true, 'msg' => 'Specimen assignment cancelled successfully.']);
+        }
+        */
+
+        if ($assignSpecimen->status === 'approved') {
+            return response()->json(['ok' => true, 'msg' => 'Specimen is already approved.']);
         }
 
         $assignSpecimen->load('items.product');

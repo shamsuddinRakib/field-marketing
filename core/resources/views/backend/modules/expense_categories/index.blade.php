@@ -77,13 +77,17 @@
     var DATATABLE_URL = "{{ route('expenseCategories.list.ajax') }}";
 
     window.CategoryIndex = {
-    onSaved: function (res) {
-      // DataTable current page reload
-      $('.AjaxDataTable').DataTable().ajax.reload(null, false);
-      // Optional: extra toast (আপনার গ্লোবালে আগেই toast দেওয়া আছে, এটা না দিলেও হবে)
-      if (window.Swal) Swal.fire({icon:'success', title:'Created', text: res?.msg || 'Saved', timer:1000, showConfirmButton:false});
-    }
-  };
+      onLoad: function ($modal) {},
+      onSaved: function (res) {
+        // DataTable current page reload
+        if ($('.AjaxDataTable').length && $.fn.DataTable) {
+          $('.AjaxDataTable').DataTable().ajax.reload(null, false);
+        }
+        // Optional: extra toast
+        if (window.Swal) Swal.fire({icon:'success', title:'Success', text: res?.msg || 'Saved', timer:1000, showConfirmButton:false});
+      }
+    };
+    window.PaymentTypeIndex = window.CategoryIndex;
 
 
   $(document).on('click', '.btn-branch-delete', function(e){

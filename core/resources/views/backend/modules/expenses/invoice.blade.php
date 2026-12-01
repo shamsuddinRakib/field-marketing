@@ -84,8 +84,8 @@
                 @foreach ($expense->items as $i => $item)
                     <tr>
                         <td>{{ $i + 1 }}</td>
-                        <td>{{ $item->from_location ?: ($expense->from_location ?? '—') }}</td>
-                        <td>{{ $item->to_location ?: ($expense->to_location ?? '—') }}</td>
+                        <td>{{ $item->from_location ?: '—' }}</td>
+                        <td>{{ $item->to_location ?: '—' }}</td>
                         <td>{{ $item->category?->name ?? '—' }}</td>
                         <td>{{ $item->description ?? '—' }}</td>
                         <td class="text-end">{{ number_format($item->amount, 2) }}</td>

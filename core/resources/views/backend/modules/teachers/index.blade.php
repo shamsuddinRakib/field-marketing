@@ -13,30 +13,53 @@
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
             transition: all 0.2s ease-in-out;
         }
-        .teacher-col-filter {
-            height: 38px !important;
-            font-size: 13px !important;
-            padding: 6px 12px !important;
-            border-radius: 6px !important;
-            border: 1px solid #d1d5db !important;
-            background-color: #ffffff !important;
+        #teacherFiltersBox .select2-container {
             width: 100% !important;
-            transition: all 0.15s ease-in-out;
         }
-        .teacher-col-filter:focus {
-            border-color: #487fff !important;
-            outline: 0 !important;
-            box-shadow: 0 0 0 3px rgba(72, 127, 255, 0.15) !important;
+        #teacherFiltersBox .select2-container .select2-selection--single {
+            height: 38px !important;
+            border: 1px solid #d1d5db !important;
+            border-radius: 6px !important;
             background-color: #ffffff !important;
+            display: flex !important;
+            align-items: center !important;
+            padding-left: 10px !important;
+            padding-right: 28px !important;
+            transition: all 0.15s ease-in-out !important;
         }
-        .teacher-col-filter::placeholder {
+        #teacherFiltersBox .select2-container .select2-selection--single .select2-selection__rendered {
+            line-height: 36px !important;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            font-size: 13px !important;
+            color: #374151 !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+        }
+        #teacherFiltersBox .select2-container .select2-selection--single .select2-selection__arrow {
+            height: 36px !important;
+            right: 6px !important;
+            top: 1px !important;
+        }
+        #teacherFiltersBox .select2-container .select2-selection--single .select2-selection__clear {
+            position: absolute !important;
+            right: 22px !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
+            font-size: 14px !important;
             color: #94a3b8 !important;
-            font-size: 12px !important;
+            cursor: pointer !important;
+            line-height: 1 !important;
         }
-        .teacher-col-filter:not(:placeholder-shown) {
+        #teacherFiltersBox .select2-container .select2-selection--single .select2-selection__clear:hover {
+            color: #dc2626 !important;
+        }
+        #teacherFiltersBox .select2-container--default.select2-container--focus .select2-selection--single,
+        #teacherFiltersBox .select2-container--default.select2-container--open .select2-selection--single {
             border-color: #487fff !important;
-            background-color: #f0f7ff !important;
-            font-weight: 500;
+            box-shadow: 0 0 0 3px rgba(72, 127, 255, 0.15) !important;
+            outline: 0 !important;
         }
         .teacher-reset-btn {
             height: 38px !important;
@@ -93,7 +116,7 @@
                     <button type="button"
                         class="btn btn-primary btn-sm px-12 py-8 radius-8 d-flex align-items-center gap-2 AjaxModal"
                         data-ajax-modal="{{ Route::has('teacher.teachers.createModal') ? route('teacher.teachers.createModal') : '#' }}"
-                        data-size="lg" data-onload="TeachersIndex.onLoad" data-onsuccess="TeachersIndex.onSaved">
+                        data-size="xl" data-onload="TeachersIndex.onLoad" data-onsuccess="TeachersIndex.onSaved">
                         <iconify-icon icon="ic:baseline-plus" class="text-xl"></iconify-icon>Add Teacher
                     </button>
                 @endif
@@ -147,50 +170,96 @@
                             <iconify-icon icon="solar:book-bookmark-bold-duotone" class="text-primary-600 text-sm"></iconify-icon>
                             Subject
                         </label>
-                        <div class="position-relative">
-                            <input type="search" class="form-control form-control-sm teacher-col-filter radius-6"
-                                data-col="subject" placeholder="Filter Subject..." title="Filter by Subject">
-                        </div>
+                        <select class="form-select form-select-sm teacher-col-filter teacher-select2-filter"
+                            data-col="subject" data-placeholder="Filter Subject...">
+                            <option value="">All Subjects</option>
+                            @if(isset($subjects))
+                                @foreach($subjects as $subj)
+                                    <option value="{{ $subj->subject_name }}">{{ $subj->subject_name }}</option>
+                                @endforeach
+                            @endif
+                        </select>
                     </div>
                     <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6">
                         <label class="form-label text-xs fw-semibold text-neutral-700 mb-1 d-flex align-items-center gap-1">
                             <iconify-icon icon="solar:diploma-bold-duotone" class="text-primary-600 text-sm"></iconify-icon>
                             Class
                         </label>
-                        <div class="position-relative">
-                            <input type="search" class="form-control form-control-sm teacher-col-filter radius-6"
-                                data-col="class" placeholder="Filter Class..." title="Filter by Class">
-                        </div>
+                        <select class="form-select form-select-sm teacher-col-filter teacher-select2-filter"
+                            data-col="class" data-placeholder="Filter Class...">
+                            <option value="">All Classes</option>
+                            @if(isset($classes))
+                                @foreach($classes as $cls)
+                                    <option value="{{ $cls->name }}">{{ $cls->name }}</option>
+                                @endforeach
+                            @endif
+                        </select>
                     </div>
                     <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6">
                         <label class="form-label text-xs fw-semibold text-neutral-700 mb-1 d-flex align-items-center gap-1">
                             <iconify-icon icon="solar:map-point-wave-bold-duotone" class="text-primary-600 text-sm"></iconify-icon>
                             Upazila
                         </label>
-                        <div class="position-relative">
-                            <input type="search" class="form-control form-control-sm teacher-col-filter radius-6"
-                                data-col="upazila" placeholder="Filter Upazila..." title="Filter by Upazila">
-                        </div>
+                        <select class="form-select form-select-sm teacher-col-filter teacher-select2-filter"
+                            id="filterTeacherUpazila"
+                            data-col="upazila" data-placeholder="Filter Upazila...">
+                            <option value="">All Upazilas</option>
+                            @if(isset($upazilas))
+                                @foreach($upazilas as $upz)
+                                    @php
+                                        $distName = $upz->upazila_district?->district_name ?? '';
+                                        $divId    = $upz->upazila_district?->district_division_id ?? '';
+                                    @endphp
+                                    <option value="{{ $upz->id }}"
+                                        data-upazila-id="{{ $upz->id }}"
+                                        data-upazila-name="{{ $upz->upazila_name }}"
+                                        data-district-id="{{ $upz->upazila_district_id }}"
+                                        data-district-name="{{ $distName }}"
+                                        data-division-id="{{ $divId }}">
+                                        {{ $upz->upazila_name }}@if(!empty($distName)) ({{ $distName }})@endif
+                                    </option>
+                                @endforeach
+                            @endif
+                        </select>
                     </div>
                     <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6">
                         <label class="form-label text-xs fw-semibold text-neutral-700 mb-1 d-flex align-items-center gap-1">
                             <iconify-icon icon="solar:city-bold-duotone" class="text-primary-600 text-sm"></iconify-icon>
                             District
                         </label>
-                        <div class="position-relative">
-                            <input type="search" class="form-control form-control-sm teacher-col-filter radius-6"
-                                data-col="district" placeholder="Filter District..." title="Filter by District">
-                        </div>
+                        <select class="form-select form-select-sm teacher-col-filter teacher-select2-filter"
+                            id="filterTeacherDistrict"
+                            data-col="district" data-placeholder="Filter District...">
+                            <option value="">All Districts</option>
+                            @if(isset($districts))
+                                @foreach($districts as $dist)
+                                    <option value="{{ $dist->district_id }}"
+                                        data-district-id="{{ $dist->district_id }}"
+                                        data-district-name="{{ $dist->district_name }}"
+                                        data-division-id="{{ $dist->district_division_id }}">
+                                        {{ $dist->district_name }}
+                                    </option>
+                                @endforeach
+                            @endif
+                        </select>
                     </div>
                     <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6">
                         <label class="form-label text-xs fw-semibold text-neutral-700 mb-1 d-flex align-items-center gap-1">
                             <iconify-icon icon="solar:global-bold-duotone" class="text-primary-600 text-sm"></iconify-icon>
                             Division
                         </label>
-                        <div class="position-relative">
-                            <input type="search" class="form-control form-control-sm teacher-col-filter radius-6"
-                                data-col="division" placeholder="Filter Division..." title="Filter by Division">
-                        </div>
+                        <select class="form-select form-select-sm teacher-col-filter teacher-select2-filter"
+                            id="filterTeacherDivision"
+                            data-col="division" data-placeholder="Filter Division...">
+                            <option value="">All Divisions</option>
+                            @if(isset($divisions))
+                                @foreach($divisions as $div)
+                                    <option value="{{ $div->id }}"
+                                        data-division-id="{{ $div->id }}"
+                                        data-division-name="{{ $div->name }}">{{ $div->name }}</option>
+                                @endforeach
+                            @endif
+                        </select>
                     </div>
                     <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6">
                         <label class="form-label d-none d-md-block text-xs text-transparent mb-1">Action</label>
@@ -282,25 +351,7 @@
                         width: '100%',
                         placeholder: placeholder,
                         allowClear: true,
-                        tags: true,
-                        ajax: {
-                            url: "{{ Route::has('subject.select2') ? route('subject.select2') : url('subject/subject/select2') }}",
-                            dataType: 'json',
-                            delay: 200,
-                            data: params => ({
-                                q: params.term || ''
-                            }),
-                            processResults: function(data) {
-                                return {
-                                    results: (data.results || []).map(function(item) {
-                                        return {
-                                            id: item.text || item.id,
-                                            text: item.text
-                                        };
-                                    })
-                                };
-                            }
-                        }
+                        tags: false
                     });
                 });
                 $modal.find('.js-class-select').each(function() {
@@ -312,25 +363,7 @@
                         width: '100%',
                         placeholder: placeholder,
                         allowClear: true,
-                        tags: true,
-                        ajax: {
-                            url: "{{ Route::has('class.select2') ? route('class.select2') : url('class/classes/select2/type') }}",
-                            dataType: 'json',
-                            delay: 200,
-                            data: params => ({
-                                q: params.term || ''
-                            }),
-                            processResults: function(data) {
-                                return {
-                                    results: (data.results || []).map(function(item) {
-                                        return {
-                                            id: item.text || item.id,
-                                            text: item.text
-                                        };
-                                    })
-                                };
-                            }
-                        }
+                        tags: false
                     });
                 });
             },
@@ -583,34 +616,172 @@
         $(document).on('init.dt draw.dt', function() {
             positionTeacherFilters();
         });
+
+        function initTeacherQuickFilters() {
+            $('.teacher-select2-filter').each(function() {
+                const $sel = $(this);
+                if ($sel.hasClass('select2-hidden-accessible')) return;
+                const ph = $sel.data('placeholder') || 'Select...';
+                $sel.select2({
+                    width: '100%',
+                    placeholder: ph,
+                    allowClear: true
+                });
+            });
+        }
+
         $(document).ready(function() {
             positionTeacherFilters();
             setTimeout(positionTeacherFilters, 150);
+            initTeacherQuickFilters();
         });
 
         // Pass filter parameters on every DataTables AJAX call
         $('.AjaxDataTable').on('preXhr.dt', function(e, settings, data) {
-            data.filter_subject  = ($('.teacher-col-filter[data-col="subject"]').val() || '').trim();
-            data.filter_class    = ($('.teacher-col-filter[data-col="class"]').val() || '').trim();
-            data.filter_upazila  = ($('.teacher-col-filter[data-col="upazila"]').val() || '').trim();
-            data.filter_district = ($('.teacher-col-filter[data-col="district"]').val() || '').trim();
-            data.filter_division = ($('.teacher-col-filter[data-col="division"]').val() || '').trim();
+            const $upzOpt  = $('.teacher-col-filter[data-col="upazila"]').find('option:selected');
+            const $distOpt = $('.teacher-col-filter[data-col="district"]').find('option:selected');
+            const $divOpt  = $('.teacher-col-filter[data-col="division"]').find('option:selected');
+
+            data.filter_subject      = ($('.teacher-col-filter[data-col="subject"]').val() || '').trim();
+            data.filter_class        = ($('.teacher-col-filter[data-col="class"]').val() || '').trim();
+            data.filter_upazila_id   = ($('.teacher-col-filter[data-col="upazila"]').val() || '').trim();
+            data.filter_upazila      = String($upzOpt.data('upazila-name') || '').trim();
+            data.filter_district_id  = ($('.teacher-col-filter[data-col="district"]').val() || '').trim();
+            data.filter_district     = String($distOpt.data('district-name') || '').trim();
+            data.filter_division_id  = ($('.teacher-col-filter[data-col="division"]').val() || '').trim();
+            data.filter_division     = String($divOpt.data('division-name') || '').trim();
         });
 
-        // Debounced live typing search (350ms)
+        // Live filter change event for Select2 quick filters
         let teacherFilterTimer;
-        $(document).on('input keyup change search', '.teacher-col-filter', function(e) {
-            updateFilterBadge();
+        let isFilterSyncing = false;
+
+        function filterUpazilaOptions(distId, divId) {
+            const $upzSelect = $('.teacher-select2-filter[data-col="upazila"]');
+            $upzSelect.find('option').each(function() {
+                const val = $(this).val();
+                if (!val) {
+                    $(this).prop('disabled', false);
+                    return;
+                }
+                const optDistId = String($(this).data('district-id') || '');
+                const optDivId  = String($(this).data('division-id') || '');
+                const allow = distId
+                    ? optDistId === String(distId)
+                    : (divId ? optDivId === String(divId) : true);
+                $(this).prop('disabled', !allow);
+            });
+        }
+
+        // 1. Upazila-First Cascading: Selecting Upazila auto-populates District & Division
+        $(document).on('change', '.teacher-select2-filter[data-col="upazila"]', function() {
+            if (isFilterSyncing) return;
+            const $upzOpt    = $(this).find('option:selected');
+            const upzVal     = ($(this).val() || '').trim();
+            const distId     = String($upzOpt.data('district-id') || '');
+            const divId      = String($upzOpt.data('division-id') || '');
+            const $distSelect = $('.teacher-select2-filter[data-col="district"]');
+            const $divSelect  = $('.teacher-select2-filter[data-col="division"]');
+
+            if (upzVal && distId) {
+                isFilterSyncing = true;
+                $distSelect.find('option').prop('disabled', false);
+
+                if (String($distSelect.val() || '') !== distId) {
+                    $distSelect.val(distId).trigger('change.select2');
+                }
+                if (divId && String($divSelect.val() || '') !== divId) {
+                    $divSelect.val(divId).trigger('change.select2');
+                }
+                filterUpazilaOptions(distId, divId);
+
+                isFilterSyncing = false;
+            }
+        });
+
+        // 2. Cascading District -> Upazila filter + Auto-sync Division
+        $(document).on('change', '.teacher-select2-filter[data-col="district"]', function() {
+            if (isFilterSyncing) return;
+            const $distOpt   = $(this).find('option:selected');
+            const distId     = ($(this).val() || '').trim();
+            const divId      = String($distOpt.data('division-id') || '');
+            const $upzSelect = $('.teacher-select2-filter[data-col="upazila"]');
+            const $divSelect = $('.teacher-select2-filter[data-col="division"]');
+
+            isFilterSyncing = true;
+
+            if (distId && divId && String($divSelect.val() || '') !== divId) {
+                $divSelect.val(divId).trigger('change.select2');
+            }
+
+            const activeDivId = distId ? divId : String($divSelect.val() || '');
+            filterUpazilaOptions(distId, activeDivId);
+
+            const currentUpzDistId = String($upzSelect.find('option:selected').data('district-id') || '');
+            if (distId && currentUpzDistId && currentUpzDistId !== distId) {
+                $upzSelect.val('').trigger('change.select2');
+            } else {
+                $upzSelect.trigger('change.select2');
+            }
+
+            isFilterSyncing = false;
+        });
+
+        // 3. Cascading Division -> District & Upazila filter
+        $(document).on('change', '.teacher-select2-filter[data-col="division"]', function() {
+            if (isFilterSyncing) return;
+            const divId       = ($(this).val() || '').trim();
+            const $distSelect = $('.teacher-select2-filter[data-col="district"]');
+            const $upzSelect  = $('.teacher-select2-filter[data-col="upazila"]');
+
+            isFilterSyncing = true;
+
+            // Filter Districts by Division
+            $distSelect.find('option').each(function() {
+                const optDivId = String($(this).data('division-id') || '');
+                if (!$(this).val() || !divId || optDivId === divId) {
+                    $(this).prop('disabled', false);
+                } else {
+                    $(this).prop('disabled', true);
+                }
+            });
+
+            if ($distSelect.find('option:selected').prop('disabled')) {
+                $distSelect.val('').trigger('change.select2');
+            } else {
+                $distSelect.trigger('change.select2');
+            }
+
+            const activeDistId = String($distSelect.val() || '');
+            filterUpazilaOptions(activeDistId, divId);
+
+            if ($upzSelect.find('option:selected').prop('disabled')) {
+                $upzSelect.val('').trigger('change.select2');
+            } else {
+                $upzSelect.trigger('change.select2');
+            }
+
+            isFilterSyncing = false;
+        });
+
+        $(document).on('change', '.teacher-select2-filter', function() {
+            setTimeout(updateFilterBadge, 0);
             clearTimeout(teacherFilterTimer);
             teacherFilterTimer = setTimeout(function() {
+                updateFilterBadge();
                 $('.AjaxDataTable').DataTable().ajax.reload();
-            }, 350);
+            }, 120);
         });
 
-        // Clear all column filters
+        // 4. Clear all column filters
         $(document).on('click', '#btnResetTableFilters', function(e) {
             e.preventDefault();
-            $('.teacher-col-filter').val('');
+            isFilterSyncing = true;
+            $('.teacher-select2-filter').each(function() {
+                $(this).find('option').prop('disabled', false);
+                $(this).val('').trigger('change.select2');
+            });
+            isFilterSyncing = false;
             updateFilterBadge();
             $('.AjaxDataTable').DataTable().ajax.reload();
         });

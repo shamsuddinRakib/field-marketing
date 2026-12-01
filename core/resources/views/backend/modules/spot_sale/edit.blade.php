@@ -107,8 +107,8 @@
                             </div>
                             <div class="col-md-4 mb-12">
                                 <label class="form-label text-sm mb-8">Institution</label>
-                                <select class="form-control form-control-sm js-s2-ajax" name="teacher_institution_id" id="teacherInstitutionSelect"
-                                    data-url="{{ route('institution.institutions.select2') }}" data-placeholder="Select Institution">
+                                <select class="form-control form-control-sm spot-sale-institution-select" name="teacher_institution_id" id="teacherInstitutionSelect"
+                                    data-url="{{ route('spot-sales.institutions.select2') }}" data-placeholder="Search institution or type name">
                                     @if ($teacherInstitution)
                                         <option value="{{ $teacherInstitution->id }}" selected>{{ $teacherInstitution->institution_name }}</option>
                                     @endif
@@ -168,9 +168,9 @@
                                 <div class="invalid-feedback d-block student_course_class_id-error course_class_id-error" style="display:none"></div>
                             </div>
                             <div class="col-md-3 mb-12">
-                                <label class="form-label text-sm mb-8">Institution <span class="text-danger">*</span></label>
-                                <select class="form-control form-control-sm js-s2-ajax" name="student_institution_id" id="studentInstitutionSelect"
-                                    data-url="{{ route('institution.institutions.select2') }}" data-placeholder="Select Institution">
+                                <label class="form-label text-sm mb-8">Institution</label>
+                                <select class="form-control form-control-sm spot-sale-institution-select" name="student_institution_id" id="studentInstitutionSelect"
+                                    data-url="{{ route('spot-sales.institutions.select2') }}" data-placeholder="Search institution or type name">
                                     @if ($studentInstitution)
                                         <option value="{{ $studentInstitution->id }}" selected>{{ $studentInstitution->institution_name }}</option>
                                     @endif
@@ -199,13 +199,13 @@
         ])
 
         {{-- Hidden Status Input --}}
-        <input type="hidden" name="status" id="spotSaleStatus" value="{{ $spotSale->status }}">
+        <input type="hidden" name="status" id="spotSaleStatus" value="approved">
 
         {{-- 3. ACTIONS --}}
         <div class="d-flex justify-content-end gap-2 mt-24 mb-32">
             <a href="{{ route('spot-sales.index') }}" class="btn btn-sm btn-outline-secondary">Cancel</a>
-            <button type="button" class="btn btn-sm btn-outline-warning" id="btnSavePending">Save as Pending</button>
-            <button type="button" class="btn btn-sm btn-success" id="btnApproveSale">Approve Sale</button>
+            {{-- <button type="button" class="btn btn-sm btn-outline-warning" id="btnSavePending">Save as Pending</button> --}}
+            <button type="button" class="btn btn-sm btn-success" id="btnApproveSale">Save &amp; Approve Sale</button>
         </div>
     </form>
 @endsection
@@ -235,7 +235,6 @@
                 $('#libraryName').prop('required', type === 'library');
                 $('#studentName').prop('required', type === 'student');
                 $('#courseClassSelect').prop('required', type === 'student');
-                $('#studentInstitutionSelect').prop('required', type === 'student');
             }
 
             $('#customerType').on('change', toggleCustomer);
@@ -246,16 +245,65 @@
                 window.S2.auto($('#spotSaleEditForm'));
             }
 
-            // Save as Pending Click
-            $('#btnSavePending').on('click', function() {
-                if (!$('#customerType').val()) {
-                    if (window.Swal) Swal.fire({ icon: 'warning', title: 'Customer Type Required', text: 'Please select customer type.' });
-                    else alert('Please select customer type.');
-                    return;
+            // Custom Select2 Initializer with tags: true and user-territory filter
+            function initSpotSaleInstitutionSelect($el) {
+                if (!$el.length) return;
+                if ($el.hasClass('select2-hidden-accessible')) {
+                    $el.select2('destroy');
                 }
-                $('#spotSaleStatus').val('pending');
-                $('#spotSaleEditForm').submit();
+                const url = $el.data('url') || "{{ route('spot-sales.institutions.select2') }}";
+                $el.select2({
+                    width: '100%',
+                    placeholder: $el.data('placeholder') || 'Search institution or type name',
+                    allowClear: true,
+                    tags: true,
+                    createTag: function (params) {
+                        const term = $.trim(params.term);
+                        if (term === '') return null;
+                        return {
+                            id: term,
+                            text: term + ' (New)',
+                            newTag: true
+                        };
+                    },
+                    ajax: {
+                        url: url,
+                        dataType: 'json',
+                        delay: 250,
+                        data: function (params) {
+                            return {
+                                q: params.term || '',
+                                user_id: $('#spotSaleUserSelect').val()
+                            };
+                        },
+                        processResults: function (data) {
+                            return {
+                                results: Array.isArray(data?.results) ? data.results : []
+                            };
+                        }
+                    }
+                });
+            }
+
+            initSpotSaleInstitutionSelect($('#teacherInstitutionSelect'));
+            initSpotSaleInstitutionSelect($('#studentInstitutionSelect'));
+
+            // When Marketing Representative changes, reset institutions to reflect newly selected MR territories
+            $('#spotSaleUserSelect').on('change', function() {
+                $('#teacherInstitutionSelect').val(null).trigger('change');
+                $('#studentInstitutionSelect').val(null).trigger('change');
             });
+
+            // Save as Pending Click (Disabled - all sales are approved directly)
+            // $('#btnSavePending').on('click', function() {
+            //     if (!$('#customerType').val()) {
+            //         if (window.Swal) Swal.fire({ icon: 'warning', title: 'Customer Type Required', text: 'Please select customer type.' });
+            //         else alert('Please select customer type.');
+            //         return;
+            //     }
+            //     $('#spotSaleStatus').val('pending');
+            //     $('#spotSaleEditForm').submit();
+            // });
 
             // Approve Sale Click
             $('#btnApproveSale').on('click', function() {

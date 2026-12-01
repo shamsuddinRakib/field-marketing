@@ -38,11 +38,21 @@
             </div>
             <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Subject</label><select name="subject[]"
                     class="form-control radius-8 js-subject-select" multiple="multiple" data-placeholder="Select Subject(s)">
+                    @if(isset($subjects))
+                        @foreach($subjects as $subj)
+                            <option value="{{ $subj->subject_name }}">{{ $subj->subject_name }}</option>
+                        @endforeach
+                    @endif
                 </select>
                 <div class="invalid-feedback d-block subject-error" style="display:none"></div>
             </div>
             <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Class</label><select name="class_name[]"
                     class="form-control radius-8 js-class-select" multiple="multiple" data-placeholder="Select Class(es)">
+                    @if(isset($classes))
+                        @foreach($classes as $cls)
+                            <option value="{{ $cls->name }}">{{ $cls->name }}</option>
+                        @endforeach
+                    @endif
                 </select>
                 <div class="invalid-feedback d-block class_name-error" style="display:none"></div>
             </div>

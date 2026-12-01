@@ -18,4 +18,9 @@ class FundDistribution extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    public function fundRequest()
+    {
+        return $this->belongsTo(FundRequest::class, 'fund_request_id');
+    }
 }

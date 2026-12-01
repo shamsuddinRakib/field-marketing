@@ -18,11 +18,14 @@ use App\Http\Controllers\api\WebsiteSettingController;
 use App\Http\Controllers\api\OrderController;
 use App\Http\Controllers\api\ProductController;
 use App\Http\Controllers\api\AssignSpecimenController;
+use App\Http\Controllers\api\AssignSpecimenReportController;
+use App\Http\Controllers\api\SaleAmountReportController;
 use App\Http\Controllers\api\CourierMarketingController;
 use App\Http\Controllers\api\CourseClassController;
 use App\Http\Controllers\api\DepartmentController;
 use App\Http\Controllers\api\DivisionController;
 use App\Http\Controllers\api\ProfileController;
+use App\Http\Controllers\api\SaleAmountDepositController;
 use App\Http\Controllers\api\TeacherController;
 use App\Http\Controllers\api\LibraryController;
 use App\Http\Controllers\api\InstitutionController;
@@ -107,6 +110,7 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::get('/book-requests/{id}', [BookRequestController::class, 'show'])->name('book-requests.show');
         Route::put('/book-requests/{id}', [BookRequestController::class, 'update'])->name('book-requests.update');
         Route::delete('/book-requests/{id}', [BookRequestController::class, 'destroy'])->name('book-requests.destroy');
+        Route::post('/book-requests/{id}/confirm-receipt', [BookRequestController::class, 'confirmReceipt'])->name('book-requests.confirm-receipt');
 
         //Book_return
         Route::get('/book-returns', [BookReturnController::class, 'index'])->name('book-returns.index');
@@ -122,6 +126,8 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::get('/assign-specimens/{id}', [AssignSpecimenController::class, 'show'])->name('assign-specimens.show');
         Route::put('/assign-specimens/{id}', [AssignSpecimenController::class, 'update'])->name('assign-specimens.update');
         Route::delete('/assign-specimens/{id}', [AssignSpecimenController::class, 'destroy'])->name('assign-specimens.destroy');
+        Route::get('/reports/specimen-visits', [AssignSpecimenReportController::class, 'report'])->name('reports.specimen-visits');
+        Route::get('/reports/sale-amounts', [SaleAmountReportController::class, 'report'])->name('reports.sale-amounts');
 
         //Courier Marketing
         Route::get('/courier-marketings', [CourierMarketingController::class, 'index'])->name('courier-marketings.index');
@@ -149,6 +155,7 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::get('/fund-requests/{id}', [FundRequestController::class, 'show'])->name('fund-requests.show');
         Route::put('/fund-requests/{id}', [FundRequestController::class, 'update'])->name('fund-requests.update');
         Route::delete('/fund-requests/{id}', [FundRequestController::class, 'destroy'])->name('fund-requests.destroy');
+        Route::post('/fund-requests/{id}/confirm-receipt', [FundRequestController::class, 'confirmReceipt'])->name('fund-requests.confirm-receipt');
 
         //Fund_distribution
         Route::get('/fund-distributions', [FundDistributionController::class, 'index'])->name('fund-distributions.index');
@@ -160,6 +167,10 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::post('/spot-sales', [SpotSaleController::class, 'create'])->name('spot-sales.create');
         Route::put('/spot-sales/{id}', [SpotSaleController::class, 'update'])->name('spot-sales.update');
         Route::delete('/spot-sales/{id}', [SpotSaleController::class, 'destroy'])->name('spot-sales.destroy');
+
+        // Sale Amount Deposits (Spot sale cash deposit to admin)
+        Route::get('/sale-deposits', [SaleAmountDepositController::class, 'index'])->name('sale-deposits.index');
+        Route::post('/sale-deposits', [SaleAmountDepositController::class, 'store'])->name('sale-deposits.store');
 
         //mr_location
         Route::get('/locations', [MrLocationController::class, 'index'])->name('mr.locations.index');

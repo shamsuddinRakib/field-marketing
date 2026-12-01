@@ -12,6 +12,7 @@ class BookRequest extends Model
     public const STATUSES = [
         'pending' => 'Pending',
         'approved' => 'Approved',
+        'received' => 'Received',
         'rejected' => 'Rejected',
     ];
 
@@ -22,6 +23,7 @@ class BookRequest extends Model
 
     protected $fillable = [
         'marketing_representative_id',
+        'product_distribution_id',
         'request_group_id',
         'request_type',
         // 'product_id',
@@ -29,11 +31,14 @@ class BookRequest extends Model
         'note',
         'request_date',
         'status',
+        'received_at',
+        'received_note',
     ];
 
     protected $casts = [
         // 'quantity' => 'integer',
         'request_date' => 'date',
+        'received_at' => 'datetime',
     ];
 
     public function representative(): BelongsTo
@@ -59,5 +64,10 @@ class BookRequest extends Model
     public function items(): HasMany
     {
         return $this->hasMany(BookRequestItem::class, 'book_request_id');
+    }
+
+    public function distribution(): BelongsTo
+    {
+        return $this->belongsTo(ProductDistribution::class, 'product_distribution_id');
     }
 }

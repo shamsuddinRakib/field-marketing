@@ -4,6 +4,7 @@ namespace App\Http\Controllers\api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\FundDistributionResource;
+use App\Models\backend\CurrentFund;
 use App\Models\backend\FundDistribution;
 use Illuminate\Http\Request;
 
@@ -16,7 +17,9 @@ class FundDistributionController extends Controller
             100
         );
 
-        $query = FundDistribution::where('user_id', auth()->id());
+        $userId = auth('sanctum')->id() ?: auth()->id();
+
+        $query = FundDistribution::where('user_id', $userId);
 
         // Optional status filter
         if ($request->filled('status')) {
@@ -27,10 +30,13 @@ class FundDistributionController extends Controller
             ->latest('id')
             ->paginate($perPage);
 
+        $currentBalance = (float) (CurrentFund::where('user_id', $userId)->value('balance') ?? 0.0);
+
         return response()->json([
-            'success' => true,
-            'message' => 'Fund distributions fetched successfully.',
-            'data' => FundDistributionResource::collection(
+            'success'              => true,
+            'message'              => 'Fund distributions fetched successfully.',
+            'current_fund_balance' => $currentBalance,
+            'data'                 => FundDistributionResource::collection(
                 $fundDistributions->items()
             ),
             'pagination' => [

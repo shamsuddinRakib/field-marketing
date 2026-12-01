@@ -26,8 +26,12 @@
                 </div>
                 <div class="col-md-6">
                     <small class="text-muted d-block">Status</small>
-                    @if ($bookRequest->status === 'approved')
-                        <span class="badge text-sm fw-semibold bg-dark-success-gradient px-20 py-9 radius-4 text-white">Approved</span>
+                    @if ($bookRequest->status === 'received')
+                        <span class="badge text-sm fw-semibold bg-success-600 px-20 py-9 radius-4 text-white d-inline-flex align-items-center gap-1">
+                            <iconify-icon icon="solar:check-circle-bold"></iconify-icon> Received by MR
+                        </span>
+                    @elseif ($bookRequest->status === 'approved')
+                        <span class="badge text-sm fw-semibold bg-primary-600 px-20 py-9 radius-4 text-white">Dispatched / Approved</span>
                     @elseif ($bookRequest->status === 'rejected')
                         <span class="badge text-sm fw-semibold bg-dark-danger-gradient px-20 py-9 radius-4 text-white">Rejected</span>
                     @else
@@ -38,6 +42,15 @@
                     <small class="text-muted d-block">Date</small>
                     <span>{{ $bookRequest->request_date?->format('d M Y') ?? '—' }}</span>
                 </div>
+                @if ($bookRequest->received_at)
+                    <div class="col-md-6">
+                        <small class="text-muted d-block">MR Received At</small>
+                        <strong class="text-success">{{ $bookRequest->received_at->format('d M Y, h:i A') }}</strong>
+                        @if ($bookRequest->received_note)
+                            <div class="text-muted small">Remarks: {{ $bookRequest->received_note }}</div>
+                        @endif
+                    </div>
+                @endif
                 <div class="col-12">
                     <small class="text-muted d-block">Note</small>
                     <span>{{ $bookRequest->note ?: '—' }}</span>

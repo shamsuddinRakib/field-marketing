@@ -4,7 +4,7 @@ namespace App\Http\Controllers\backend;
 
 use App\Http\Controllers\Controller;
 use App\Models\backend\Category;
-use App\Models\backend\SubCategory;
+use App\Models\backend\Subcategory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 

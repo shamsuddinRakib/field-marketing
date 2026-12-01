@@ -4,6 +4,7 @@ namespace App\Http\Controllers\backend;
 
 use App\Http\Controllers\Controller;
 use App\Models\backend\CurrentFund;
+use App\Models\backend\FundDistribution;
 use App\Models\backend\FundRequest;
 use App\Models\backend\FundTransferLedger;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class FundRequestController extends Controller
         $orderDir  = strtolower($request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
         $searchVal = trim($request->input('search.value', ''));
 
-        $base = FundRequest::query()->select(['id', 'user_id', 'amount', 'note', 'status']);
+        $base = FundRequest::query()->select(['id', 'user_id', 'amount', 'note', 'status', 'received_at', 'received_note']);
 
         $total = (clone $base)->count();
 
@@ -72,9 +73,12 @@ class FundRequestController extends Controller
             </div>';
 
             $statusLabel = match ($b->status) {
+                'received'  => '<span class="badge text-sm fw-semibold bg-success-600 px-20 py-9 radius-4 text-white d-inline-flex align-items-center gap-1"><iconify-icon icon="solar:check-circle-bold"></iconify-icon> Received</span>'
+                    . ($b->received_at ? '<div class="text-muted small mt-1" style="font-size:11px;">' . \Illuminate\Support\Carbon::parse($b->received_at)->format('d M, h:i A') . '</div>' : ''),
                 'pending'   => '<span class="badge text-sm fw-semibold bg-info-600 px-20 py-9 radius-4 text-white">Pending</span>',
                 'confirmed' => '<span class="badge text-sm fw-semibold bg-lilac-600 px-20 py-9 radius-4 text-white">Confirmed</span>',
-                'approved' => '<span class="badge text-sm fw-semibold bg-success-600 px-20 py-9 radius-4 text-white">Approved</span>',
+                'approved'  => '<span class="badge text-sm fw-semibold bg-primary-600 px-20 py-9 radius-4 text-white" title="Disbursed / Pending MR confirmation">Disbursed (Pending MR)</span>',
+                'rejected'  => '<span class="badge text-sm fw-semibold bg-danger-600 px-20 py-9 radius-4 text-white">Rejected</span>',
                 'cancelled' => '<span class="badge text-sm fw-semibold bg-danger-600 px-20 py-9 radius-4 text-white">Cancelled</span>',
                 'returned'  => '<span class="badge text-sm fw-semibold bg-warning-600 px-20 py-9 radius-4 text-white">Returned</span>',
                 'hold'      => '<span class="badge text-sm fw-semibold bg-warning-600 px-20 py-9 radius-4 text-white">Hold</span>',
@@ -94,7 +98,7 @@ class FundRequestController extends Controller
                 $b->amount,
                 $b->note,
                 $statusBadge,
-                $b->status === 'approved' ? 'N/A' : $actions,
+                in_array($b->status, ['approved', 'received', 'rejected', 'cancelled', 'void'], true) ? 'N/A' : $actions,
             ];
         }
 
@@ -158,7 +162,7 @@ class FundRequestController extends Controller
     public function destroy(FundRequest $fundRequest)
     {
         if ($fundRequest->status !== 'pending') {
-            return response()->json(['ok' => false, 'msg' => 'Approved record cannot be deleted.'], 422);
+            return response()->json(['ok' => false, 'msg' => 'Approved or processed record cannot be deleted.'], 422);
         }
 
         $fundRequest->delete();
@@ -172,46 +176,49 @@ class FundRequestController extends Controller
 
     public function updateStatus(FundRequest $fundRequest, Request $req)
     {
-        $targetStatus = in_array($req->input('status'), ['approved', 'delivered'], true) ? 'approved' : $req->input('status');
+        $rawStatus = $req->input('status');
+        $targetStatus = in_array($rawStatus, ['approved', 'delivered'], true) ? 'approved' : $rawStatus;
 
-        if ($fundRequest->status === 'approved') {
-            return response()->json(['ok' => false, 'msg' => 'Approved record cannot be updated'], 422);
+        if (in_array($fundRequest->status, ['approved', 'received'], true)) {
+            return response()->json(['ok' => false, 'msg' => 'Approved or Received record cannot be updated'], 422);
         }
 
         if ($targetStatus === 'pending') {
             return response()->json(['ok' => true, 'msg' => 'Status is already pending']);
         }
 
+        if (in_array($targetStatus, ['rejected', 'cancelled'], true)) {
+            $fundRequest->status = 'rejected';
+            $fundRequest->save();
+            return response()->json(['success' => true, 'ok' => true, 'msg' => 'Fund request has been rejected.']);
+        }
+
         try {
             DB::transaction(function () use ($fundRequest) {
+                // 1. Mark fund request as approved (requisition granted)
                 $fundRequest->status = 'approved';
                 $fundRequest->save();
 
-                $amount = (float) $fundRequest->amount;
-
-                $currentFund = CurrentFund::where('user_id', $fundRequest->user_id)
-                    ->lockForUpdate()
-                    ->first();
-
-                if ($currentFund) {
-                    $currentFund->increment('balance', $amount);
-                } else {
-                    CurrentFund::create([
-                        'user_id' => $fundRequest->user_id,
-                        'balance' => $amount,
+                // 2. Queue into Fund Distribution with 'pending' status (waiting for actual disbursement)
+                // Note: Money is NOT added to current_funds here! It will only be added once
+                // Admin delivers/disburses the fund from Fund Distribution.
+                $existingDist = FundDistribution::where('fund_request_id', $fundRequest->id)->first();
+                if (!$existingDist) {
+                    FundDistribution::create([
+                        'user_id'         => $fundRequest->user_id,
+                        'fund_request_id' => $fundRequest->id,
+                        'amount'          => $fundRequest->amount,
+                        'note'            => 'Requisition #' . $fundRequest->id . ($fundRequest->note ? ' (' . $fundRequest->note . ')' : ''),
+                        'status'          => 'pending',
                     ]);
                 }
-
-                FundTransferLedger::create([
-                    'ref_type'  => 'FundRequest',
-                    'ref_id'    => $fundRequest->id,
-                    'amount'    => $amount,
-                    'direction' => 'IN',
-                    'note'      => 'Fund Request #' . $fundRequest->id . ($fundRequest->note ? ': ' . $fundRequest->note : ''),
-                ]);
             });
 
-            return response()->json(['success' => true, 'ok' => true, 'msg' => 'Fund request approved and balance added to representative']);
+            return response()->json([
+                'success' => true,
+                'ok'      => true,
+                'msg'     => 'Fund request approved and queued in Fund Distribution for disbursement.',
+            ]);
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'msg' => 'Something went wrong: ' . $e->getMessage()], 500);
         }

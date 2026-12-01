@@ -203,7 +203,9 @@
                     }
                 });
                 $('#tableSearch input, #tableSearch').on('keyup change', function() {
-                    t.search($(this).val() || '').draw();
+                    if (typeof table !== 'undefined' && table && table.search) {
+                        table.search($(this).val() || '').draw();
+                    }
                 });
 
             }

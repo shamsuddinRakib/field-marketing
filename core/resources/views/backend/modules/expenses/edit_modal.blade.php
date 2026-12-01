@@ -132,25 +132,32 @@
                 <tbody>
 
                     @foreach ($expense->items as $i => $item)
+                        @php
+                            $categoryRequiresLocation = $item->category ? (bool) ($item->category->requires_location ?? false) : true;
+                        @endphp
                         <tr class="expense-item-row">
                             <td>
                                 <input type="text" name="items[{{ $i }}][from_location]"
-                                    class="form-control form-control-sm"
-                                    value="{{ $item->from_location ?: ($expense->from_location ?? '') }}"
-                                    placeholder="e.g. Dhanmondi">
+                                    class="form-control form-control-sm {{ !$categoryRequiresLocation ? 'bg-neutral-100 text-muted' : '' }}"
+                                    value="{{ $categoryRequiresLocation ? ($item->from_location ?: ($expense->from_location ?? '')) : '' }}"
+                                    placeholder="{{ $categoryRequiresLocation ? 'e.g. Dhanmondi' : 'N/A' }}"
+                                    {{ !$categoryRequiresLocation ? 'readonly' : '' }}>
                             </td>
                             <td>
                                 <input type="text" name="items[{{ $i }}][to_location]"
-                                    class="form-control form-control-sm"
-                                    value="{{ $item->to_location ?: ($expense->to_location ?? '') }}"
-                                    placeholder="e.g. Paltan">
+                                    class="form-control form-control-sm {{ !$categoryRequiresLocation ? 'bg-neutral-100 text-muted' : '' }}"
+                                    value="{{ $categoryRequiresLocation ? ($item->to_location ?: ($expense->to_location ?? '')) : '' }}"
+                                    placeholder="{{ $categoryRequiresLocation ? 'e.g. Paltan' : 'N/A' }}"
+                                    {{ !$categoryRequiresLocation ? 'readonly' : '' }}>
                             </td>
                             <td>
                                 <select name="items[{{ $i }}][expense_category_id]"
                                     class="form-control form-control-sm js-s2-ajax"
                                     data-url="{{ route('expenseCategories.select2') }}" required>
                                     @if ($item->category)
-                                        <option value="{{ $item->category->id }}" selected>
+                                        <option value="{{ $item->category->id }}"
+                                            data-requires-location="{{ $categoryRequiresLocation ? '1' : '0' }}"
+                                            selected>
                                             {{ $item->category->name }}
                                         </option>
                                     @endif
@@ -280,6 +287,51 @@
         const $table = $('#expenseItemsTable tbody');
         let rowIndex = {{ $expense->items->count() }};
 
+        /* ================= LOCATION STATE HELPER ================= */
+        function applyRowLocationState($row, reqLoc) {
+            const $from = $row.find('input[name*="[from_location]"]');
+            const $to = $row.find('input[name*="[to_location]"]');
+            if (reqLoc) {
+                $from.prop('readonly', false)
+                     .removeClass('bg-neutral-100 text-muted')
+                     .attr('placeholder', 'e.g. Dhanmondi');
+                $to.prop('readonly', false)
+                   .removeClass('bg-neutral-100 text-muted')
+                   .attr('placeholder', 'e.g. Paltan');
+            } else {
+                $from.val('')
+                     .prop('readonly', true)
+                     .addClass('bg-neutral-100 text-muted')
+                     .attr('placeholder', 'N/A');
+                $to.val('')
+                   .prop('readonly', true)
+                   .addClass('bg-neutral-100 text-muted')
+                   .attr('placeholder', 'N/A');
+            }
+        }
+
+        /* ================= CATEGORY CHANGE (DYNAMIC LOCATION) ================= */
+        $table.on('select2:select', 'select[name*="[expense_category_id]"]', function(e) {
+            const data = e.params ? e.params.data : null;
+            const reqLoc = data ? (data.requires_location === true || data.requires_location === 1 || data.requires_location === '1') : true;
+            const $row = $(this).closest('tr');
+            applyRowLocationState($row, reqLoc);
+            $(this).find('option:selected').attr('data-requires-location', reqLoc ? '1' : '0');
+        });
+
+        $table.on('change', 'select[name*="[expense_category_id]"]', function() {
+            const $selected = $(this).find('option:selected');
+            if ($selected.length && $selected.val()) {
+                const reqLocAttr = $selected.attr('data-requires-location');
+                if (reqLocAttr !== undefined) {
+                    const reqLoc = (reqLocAttr === '1' || reqLocAttr === true);
+                    applyRowLocationState($(this).closest('tr'), reqLoc);
+                }
+            } else if (!$(this).val()) {
+                applyRowLocationState($(this).closest('tr'), true);
+            }
+        });
+
         /* ADD ROW */
         $('#btnAddExpenseItem').on('click', function() {
 
@@ -294,6 +346,9 @@
                 if (!name) return;
                 $(this).attr('name', name.replace(/\[\d+]/, `[${rowIndex}]`)).val('');
             });
+
+            // Reset location state to default editable for new row
+            applyRowLocationState($row, true);
 
             $table.append($row);
             window.S2.auto();

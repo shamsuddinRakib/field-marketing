@@ -6,12 +6,17 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Http\Resources\SpotSaleResource;
+use App\Models\backend\CurrentFund;
 use App\Models\backend\CurrentStock;
+use App\Models\backend\FundTransferLedger;
+use App\Models\backend\Institution;
 use App\Models\backend\Library;
+use App\Models\backend\MarketingRepresentative;
 use App\Models\backend\Product;
 use App\Models\backend\SpotSale;
 use App\Models\backend\SpotSaleCustomer;
 use App\Models\backend\SpotSaleItem;
+use App\Models\backend\StockLedger;
 use App\Models\backend\Student;
 use App\Models\backend\Teacher;
 
@@ -148,7 +153,7 @@ class SpotSaleController extends Controller
             'name'            => 'required|string|max:255',
             'phone'           => 'nullable|string|max:50',
             'address'         => 'nullable|string|max:255',
-            'institution_id'  => 'nullable|integer|exists:institutions,id|required_if:customer_type,student',
+            'institution_id'  => 'nullable',
             'course_class_id' => 'nullable|integer|exists:course_class,id|required_if:customer_type,student',
             'discount'        => 'nullable|numeric|min:0',
             'note'            => 'nullable|string|max:255',
@@ -161,12 +166,35 @@ class SpotSaleController extends Controller
             ], 422);
         }
 
+        $userId        = auth('sanctum')->id();
         $customerType  = $data['customer_type'];
         $customerName  = trim((string) $data['name']);
         $phone         = $data['phone'] ?? null;
         $address       = $data['address'] ?? null;
-        $institutionId = $data['institution_id'] ?? null;
         $courseClassId = $data['course_class_id'] ?? null;
+
+        $rawInstitution = $request->input('institution_id') ?? $request->input($customerType . '_institution_id');
+        $institutionId = null;
+        if (!empty($rawInstitution)) {
+            if (is_numeric($rawInstitution)) {
+                $institutionId = (int) $rawInstitution;
+            } else {
+                $instName = trim((string) $rawInstitution);
+                if ($instName !== '') {
+                    $mr = MarketingRepresentative::where('user_id', $userId)->first();
+                    $inst = Institution::firstOrCreate(
+                        ['institution_name' => $instName],
+                        [
+                            'upazila_id'  => $mr?->upazila_id,
+                            'district_id' => $mr?->district_id,
+                            'division_id' => $mr?->division_id,
+                            'status'      => 1,
+                        ]
+                    );
+                    $institutionId = $inst->id;
+                }
+            }
+        }
 
         $teacherId = null;
         $libraryId = null;
@@ -270,7 +298,7 @@ class SpotSaleController extends Controller
                 'subtotal'    => $subtotal,
                 'discount'    => $discount,
                 'total'       => $grandTotal,
-                'status'      => 'pending',
+                'status'      => 'approved',
                 'note'        => $data['note'] ?? null,
             ]);
 
@@ -282,7 +310,32 @@ class SpotSaleController extends Controller
                     'price'        => $item['price'],
                     'total'        => $item['total'],
                 ]);
+
+                // 1. Deduct MR CurrentStock and record StockLedger OUT
+                $stock = CurrentStock::where('user_id', $userId)
+                    ->where('product_id', $item['product_id'])
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($stock) {
+                    $stock->decrement('sale_stock', $item['quantity']);
+                    $stock->current_stock = (int) $stock->specimen_stock + (int) $stock->sale_stock;
+                    $stock->save();
+                }
+
+                StockLedger::create([
+                    'ref_type'   => 'SpotSale',
+                    'ref_id'     => $spotSale->id,
+                    'product_id' => $item['product_id'],
+                    'stock_type' => 'sale',
+                    'quantity'   => $item['quantity'],
+                    'direction'  => 'OUT',
+                    'note'       => 'Spot Sale #' . $spotSale->id . ($spotSale->note ? ': ' . $spotSale->note : ''),
+                ]);
             }
+
+            // Note: Spot Sale revenue is tracked independently via spot_sales & sale_amount_deposits.
+            // current_funds is reserved exclusively for Company Expense / Tour Fund allowances.
 
             DB::commit();
 
@@ -324,10 +377,11 @@ class SpotSaleController extends Controller
             ], 404);
         }
 
-        if ($spotSale->status !== 'pending') {
+        // Approved spot sales cannot be updated once sale is made and stock/fund updated
+        if ($spotSale->status === 'approved') {
             return response()->json([
                 'success' => false,
-                'message' => 'Only pending spot sales can be updated.',
+                'message' => 'Approved spot sales cannot be updated.',
             ], 403);
         }
 
@@ -356,7 +410,7 @@ class SpotSaleController extends Controller
             'customer_id'     => 'nullable|required_if:customer_type,teacher,library|integer',
             'student_name'    => 'nullable|required_if:customer_type,student|string|max:255',
             'course_class_id' => 'nullable|required_if:customer_type,student|integer|exists:course_class,id',
-            'institution_id'  => 'nullable|required_if:customer_type,student|integer|exists:institutions,id',
+            'institution_id'  => 'nullable',
             'note'            => 'nullable|string|max:255',
             'discount'        => 'nullable|numeric|min:0',
         ]);
@@ -450,6 +504,29 @@ class SpotSaleController extends Controller
         DB::beginTransaction();
 
         try {
+            $rawInstitution = $request->input('institution_id') ?? $request->input($data['customer_type'] . '_institution_id');
+            $resolvedInstId = null;
+            if (!empty($rawInstitution)) {
+                if (is_numeric($rawInstitution)) {
+                    $resolvedInstId = (int) $rawInstitution;
+                } else {
+                    $instName = trim((string) $rawInstitution);
+                    if ($instName !== '') {
+                        $mr = MarketingRepresentative::where('user_id', $userId)->first();
+                        $inst = Institution::firstOrCreate(
+                            ['institution_name' => $instName],
+                            [
+                                'upazila_id'  => $mr?->upazila_id,
+                                'district_id' => $mr?->district_id,
+                                'division_id' => $mr?->division_id,
+                                'status'      => 1,
+                            ]
+                        );
+                        $resolvedInstId = $inst->id;
+                    }
+                }
+            }
+
             if ($data['customer_type'] === 'student') {
                 $student = $spotSale->student_id
                     ? Student::find($spotSale->student_id)
@@ -459,18 +536,30 @@ class SpotSaleController extends Controller
                     $student->update([
                         'student_name'    => $data['student_name'],
                         'course_class_id' => $data['course_class_id'],
-                        'institution_id'  => $data['institution_id'],
+                        'institution_id'  => $resolvedInstId,
                     ]);
                 } else {
                     $student = Student::create([
                         'user_id'         => $userId,
                         'student_name'    => $data['student_name'],
                         'course_class_id' => $data['course_class_id'],
-                        'institution_id'  => $data['institution_id'],
+                        'institution_id'  => $resolvedInstId,
                     ]);
                 }
 
                 $studentId = $student->id;
+            }
+
+            if ($spotSale->customer) {
+                $customerUpdate = [
+                    'customer_type'   => $data['customer_type'],
+                    'course_class_id' => $data['course_class_id'] ?? null,
+                    'institution_id'  => $resolvedInstId,
+                ];
+                if (!empty($data['student_name'])) {
+                    $customerUpdate['name'] = $data['student_name'];
+                }
+                $spotSale->customer->update($customerUpdate);
             }
 
             $subtotal = round($total, 2);
@@ -539,10 +628,11 @@ class SpotSaleController extends Controller
             ], 404);
         }
 
-        if ($spotSale->status !== 'pending') {
+        // Approved spot sales cannot be deleted once sale is made and stock/fund updated
+        if ($spotSale->status === 'approved') {
             return response()->json([
                 'success' => false,
-                'message' => 'Only pending spot sales can be deleted.',
+                'message' => 'Approved spot sales cannot be deleted.',
             ], 403);
         }
 

@@ -229,6 +229,51 @@
         const $table = $('#expenseItemsTable tbody');
         let rowIndex = 1;
 
+        /* ================= LOCATION STATE HELPER ================= */
+        function applyRowLocationState($row, reqLoc) {
+            const $from = $row.find('input[name*="[from_location]"]');
+            const $to = $row.find('input[name*="[to_location]"]');
+            if (reqLoc) {
+                $from.prop('readonly', false)
+                     .removeClass('bg-neutral-100 text-muted')
+                     .attr('placeholder', 'e.g. Dhanmondi');
+                $to.prop('readonly', false)
+                   .removeClass('bg-neutral-100 text-muted')
+                   .attr('placeholder', 'e.g. Paltan');
+            } else {
+                $from.val('')
+                     .prop('readonly', true)
+                     .addClass('bg-neutral-100 text-muted')
+                     .attr('placeholder', 'N/A');
+                $to.val('')
+                   .prop('readonly', true)
+                   .addClass('bg-neutral-100 text-muted')
+                   .attr('placeholder', 'N/A');
+            }
+        }
+
+        /* ================= CATEGORY CHANGE (DYNAMIC LOCATION) ================= */
+        $table.on('select2:select', 'select[name*="[expense_category_id]"]', function(e) {
+            const data = e.params ? e.params.data : null;
+            const reqLoc = data ? (data.requires_location === true || data.requires_location === 1 || data.requires_location === '1') : true;
+            const $row = $(this).closest('tr');
+            applyRowLocationState($row, reqLoc);
+            $(this).find('option:selected').attr('data-requires-location', reqLoc ? '1' : '0');
+        });
+
+        $table.on('change', 'select[name*="[expense_category_id]"]', function() {
+            const $selected = $(this).find('option:selected');
+            if ($selected.length && $selected.val()) {
+                const reqLocAttr = $selected.attr('data-requires-location');
+                if (reqLocAttr !== undefined) {
+                    const reqLoc = (reqLocAttr === '1' || reqLocAttr === true);
+                    applyRowLocationState($(this).closest('tr'), reqLoc);
+                }
+            } else if (!$(this).val()) {
+                applyRowLocationState($(this).closest('tr'), true);
+            }
+        });
+
         /* ================= ADD ROW ================= */
         $('#btnAddExpenseItem').on('click', function() {
 
@@ -250,6 +295,9 @@
                 const newName = name.replace(/\[\d+]/, `[${rowIndex}]`);
                 $(this).attr('name', newName).val('');
             });
+
+            // Reset location state to default editable for new row
+            applyRowLocationState($row, true);
 
             $table.append($row);
 

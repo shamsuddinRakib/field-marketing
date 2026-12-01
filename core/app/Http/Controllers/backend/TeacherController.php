@@ -5,9 +5,12 @@ namespace App\Http\Controllers\backend;
 use App\Http\Controllers\Controller;
 use App\Models\backend\CourseClass;
 use App\Models\backend\Department;
+use App\Models\backend\District;
+use App\Models\backend\Division;
 use App\Models\backend\Institution;
 use App\Models\backend\Subject;
 use App\Models\backend\Teacher;
+use App\Models\backend\Upazila;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -18,12 +21,22 @@ class TeacherController extends Controller
 {
     public function index()
     {
-        return view('backend.modules.teachers.index');
+        $subjects  = Subject::orderBy('subject_name')->get(['id', 'subject_name']);
+        $classes   = CourseClass::orderBy('name')->get(['id', 'name']);
+        $districts = District::when(Schema::hasColumn('districts', 'is_trash'), fn($q) => $q->where('is_trash', 0))->orderBy('district_name')->get(['district_id', 'district_name', 'district_division_id']);
+        $divisions = Division::orderBy('name')->get(['id', 'name', 'bn_name']);
+        $upazilas  = Upazila::with(['upazila_district:district_id,district_name,district_division_id'])
+            ->orderBy('upazila_name')
+            ->get(['id', 'upazila_name', 'upazila_district_id']);
+
+        return view('backend.modules.teachers.index', compact('subjects', 'classes', 'districts', 'divisions', 'upazilas'));
     }
 
     public function createModal()
     {
-        return view('backend.modules.teachers.create_modal');
+        $subjects = Subject::orderBy('subject_name')->get(['id', 'subject_name']);
+        $classes  = CourseClass::orderBy('name')->get(['id', 'name']);
+        return view('backend.modules.teachers.create_modal', compact('subjects', 'classes'));
     }
 
     public function editModal(Teacher $teacher)
@@ -36,7 +49,9 @@ class TeacherController extends Controller
             'upazila',
             'division',
         ]);
-        return view('backend.modules.teachers.edit_modal', compact('teacher'));
+        $subjects = Subject::orderBy('subject_name')->get(['id', 'subject_name']);
+        $classes  = CourseClass::orderBy('name')->get(['id', 'name']);
+        return view('backend.modules.teachers.edit_modal', compact('teacher', 'subjects', 'classes'));
     }
 
     public function importModal()
@@ -493,13 +508,17 @@ class TeacherController extends Controller
             ->leftJoin('upazilas as iu', 'iu.id', '=', 'i.upazila_id')
             ->leftJoin('districts as idist', 'idist.district_id', '=', 'i.district_id')
             ->leftJoin('divisions as idiv', 'idiv.id', '=', 'i.division_id')
+            ->leftJoin('districts as tud', 'tud.district_id', '=', 'tu.upazila_district_id')
+            ->leftJoin('districts as iud', 'iud.district_id', '=', 'iu.upazila_district_id')
+            ->leftJoin('divisions as tddiv', 'tddiv.id', '=', 'td.district_division_id')
+            ->leftJoin('divisions as iddiv', 'iddiv.id', '=', 'idist.district_division_id')
             ->select(
                 'teachers.*',
                 'i.institution_name as inst_name',
                 DB::raw("COALESCE(i.institution_name) as institution_name"),
                 DB::raw("COALESCE(tu.upazila_name, iu.upazila_name) as display_upazila"),
-                DB::raw("COALESCE(td.district_name, idist.district_name) as display_district"),
-                DB::raw("COALESCE(tdiv.name, tdiv.bn_name, idiv.name, idiv.bn_name) as display_division"),
+                DB::raw("COALESCE(td.district_name, idist.district_name, tud.district_name, iud.district_name) as display_district"),
+                DB::raw("COALESCE(tddiv.name, tddiv.bn_name, iddiv.name, iddiv.bn_name, tdiv.name, tdiv.bn_name, idiv.name, idiv.bn_name) as display_division"),
                 DB::raw("COALESCE(teachers.address, i.address) as display_address")
             );
 
@@ -514,14 +533,10 @@ class TeacherController extends Controller
                     ->orWhere('teachers.subject', 'like', "%{$search}%")
                     ->orWhere('teachers.class_name', 'like', "%{$search}%")
                     ->orWhere('teachers.address', 'like', "%{$search}%")
-                    ->orWhere('tu.upazila_name', 'like', "%{$search}%")
-                    ->orWhere('td.district_name', 'like', "%{$search}%")
-                    ->orWhere('tdiv.name', 'like', "%{$search}%")
-                    ->orWhere('tdiv.bn_name', 'like', "%{$search}%")
-                    ->orWhere('iu.upazila_name', 'like', "%{$search}%")
-                    ->orWhere('idist.district_name', 'like', "%{$search}%")
-                    ->orWhere('idiv.name', 'like', "%{$search}%")
-                    ->orWhere('idiv.bn_name', 'like', "%{$search}%")
+                    ->orWhere(DB::raw("COALESCE(tu.upazila_name, iu.upazila_name)"), 'like', "%{$search}%")
+                    ->orWhere(DB::raw("COALESCE(td.district_name, idist.district_name, tud.district_name, iud.district_name)"), 'like', "%{$search}%")
+                    ->orWhere(DB::raw("COALESCE(tdiv.name, idiv.name, tddiv.name, iddiv.name)"), 'like', "%{$search}%")
+                    ->orWhere(DB::raw("COALESCE(tdiv.bn_name, idiv.bn_name, tddiv.bn_name, iddiv.bn_name)"), 'like', "%{$search}%")
                     ->orWhere('i.institution_name', 'like', "%{$search}%")
                     ->orWhere('i.code', 'like', "%{$search}%");
             });
@@ -540,29 +555,40 @@ class TeacherController extends Controller
             $query->where('teachers.class_name', 'like', "%{$filterClass}%");
         }
 
-        $filterUpazila = trim((string) ($request->input('filter_upazila') ?: $request->input('columns.8.search.value', '')));
-        if ($filterUpazila !== '') {
-            $query->where(function ($q) use ($filterUpazila) {
-                $q->where('tu.upazila_name', 'like', "%{$filterUpazila}%")
-                  ->orWhere('iu.upazila_name', 'like', "%{$filterUpazila}%");
-            });
-        }
+        $filterUpazila   = trim((string) ($request->input('filter_upazila') ?: $request->input('columns.8.search.value', '')));
+        $filterUpazilaId = $request->input('filter_upazila_id');
+        $filterDistrict   = trim((string) ($request->input('filter_district') ?: $request->input('columns.9.search.value', '')));
+        $filterDistrictId = $request->input('filter_district_id');
+        $filterDivision   = trim((string) ($request->input('filter_division') ?: $request->input('columns.10.search.value', '')));
+        $filterDivisionId = $request->input('filter_division_id');
 
-        $filterDistrict = trim((string) ($request->input('filter_district') ?: $request->input('columns.9.search.value', '')));
-        if ($filterDistrict !== '') {
-            $query->where(function ($q) use ($filterDistrict) {
-                $q->where('td.district_name', 'like', "%{$filterDistrict}%")
-                  ->orWhere('idist.district_name', 'like', "%{$filterDistrict}%");
-            });
-        }
+        // Hierarchical Specific-Wins Filtering aligned 1-to-1 with COALESCE display priority:
+        // Teacher's own valid location -> Institution's location -> Upazila's parent district.
+        // Using COALESCE prevents a teacher whose own district_id is Chandpur from matching
+        // an unrelated institution's district_id (Mymensingh) via OR.
+        if (!empty($filterUpazilaId)) {
+            $query->whereRaw('COALESCE(tu.id, iu.id) = ?', [$filterUpazilaId]);
+        } elseif ($filterUpazila !== '') {
+            $query->where(DB::raw("COALESCE(tu.upazila_name, iu.upazila_name)"), 'like', "%{$filterUpazila}%");
+        } elseif (!empty($filterDistrictId)) {
+            $query->where(function ($q) use ($filterDistrictId, $filterDistrict) {
+                $q->whereRaw('COALESCE(td.district_id, idist.district_id, tud.district_id, iud.district_id) = ?', [$filterDistrictId]);
 
-        $filterDivision = trim((string) ($request->input('filter_division') ?: $request->input('columns.10.search.value', '')));
-        if ($filterDivision !== '') {
+                if ($filterDistrict !== '') {
+                    $q->orWhereRaw('COALESCE(td.district_name, idist.district_name, tud.district_name, iud.district_name) = ?', [$filterDistrict]);
+                }
+            });
+        } elseif ($filterDistrict !== '') {
+            $query->where(DB::raw("COALESCE(td.district_name, idist.district_name, tud.district_name, iud.district_name)"), 'like', "%{$filterDistrict}%");
+        } elseif (!empty($filterDivisionId)) {
+            $query->whereRaw(
+                'COALESCE(tddiv.id, iddiv.id, tud.district_division_id, iud.district_division_id, tdiv.id, idiv.id) = ?',
+                [$filterDivisionId]
+            );
+        } elseif ($filterDivision !== '') {
             $query->where(function ($q) use ($filterDivision) {
-                $q->where('tdiv.name', 'like', "%{$filterDivision}%")
-                  ->orWhere('tdiv.bn_name', 'like', "%{$filterDivision}%")
-                  ->orWhere('idiv.name', 'like', "%{$filterDivision}%")
-                  ->orWhere('idiv.bn_name', 'like', "%{$filterDivision}%");
+                $q->where(DB::raw("COALESCE(tddiv.name, iddiv.name, tdiv.name, idiv.name)"), 'like', "%{$filterDivision}%")
+                  ->orWhere(DB::raw("COALESCE(tddiv.bn_name, iddiv.bn_name, tdiv.bn_name, idiv.bn_name)"), 'like', "%{$filterDivision}%");
             });
         }
 
@@ -594,7 +620,7 @@ class TeacherController extends Controller
                 : '#';
 
             $actions = '<div class="d-inline-flex align-items-center justify-content-end gap-1 w-100">'
-                . '<a href="#" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-success-focus text-success-main AjaxModal" data-ajax-modal="' . $editUrl . '" data-size="lg" data-onload="TeachersIndex.onLoad" data-onsuccess="TeachersIndex.onSaved" title="Edit"><iconify-icon icon="lucide:edit"></iconify-icon></a>'
+                . '<a href="#" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-success-focus text-success-main AjaxModal" data-ajax-modal="' . $editUrl . '" data-size="xl" data-onload="TeachersIndex.onLoad" data-onsuccess="TeachersIndex.onSaved" title="Edit"><iconify-icon icon="lucide:edit"></iconify-icon></a>'
                 . '<a href="#" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-danger-focus text-danger-main btn-teacher-delete" data-url="' . $deleteUrl . '" title="Delete"><iconify-icon icon="mdi:delete"></iconify-icon></a>'
                 . '</div>';
 
@@ -783,55 +809,77 @@ class TeacherController extends Controller
             }
         }
 
-        // Resolve multiple subjects: support both array from multiple select2 and string
+        // Resolve multiple subjects: strictly validate against backend subjects (or existing teacher subjects)
         $rawSubject = $request->input('subject');
         if (is_array($rawSubject)) {
             $subjectNames = [];
             foreach ($rawSubject as $s) {
                 $s = trim((string) $s);
                 if ($s === '') continue;
-                if (ctype_digit($s)) {
-                    $subj = Subject::find((int) $s);
-                    $subjectNames[] = $subj ? $subj->subject_name : $s;
-                } else {
+                $subj = ctype_digit($s)
+                    ? Subject::find((int) $s)
+                    : Subject::whereRaw('LOWER(TRIM(subject_name)) = ?', [strtolower($s)])->first();
+
+                if ($subj) {
+                    $subjectNames[] = $subj->subject_name;
+                } elseif ($teacher && in_array(strtolower($s), array_map('strtolower', array_map('trim', explode(',', (string) $teacher->subject))), true)) {
                     $subjectNames[] = $s;
                 }
             }
             $data['subject'] = !empty($subjectNames) ? mb_substr(implode(', ', array_unique($subjectNames)), 0, 255) : null;
         } elseif (is_string($rawSubject)) {
             $trimmed = trim($rawSubject);
-            if ($trimmed !== '' && ctype_digit($trimmed)) {
-                $subj = Subject::find((int) $trimmed);
-                $data['subject'] = $subj ? $subj->subject_name : $trimmed;
+            if ($trimmed !== '') {
+                $subj = ctype_digit($trimmed)
+                    ? Subject::find((int) $trimmed)
+                    : Subject::whereRaw('LOWER(TRIM(subject_name)) = ?', [strtolower($trimmed)])->first();
+                if ($subj) {
+                    $data['subject'] = $subj->subject_name;
+                } elseif ($teacher && in_array(strtolower($trimmed), array_map('strtolower', array_map('trim', explode(',', (string) $teacher->subject))), true)) {
+                    $data['subject'] = $trimmed;
+                } else {
+                    $data['subject'] = null;
+                }
             } else {
-                $data['subject'] = $trimmed !== '' ? mb_substr($trimmed, 0, 255) : null;
+                $data['subject'] = null;
             }
         } else {
             $data['subject'] = null;
         }
 
-        // Resolve multiple classes: support both array from multiple select2 and string
+        // Resolve multiple classes: strictly validate against backend classes (or existing teacher classes)
         $rawClass = $request->input('class_name');
         if (is_array($rawClass)) {
             $classNames = [];
             foreach ($rawClass as $c) {
                 $c = trim((string) $c);
                 if ($c === '') continue;
-                if (ctype_digit($c)) {
-                    $cls = CourseClass::find((int) $c);
-                    $classNames[] = $cls ? $cls->name : $c;
-                } else {
+                $cls = ctype_digit($c)
+                    ? CourseClass::find((int) $c)
+                    : CourseClass::whereRaw('LOWER(TRIM(name)) = ?', [strtolower($c)])->first();
+
+                if ($cls) {
+                    $classNames[] = $cls->name;
+                } elseif ($teacher && in_array(strtolower($c), array_map('strtolower', array_map('trim', explode(',', (string) $teacher->class_name))), true)) {
                     $classNames[] = $c;
                 }
             }
             $data['class_name'] = !empty($classNames) ? mb_substr(implode(', ', array_unique($classNames)), 0, 100) : null;
         } elseif (is_string($rawClass)) {
             $trimmed = trim($rawClass);
-            if ($trimmed !== '' && ctype_digit($trimmed)) {
-                $cls = CourseClass::find((int) $trimmed);
-                $data['class_name'] = $cls ? $cls->name : $trimmed;
+            if ($trimmed !== '') {
+                $cls = ctype_digit($trimmed)
+                    ? CourseClass::find((int) $trimmed)
+                    : CourseClass::whereRaw('LOWER(TRIM(name)) = ?', [strtolower($trimmed)])->first();
+                if ($cls) {
+                    $data['class_name'] = $cls->name;
+                } elseif ($teacher && in_array(strtolower($trimmed), array_map('strtolower', array_map('trim', explode(',', (string) $teacher->class_name))), true)) {
+                    $data['class_name'] = $trimmed;
+                } else {
+                    $data['class_name'] = null;
+                }
             } else {
-                $data['class_name'] = $trimmed !== '' ? mb_substr($trimmed, 0, 100) : null;
+                $data['class_name'] = null;
             }
         } else {
             $data['class_name'] = null;

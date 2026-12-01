@@ -34,6 +34,11 @@
           @include('backend.include.buttons')
         </ul>
 
+        <a href="{{ route('report.specimen-visits.index') }}"
+            class="d-flex align-items-center gap-1 btn btn-outline-primary btn-sm px-12 py-8 radius-8">
+            <iconify-icon icon="solar:chart-square-outline" class="text-xl"></iconify-icon>Visit Report
+        </a>
+
         @perm('assign-specimen.store')
             <a href="{{ route('assign-specimen.create') }}"
                 class="d-flex btn btn-primary btn-sm px-12 py-8 radius-8 align-items-center gap-2">

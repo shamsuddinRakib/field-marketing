@@ -9,6 +9,7 @@ use App\Models\backend\CurrentStock;
 use App\Models\backend\FundTransferLedger;
 use App\Models\backend\Institution;
 use App\Models\backend\Library;
+use App\Models\backend\MarketingRepresentative;
 use App\Models\backend\Product;
 use App\Models\backend\SpotSale;
 use App\Models\backend\SpotSaleCustomer;
@@ -90,12 +91,14 @@ class SpotSaleController extends Controller
                 $customer .= '<br><small class="text-muted"><i class="ri-phone-line"></i> ' . e($phone) . '</small>';
             }
 
-            $statusBadge = $b->status === 'approved'
-                ? '<span class="badge text-sm fw-semibold bg-dark-success-gradient px-20 py-9 radius-4 text-white">Approved</span>'
-                : '<button class="badge text-sm fw-semibold bg-dark-warning-gradient px-20 py-9 radius-4 text-white btn-toggle-status"
-                     data-url="' . route('spot-sales.toggleStatus', $b->id) . '"
-                     data-id="' . $b->id . '"
-                     style="border: none; cursor: pointer;">Pending</button>';
+            $statusBadge = '<span class="badge text-sm fw-semibold bg-dark-success-gradient px-20 py-9 radius-4 text-white">Approved</span>';
+            // Pending status toggle commented out - all spot sales are auto-approved
+            // $statusBadge = $b->status === 'approved'
+            //     ? '<span class="badge text-sm fw-semibold bg-dark-success-gradient px-20 py-9 radius-4 text-white">Approved</span>'
+            //     : '<button class="badge text-sm fw-semibold bg-dark-warning-gradient px-20 py-9 radius-4 text-white btn-toggle-status"
+            //          data-url="' . route('spot-sales.toggleStatus', $b->id) . '"
+            //          data-id="' . $b->id . '"
+            //          style="border: none; cursor: pointer;">Pending</button>';
 
             // ---------------- ACTION BUTTONS ----------------
             $actions = '<div class="d-inline-flex align-items-center gap-1">';
@@ -111,24 +114,25 @@ class SpotSaleController extends Controller
                 <iconify-icon icon="mdi:eye"></iconify-icon>
             </a>';
 
-            if ($b->status !== 'approved') {
-                $actions .= '
-            <a href="' . route('spot-sales.edit', $b->id) . '"
-               class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center
-                      bg-success-focus text-success-main"
-               title="Edit Spot Sale">
-                <iconify-icon icon="lucide:edit"></iconify-icon>
-            </a>
-
-            <a href="#"
-               class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center
-                      bg-danger-focus text-danger-main btn-spot-sale-delete"
-               data-url="' . route('spot-sales.destroy', $b->id) . '"
-               data-id="' . $b->id . '"
-               title="Delete Spot Sale">
-                <iconify-icon icon="mdi:delete"></iconify-icon>
-            </a>';
-            }
+            // Edit & delete for pending records commented out since spot sales are directly approved
+            // if ($b->status !== 'approved') {
+            //     $actions .= '
+            // <a href="' . route('spot-sales.edit', $b->id) . '"
+            //    class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center
+            //           bg-success-focus text-success-main"
+            //    title="Edit Spot Sale">
+            //     <iconify-icon icon="lucide:edit"></iconify-icon>
+            // </a>
+            //
+            // <a href="#"
+            //    class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center
+            //           bg-danger-focus text-danger-main btn-spot-sale-delete"
+            //    data-url="' . route('spot-sales.destroy', $b->id) . '"
+            //    data-id="' . $b->id . '"
+            //    title="Delete Spot Sale">
+            //     <iconify-icon icon="mdi:delete"></iconify-icon>
+            // </a>';
+            // }
 
             $actions .= '</div>';
 
@@ -178,12 +182,12 @@ class SpotSaleController extends Controller
             'name'                  => 'nullable|string|max:255',
             'phone'                 => 'nullable|string|max:50',
             'address'               => 'nullable|string|max:255',
-            'institution_id'        => 'nullable|integer|exists:institutions,id',
+            'institution_id'        => 'nullable',
             'course_class_id'       => 'nullable|integer|exists:course_class,id',
 
             'teacher_name'          => 'nullable|string|max:255',
             'teacher_phone'         => 'nullable|string|max:50',
-            'teacher_institution_id'=> 'nullable|integer|exists:institutions,id',
+            'teacher_institution_id'=> 'nullable',
 
             'library_name'          => 'nullable|string|max:255',
             'library_phone'         => 'nullable|string|max:50',
@@ -192,13 +196,13 @@ class SpotSaleController extends Controller
             'student_name'          => 'nullable|string|max:255',
             'student_phone'         => 'nullable|string|max:50',
             'student_course_class_id'=> 'nullable|integer|exists:course_class,id',
-            'student_institution_id'=> 'nullable|integer|exists:institutions,id',
+            'student_institution_id'=> 'nullable',
 
             'teacher_id'            => 'nullable|integer|exists:teachers,id',
             'library_id'            => 'nullable|integer|exists:libraries,id',
 
             'note'                  => 'nullable|string|max:255',
-            'status'                => 'required|in:pending,approved',
+            'status'                => 'nullable|string|in:pending,approved',
             'discount'              => 'nullable|numeric|min:0',
             'subtotal'              => 'nullable|numeric|min:0',
 
@@ -233,8 +237,30 @@ class SpotSaleController extends Controller
 
         $phone = $req->input('phone') ?? $req->input($customerType . '_phone');
         $address = $req->input('address') ?? $req->input($customerType . '_address');
-        $institutionId = $req->input('institution_id') ?? $req->input($customerType . '_institution_id');
         $courseClassId = $req->input('course_class_id') ?? $req->input('student_course_class_id');
+
+        $rawInstitution = $req->input('institution_id') ?? $req->input($customerType . '_institution_id');
+        $institutionId = null;
+        if (!empty($rawInstitution)) {
+            if (is_numeric($rawInstitution)) {
+                $institutionId = (int) $rawInstitution;
+            } else {
+                $instName = trim((string) $rawInstitution);
+                if ($instName !== '') {
+                    $mr = MarketingRepresentative::where('user_id', $data['user_id'])->first();
+                    $inst = Institution::firstOrCreate(
+                        ['institution_name' => $instName],
+                        [
+                            'upazila_id'  => $mr?->upazila_id,
+                            'district_id' => $mr?->district_id,
+                            'division_id' => $mr?->division_id,
+                            'status'      => 1,
+                        ]
+                    );
+                    $institutionId = $inst->id;
+                }
+            }
+        }
 
         if ($customerType === 'student') {
             if (!$courseClassId) {
@@ -244,16 +270,6 @@ class SpotSaleController extends Controller
                     'errors' => [
                         'course_class_id' => ['Course class is required.'],
                         'student_course_class_id' => ['Course class is required.']
-                    ]
-                ], 422);
-            }
-            if (!$institutionId) {
-                return response()->json([
-                    'ok' => false,
-                    'msg' => 'Institution is required for students.',
-                    'errors' => [
-                        'institution_id' => ['Institution is required.'],
-                        'student_institution_id' => ['Institution is required.']
                     ]
                 ], 422);
             }
@@ -306,7 +322,7 @@ class SpotSaleController extends Controller
                 'subtotal'    => $subtotal,
                 'discount'    => $discount,
                 'total'       => $grandTotal,
-                'status'      => $data['status'],
+                'status'      => 'approved',
                 'note'        => $data['note'] ?? null,
             ]);
 
@@ -314,9 +330,8 @@ class SpotSaleController extends Controller
                 SpotSaleItem::create(['spot_sale_id' => $spotSale->id] + $line);
             }
 
-            if ($data['status'] === 'approved') {
-                $this->processSpotSaleApproval($spotSale);
-            }
+            // Direct auto-approval on creation: deduct sale stock, increment fund, log ledgers
+            $this->processSpotSaleApproval($spotSale);
 
             DB::commit();
 
@@ -393,12 +408,12 @@ class SpotSaleController extends Controller
             'name'                  => 'nullable|string|max:255',
             'phone'                 => 'nullable|string|max:50',
             'address'               => 'nullable|string|max:255',
-            'institution_id'        => 'nullable|integer|exists:institutions,id',
+            'institution_id'        => 'nullable',
             'course_class_id'       => 'nullable|integer|exists:course_class,id',
 
             'teacher_name'          => 'nullable|string|max:255',
             'teacher_phone'         => 'nullable|string|max:50',
-            'teacher_institution_id'=> 'nullable|integer|exists:institutions,id',
+            'teacher_institution_id'=> 'nullable',
 
             'library_name'          => 'nullable|string|max:255',
             'library_phone'         => 'nullable|string|max:50',
@@ -407,13 +422,13 @@ class SpotSaleController extends Controller
             'student_name'          => 'nullable|string|max:255',
             'student_phone'         => 'nullable|string|max:50',
             'student_course_class_id'=> 'nullable|integer|exists:course_class,id',
-            'student_institution_id'=> 'nullable|integer|exists:institutions,id',
+            'student_institution_id'=> 'nullable',
 
             'teacher_id'            => 'nullable|integer|exists:teachers,id',
             'library_id'            => 'nullable|integer|exists:libraries,id',
 
             'note'                  => 'nullable|string|max:255',
-            'status'                => 'required|in:pending,approved',
+            'status'                => 'nullable|string|in:pending,approved',
             'discount'              => 'nullable|numeric|min:0',
             'subtotal'              => 'nullable|numeric|min:0',
 
@@ -448,8 +463,30 @@ class SpotSaleController extends Controller
 
         $phone = $req->input('phone') ?? $req->input($customerType . '_phone');
         $address = $req->input('address') ?? $req->input($customerType . '_address');
-        $institutionId = $req->input('institution_id') ?? $req->input($customerType . '_institution_id');
         $courseClassId = $req->input('course_class_id') ?? $req->input('student_course_class_id');
+
+        $rawInstitution = $req->input('institution_id') ?? $req->input($customerType . '_institution_id');
+        $institutionId = null;
+        if (!empty($rawInstitution)) {
+            if (is_numeric($rawInstitution)) {
+                $institutionId = (int) $rawInstitution;
+            } else {
+                $instName = trim((string) $rawInstitution);
+                if ($instName !== '') {
+                    $mr = MarketingRepresentative::where('user_id', $data['user_id'])->first();
+                    $inst = Institution::firstOrCreate(
+                        ['institution_name' => $instName],
+                        [
+                            'upazila_id'  => $mr?->upazila_id,
+                            'district_id' => $mr?->district_id,
+                            'division_id' => $mr?->division_id,
+                            'status'      => 1,
+                        ]
+                    );
+                    $institutionId = $inst->id;
+                }
+            }
+        }
 
         if ($customerType === 'student') {
             if (!$courseClassId) {
@@ -459,16 +496,6 @@ class SpotSaleController extends Controller
                     'errors' => [
                         'course_class_id' => ['Course class is required.'],
                         'student_course_class_id' => ['Course class is required.']
-                    ]
-                ], 422);
-            }
-            if (!$institutionId) {
-                return response()->json([
-                    'ok' => false,
-                    'msg' => 'Institution is required for students.',
-                    'errors' => [
-                        'institution_id' => ['Institution is required.'],
-                        'student_institution_id' => ['Institution is required.']
                     ]
                 ], 422);
             }
@@ -582,9 +609,11 @@ class SpotSaleController extends Controller
     public function toggleStatus(SpotSale $spotSale)
     {
         if ($spotSale->status === 'approved') {
-            return response()->json(['ok' => false, 'msg' => 'Spot sale is already approved'], 422);
+            return response()->json(['ok' => true, 'msg' => 'Spot sale is already approved'], 200);
         }
 
+        // Pending toggle commented out since sales are auto-approved upon creation
+        /*
         try {
             DB::transaction(function () use ($spotSale) {
                 $this->processSpotSaleApproval($spotSale);
@@ -598,6 +627,9 @@ class SpotSaleController extends Controller
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'msg' => $e->getMessage()], 422);
         }
+        */
+
+        return response()->json(['ok' => true, 'msg' => 'Spot sale is already approved']);
     }
 
     private function processSpotSaleApproval(SpotSale $spotSale): void
@@ -638,30 +670,8 @@ class SpotSaleController extends Controller
             ]);
         }
 
-        // 2. Increment MR CurrentFund balance with collected sale cash and record FundTransferLedger IN
-        $saleTotal = (float) $spotSale->total;
-        if ($saleTotal > 0) {
-            $currentFund = CurrentFund::where('user_id', $spotSale->user_id)
-                ->lockForUpdate()
-                ->first();
-
-            if ($currentFund) {
-                $currentFund->increment('balance', $saleTotal);
-            } else {
-                CurrentFund::create([
-                    'user_id' => $spotSale->user_id,
-                    'balance' => $saleTotal,
-                ]);
-            }
-
-            FundTransferLedger::create([
-                'ref_type'  => 'SpotSale',
-                'ref_id'    => $spotSale->id,
-                'amount'    => $saleTotal,
-                'direction' => 'IN',
-                'note'      => 'Spot sale cash collection #' . $spotSale->id,
-            ]);
-        }
+        // Note: Spot Sale revenue is tracked independently via spot_sales & sale_amount_deposits.
+        // current_funds is reserved exclusively for Company Expense / Tour Fund allowances.
 
         $spotSale->status = 'approved';
         $spotSale->save();
@@ -670,5 +680,59 @@ class SpotSaleController extends Controller
     public function productPrice(Product $product)
     {
         return response()->json(['ok' => true, 'price' => (float) $product->price]);
+    }
+
+    public function institutionsSelect2(Request $request)
+    {
+        $term   = trim($request->input('q', ''));
+        $userId = $request->input('user_id') ?: auth()->id();
+
+        $query = Institution::query();
+
+        if ($userId) {
+            $mr = MarketingRepresentative::with('territories')
+                ->where('user_id', $userId)
+                ->whereNull('deleted_at')
+                ->first();
+
+            $upazilaIds = [];
+            if ($mr) {
+                if ($mr->upazila_id) {
+                    $upazilaIds[] = $mr->upazila_id;
+                }
+                $territoryIds = $mr->territories->pluck('upazila_id')->filter()->all();
+                $upazilaIds   = array_merge($upazilaIds, $territoryIds);
+            }
+            $upazilaIds = array_values(array_unique(array_filter($upazilaIds)));
+
+            if (!empty($upazilaIds)) {
+                $query->whereIn('upazila_id', $upazilaIds);
+            } else {
+                return response()->json(['results' => []]);
+            }
+        } else {
+            return response()->json(['results' => []]);
+        }
+
+        if ($term !== '') {
+            $query->where(function ($q) use ($term) {
+                $q->where('institution_name', 'like', "%{$term}%")
+                  ->orWhere('code', 'like', "%{$term}%");
+            });
+        }
+
+        $institutions = $query->orderBy('institution_name')
+            ->limit(50)
+            ->get();
+
+        return response()->json([
+            'results' => $institutions->map(function ($inst) {
+                $name = $inst->institution_name ?: $inst->name;
+                return [
+                    'id'   => $inst->id,
+                    'text' => $name . ($inst->code ? " ({$inst->code})" : ''),
+                ];
+            })->values(),
+        ]);
     }
 }

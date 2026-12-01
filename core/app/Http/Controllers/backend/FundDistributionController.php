@@ -5,6 +5,7 @@ namespace App\Http\Controllers\backend;
 use App\Http\Controllers\Controller;
 use App\Models\backend\CurrentFund;
 use App\Models\backend\FundDistribution;
+use App\Models\backend\FundRequest;
 use App\Models\backend\FundTransferLedger;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ class FundDistributionController extends Controller
         $orderDir  = strtolower($request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
         $searchVal = trim($request->input('search.value', ''));
 
-        $base = FundDistribution::query()->select(['id', 'user_id', 'amount', 'created_at', 'note', 'status']);
+        $base = FundDistribution::query()->select(['id', 'user_id', 'fund_request_id', 'amount', 'created_at', 'note', 'status', 'received_at']);
 
         $total = (clone $base)->count();
 
@@ -74,7 +75,8 @@ class FundDistributionController extends Controller
             $statusLabel = match ($b->status) {
                 'pending'   => '<span class="badge text-sm fw-semibold bg-info-600 px-20 py-9 radius-4 text-white">Pending</span>',
                 'confirmed' => '<span class="badge text-sm fw-semibold bg-lilac-600 px-20 py-9 radius-4 text-white">Confirmed</span>',
-                'delivered' => '<span class="badge text-sm fw-semibold bg-success-600 px-20 py-9 radius-4 text-white">Delivered</span>',
+                'delivered' => '<span class="badge text-sm fw-semibold bg-success-600 px-20 py-9 radius-4 text-white">Delivered</span>'
+                    . ($b->received_at ? '<div class="text-muted small mt-1" style="font-size:11px;">' . \Illuminate\Support\Carbon::parse($b->received_at)->format('d M, h:i A') . '</div>' : ''),
                 'cancelled' => '<span class="badge text-sm fw-semibold bg-danger-600 px-20 py-9 radius-4 text-white">Cancelled</span>',
                 'returned'  => '<span class="badge text-sm fw-semibold bg-warning-600 px-20 py-9 radius-4 text-white">Returned</span>',
                 'hold'      => '<span class="badge text-sm fw-semibold bg-warning-600 px-20 py-9 radius-4 text-white">Hold</span>',
@@ -88,13 +90,18 @@ class FundDistributionController extends Controller
                             data-size="sm">' . $statusLabel . '</a>';
 
 
+            $noteText = e($b->note ?? '');
+            if (!empty($b->fund_request_id)) {
+                $noteText = '<span class="badge bg-primary text-white me-1"><i class="ri-git-pull-request-line me-1"></i>Req #' . $b->fund_request_id . '</span> ' . $noteText;
+            }
+
             $data[] = [
                 $b->id,
                 $nameCol,
 
                 $b->amount,
                 Carbon::parse($b->created_at)->format('d F Y'),
-                $b->note,
+                $noteText,
                 $statusBadge,
                 $b->status === 'delivered' ? 'N/A' : $actions,
             ];
@@ -155,13 +162,17 @@ class FundDistributionController extends Controller
 
     public function destroy(FundDistribution $fundDistribution)
     {
-        // return $productDistribution;
         if ($fundDistribution->status === 'pending') {
+            if (!empty($fundDistribution->fund_request_id)) {
+                FundRequest::where('id', $fundDistribution->fund_request_id)
+                    ->where('status', 'approved')
+                    ->update(['status' => 'pending']);
+            }
             $fundDistribution->delete();
             return response()->json(['ok' => true, 'msg' => 'Deleted Successfully']);
         }
 
-        return response()->json(['ok' => false, 'msg' => 'Approved record cannt be deleted.']);
+        return response()->json(['ok' => false, 'msg' => 'Delivered record cannot be deleted.'], 422);
     }
 
     public function statusModal(FundDistribution $fundDistribution)
@@ -172,20 +183,17 @@ class FundDistributionController extends Controller
 
     public function updateStatus(FundDistribution $fundDistribution, Request $req)
     {
-        // dd($fundDistribution);
         $data = $req->validate([
-            'status'     => ['required', 'string', 'in:pending,delivered'],
+            'status' => ['required', 'string', 'in:pending,delivered'],
         ]);
 
         if ($fundDistribution->status === 'pending' && $data['status'] === 'pending') {
-            return response()->json(['ok' => true, 'msg' => ['Updated Successfully']]);
+            return response()->json(['ok' => true, 'msg' => 'Updated Successfully']);
         }
 
         if ($fundDistribution->status === 'delivered') {
-            return response()->json(['ok' => false, 'msg' => ['Delivered record cannot be updated']], 402);
+            return response()->json(['ok' => false, 'msg' => 'Delivered record cannot be updated'], 402);
         }
-
-
 
         DB::beginTransaction();
         try {
@@ -196,31 +204,43 @@ class FundDistributionController extends Controller
                 $stock->increment('balance', $fundDistribution->amount);
             } else {
                 CurrentFund::create([
-                    'user_id'       => $fundDistribution->user_id,
+                    'user_id' => $fundDistribution->user_id,
                     'balance' => $fundDistribution->amount,
                 ]);
+            }
+
+            $ledgerNote = $fundDistribution->note ?? '';
+            if (!empty($fundDistribution->fund_request_id)) {
+                $ledgerNote = 'Requisition #' . $fundDistribution->fund_request_id . ($ledgerNote ? ': ' . $ledgerNote : '');
+            } else {
+                $ledgerNote = 'Direct Distribution #' . $fundDistribution->id . ($ledgerNote ? ': ' . $ledgerNote : '');
             }
 
             FundTransferLedger::create([
                 'ref_type'   => 'Distribution',
                 'ref_id'     => $fundDistribution->id,
-                'amount'   => $fundDistribution->amount,
+                'amount'     => $fundDistribution->amount,
                 'direction'  => 'IN',
-                'note'       => $fundDistribution->note ?? '',
+                'note'       => $ledgerNote,
             ]);
 
-            // return $distribution;
+            $fundDistribution->status = 'delivered';
+            $fundDistribution->received_at = now();
+            $fundDistribution->save();
+
+            if (!empty($fundDistribution->fund_request_id)) {
+                FundRequest::where('id', $fundDistribution->fund_request_id)->update([
+                    'status' => 'received',
+                    'received_at' => now(),
+                ]);
+            }
+
             DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['ok' => false, 'msg' => ['Something went wrong. Please try again.']], 500);
+            return response()->json(['ok' => false, 'msg' => 'Something went wrong: ' . $e->getMessage()], 500);
         }
 
-
-
-        $fundDistribution->status = 'delivered';
-        $fundDistribution->save();
-
-        return response()->json(['success' => true, 'msg' => 'Status Updated Successfully']);
+        return response()->json(['success' => true, 'msg' => 'Fund delivered and balance added to representative']);
     }
 }

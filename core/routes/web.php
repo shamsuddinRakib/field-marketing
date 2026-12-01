@@ -71,6 +71,9 @@ use App\Http\Controllers\backend\ProductDistributionController;
 use App\Http\Controllers\backend\RepresentativeInventoryController;
 use App\Http\Controllers\backend\SubjectController;
 use App\Http\Controllers\backend\TeacherController;
+use App\Http\Controllers\backend\AssignSpecimenReportController;
+use App\Http\Controllers\backend\SaleAmountReportController;
+use App\Http\Controllers\backend\SaleAmountDepositController;
 
 use Illuminate\Support\Facades\Route;
 
@@ -625,6 +628,21 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('spot-sale/{spotSale}', [SpotSaleController::class, 'show'])->whereNumber('spotSale')->name('show');
         Route::delete('spot-sale/{spotSale}', [SpotSaleController::class, 'destroy'])->whereNumber('spotSale')->name('destroy');
         Route::get('product-price/{product}', [SpotSaleController::class, 'productPrice'])->whereNumber('product')->name('productPrice');
+        Route::get('institutions-select2', [SpotSaleController::class, 'institutionsSelect2'])->name('institutions.select2');
+        Route::get('deposits', [SaleAmountDepositController::class, 'index'])->name('deposits.index');
+    });
+
+    // Sale Amount Deposit Management (Spot Sale Cash to Admin)
+    Route::prefix('sale-deposits')->name('sale-deposits.')->group(function () {
+        Route::get('/', [SaleAmountDepositController::class, 'index'])->name('index');
+        Route::post('/list-ajax', [SaleAmountDepositController::class, 'listAjax'])->name('listAjax');
+        Route::get('/create', [SaleAmountDepositController::class, 'createModal'])->name('create');
+        Route::post('/store', [SaleAmountDepositController::class, 'store'])->name('store');
+        Route::get('/status-modal/{saleDeposit}', [SaleAmountDepositController::class, 'statusModal'])->whereNumber('saleDeposit')->name('statusModal');
+        Route::post('/status-modal/{saleDeposit}', [SaleAmountDepositController::class, 'updateStatus'])->whereNumber('saleDeposit')->name('updateStatus');
+        Route::get('/edit/{saleDeposit}', [SaleAmountDepositController::class, 'editModal'])->whereNumber('saleDeposit')->name('edit');
+        Route::put('/update/{saleDeposit}', [SaleAmountDepositController::class, 'update'])->whereNumber('saleDeposit')->name('update');
+        Route::delete('/{saleDeposit}', [SaleAmountDepositController::class, 'destroy'])->whereNumber('saleDeposit')->name('destroy');
     });
 
     Route::get('/cost-per-result', [CostPerResultController::class, 'index'])->name('cost-per-result.index');
@@ -648,6 +666,18 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::match(['post', 'patch'], '{courierMarketing}/status', [CourierMarketingController::class, 'updateStatus'])->whereNumber('courierMarketing')->name('updateStatus');
         Route::post('{courierMarketing}/confirm-receiving', [CourierMarketingController::class, 'confirmReceiving'])->whereNumber('courierMarketing')->name('confirmReceiving');
         Route::delete('{courierMarketing}', [CourierMarketingController::class, 'destroy'])->whereNumber('courierMarketing')->name('destroy');
+    });
+
+    // Specimen Visit & Sale Amount Reports
+    Route::prefix('report')->name('report.')->group(function () {
+        Route::get('specimen-visits', [AssignSpecimenReportController::class, 'index'])->name('specimen-visits.index');
+        Route::post('specimen-visits/list-ajax', [AssignSpecimenReportController::class, 'listAjax'])->name('specimen-visits.list');
+        Route::get('specimen-visits/details/{user}', [AssignSpecimenReportController::class, 'detailsModal'])->whereNumber('user')->name('specimen-visits.details');
+
+        // Sale Amount Report (Spot Sale & Cash Tracking)
+        Route::get('sale-amounts', [SaleAmountReportController::class, 'index'])->name('sale-amounts.index');
+        Route::post('sale-amounts/list-ajax', [SaleAmountReportController::class, 'listAjax'])->name('sale-amounts.list');
+        Route::get('sale-amounts/details/{user}', [SaleAmountReportController::class, 'detailsModal'])->whereNumber('user')->name('sale-amounts.details');
     });
 });
 

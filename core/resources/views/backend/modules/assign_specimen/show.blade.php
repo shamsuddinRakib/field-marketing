@@ -99,9 +99,19 @@
                     <span>{{ $assignSpecimen->note ?? '—' }}</span>
                 </div>
                 <div class="col-md-6">
-                    <small class="text-muted d-block">Date</small>
-                    <span>{{ $assignSpecimen->created_at?->format('d M Y, h:i A') ?? '—' }}</span>
+                    <small class="text-muted d-block">Visit Date</small>
+                    <span>{{ $assignSpecimen->visit_date ? \Illuminate\Support\Carbon::parse($assignSpecimen->visit_date)->format('d M Y') : ($assignSpecimen->created_at?->format('d M Y') ?? '—') }}</span>
                 </div>
+                @if ($assignSpecimen->latitude && $assignSpecimen->longitude)
+                    <div class="col-md-6">
+                        <small class="text-muted d-block">GPS Location</small>
+                        <a href="https://www.google.com/maps?q={{ $assignSpecimen->latitude }},{{ $assignSpecimen->longitude }}" target="_blank" class="text-primary d-inline-flex align-items-center gap-1">
+                            <iconify-icon icon="solar:map-point-bold" class="text-danger"></iconify-icon>
+                            <span>{{ number_format((float) $assignSpecimen->latitude, 6) }}, {{ number_format((float) $assignSpecimen->longitude, 6) }}</span>
+                            <iconify-icon icon="solar:square-top-down-outline" class="text-xs"></iconify-icon>
+                        </a>
+                    </div>
+                @endif
             </div>
         </div>
     </div>

@@ -45,9 +45,11 @@
                 </div>
 
                 @php
-                    $routesList = $expense->items->map(function ($it) use ($expense) {
-                        $from = $it->from_location ?: $expense->from_location;
-                        $to = $it->to_location ?: $expense->to_location;
+                    $routesList = $expense->items->filter(function ($it) {
+                        return $it->category ? (bool) ($it->category->requires_location ?? false) : (!empty($it->from_location) || !empty($it->to_location));
+                    })->map(function ($it) {
+                        $from = $it->from_location;
+                        $to = $it->to_location;
                         return ($from || $to) ? trim("{$from} ➔ {$to}") : null;
                     })->filter()->unique()->values();
                 @endphp
@@ -63,11 +65,13 @@
                                 </div>
                             @endforeach
                         </div>
-                    @else
+                    @elseif ($expense->from_location || $expense->to_location)
                         <div>
                             <span class="text-muted small">From:</span> <strong>{{ $expense->from_location ?: '—' }}</strong>
                             <span class="text-muted small ms-2">To:</span> <strong>{{ $expense->to_location ?: '—' }}</strong>
                         </div>
+                    @else
+                        <span>—</span>
                     @endif
                 </div>
 
@@ -131,8 +135,8 @@
                 @forelse ($expense->items as $idx => $item)
                     <tr>
                         <td>{{ $idx + 1 }}</td>
-                        <td><strong>{{ $item->from_location ?: ($expense->from_location ?: '—') }}</strong></td>
-                        <td><strong>{{ $item->to_location ?: ($expense->to_location ?: '—') }}</strong></td>
+                        <td><strong>{{ $item->from_location ?: '—' }}</strong></td>
+                        <td><strong>{{ $item->to_location ?: '—' }}</strong></td>
                         <td><span class="badge bg-light text-primary border">{{ optional($item->category)->name ?? '—' }}</span></td>
                         <td>{{ $item->description ?? '—' }}</td>
                         <td class="text-end fw-semibold">{{ number_format((float) $item->amount, 2) }}</td>

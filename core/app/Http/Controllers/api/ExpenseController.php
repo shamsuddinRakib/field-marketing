@@ -7,6 +7,7 @@ use App\Http\Resources\ExpenseResource;
 use App\Models\backend\CurrentFund;
 use App\Models\backend\DailyVisit;
 use App\Models\backend\Expense;
+use App\Models\backend\ExpenseCategory;
 use App\Models\backend\ExpenseItem;
 use App\Models\backend\FundTransferLedger;
 use Illuminate\Http\Request;
@@ -94,6 +95,9 @@ class ExpenseController extends Controller
 
         try {
             $expense = DB::transaction(function () use ($data, $userId, $expenseDate, $totalAmount, $attachmentPath) {
+                $categoryIds = collect($data['items'])->pluck('expense_category_id')->unique();
+                $categoriesMap = ExpenseCategory::whereIn('id', $categoryIds)->pluck('requires_location', 'id');
+
                 // Smart Auto-Merge: Check if there is already a draft daily expense for this user on this date
                 $existingExpense = Expense::where('user_id', $userId)
                     ->whereDate('expense_date', $expenseDate)
@@ -103,11 +107,12 @@ class ExpenseController extends Controller
                 if ($existingExpense) {
                     // Append items to existing draft
                     foreach ($data['items'] as $item) {
+                        $reqLoc = (bool) ($categoriesMap[$item['expense_category_id']] ?? false);
                         ExpenseItem::create([
                             'expense_id'          => $existingExpense->id,
                             'expense_category_id' => $item['expense_category_id'],
-                            'from_location'       => $item['from_location'] ?? ($data['from_location'] ?? null),
-                            'to_location'         => $item['to_location'] ?? ($data['to_location'] ?? null),
+                            'from_location'       => $reqLoc ? ($item['from_location'] ?? ($data['from_location'] ?? null)) : null,
+                            'to_location'         => $reqLoc ? ($item['to_location'] ?? ($data['to_location'] ?? null)) : null,
                             'description'         => $item['description'] ?? null,
                             'amount'              => $item['amount'],
                         ]);
@@ -128,9 +133,16 @@ class ExpenseController extends Controller
                             : $data['description'];
                     }
 
-                    $lastTo = end($data['items'])['to_location'] ?? ($data['to_location'] ?? null);
-                    if ($lastTo) {
-                        $updateFields['to_location'] = $lastTo;
+                    // Update parent to_location only from items that require location
+                    $lastRouteItem = collect($data['items'])->reverse()->first(fn($it) => !empty($categoriesMap[$it['expense_category_id']]));
+                    if ($lastRouteItem && !empty($lastRouteItem['to_location'])) {
+                        $updateFields['to_location'] = $lastRouteItem['to_location'];
+                    }
+                    if (empty($existingExpense->from_location)) {
+                        $firstRouteItem = collect($data['items'])->first(fn($it) => !empty($categoriesMap[$it['expense_category_id']]));
+                        if ($firstRouteItem && !empty($firstRouteItem['from_location'])) {
+                            $updateFields['from_location'] = $firstRouteItem['from_location'];
+                        }
                     }
 
                     if ($data['status'] === 'posted') {
@@ -166,8 +178,11 @@ class ExpenseController extends Controller
                 }
 
                 // Create new expense
-                $firstFrom = $data['items'][0]['from_location'] ?? ($data['from_location'] ?? null);
-                $firstTo = end($data['items'])['to_location'] ?? ($data['to_location'] ?? null);
+                $firstRouteItem = collect($data['items'])->first(fn($it) => !empty($categoriesMap[$it['expense_category_id']]));
+                $lastRouteItem = collect($data['items'])->reverse()->first(fn($it) => !empty($categoriesMap[$it['expense_category_id']]));
+
+                $firstFrom = $firstRouteItem ? ($firstRouteItem['from_location'] ?? ($data['from_location'] ?? null)) : null;
+                $firstTo = $lastRouteItem ? ($lastRouteItem['to_location'] ?? ($data['to_location'] ?? null)) : null;
 
                 $expense = Expense::create([
                     'user_id'       => $userId,
@@ -185,11 +200,12 @@ class ExpenseController extends Controller
                 ]);
 
                 foreach ($data['items'] as $item) {
+                    $reqLoc = (bool) ($categoriesMap[$item['expense_category_id']] ?? false);
                     ExpenseItem::create([
                         'expense_id'          => $expense->id,
                         'expense_category_id' => $item['expense_category_id'],
-                        'from_location'       => $item['from_location'] ?? ($data['from_location'] ?? null),
-                        'to_location'         => $item['to_location'] ?? ($data['to_location'] ?? null),
+                        'from_location'       => $reqLoc ? ($item['from_location'] ?? ($data['from_location'] ?? null)) : null,
+                        'to_location'         => $reqLoc ? ($item['to_location'] ?? ($data['to_location'] ?? null)) : null,
                         'description'         => $item['description'] ?? null,
                         'amount'              => $item['amount'],
                     ]);
@@ -315,8 +331,14 @@ class ExpenseController extends Controller
             : $expense->attachment;
 
         $expense = DB::transaction(function () use ($expense, $data, $userId, $expenseDate, $totalAmount, $attachmentPath) {
-            $firstFrom = $data['items'][0]['from_location'] ?? ($data['from_location'] ?? null);
-            $firstTo = end($data['items'])['to_location'] ?? ($data['to_location'] ?? null);
+            $categoryIds = collect($data['items'])->pluck('expense_category_id')->unique();
+            $categoriesMap = ExpenseCategory::whereIn('id', $categoryIds)->pluck('requires_location', 'id');
+
+            $firstRouteItem = collect($data['items'])->first(fn($it) => !empty($categoriesMap[$it['expense_category_id']]));
+            $lastRouteItem = collect($data['items'])->reverse()->first(fn($it) => !empty($categoriesMap[$it['expense_category_id']]));
+
+            $firstFrom = $firstRouteItem ? ($firstRouteItem['from_location'] ?? ($data['from_location'] ?? null)) : null;
+            $firstTo = $lastRouteItem ? ($lastRouteItem['to_location'] ?? ($data['to_location'] ?? null)) : null;
 
             $expense->update([
                 'name'          => $data['name'],
@@ -335,10 +357,11 @@ class ExpenseController extends Controller
             $expense->items()->delete();
 
             foreach ($data['items'] as $item) {
+                $reqLoc = (bool) ($categoriesMap[$item['expense_category_id']] ?? false);
                 $expense->items()->create([
                     'expense_category_id' => $item['expense_category_id'],
-                    'from_location'       => $item['from_location'] ?? null,
-                    'to_location'         => $item['to_location'] ?? null,
+                    'from_location'       => $reqLoc ? ($item['from_location'] ?? null) : null,
+                    'to_location'         => $reqLoc ? ($item['to_location'] ?? null) : null,
                     'description'         => $item['description'] ?? null,
                     'amount'              => $item['amount'],
                 ]);

@@ -137,7 +137,6 @@ class ProductController extends Controller
 
     /**
      * Display products by category.
-     * Example: /api/products/category/1?subcategory_id=2
      */
     public function byCategory($category, Request $request)
     {
@@ -168,7 +167,6 @@ class ProductController extends Controller
 
     /**
      * Display products by subcategory.
-     * Example: /api/products/subcategory/1
      */
     public function bySubcategory($subcategory, Request $request)
     {
