@@ -7,11 +7,11 @@
     <div class="modal-body">
         <div class="mb-3">
             <label for="status" class="form-label fw-semibold">Select Status</label>
+            @php $reqStatus = $fundRequest->status ?: 'pending'; @endphp
             <select name="status" id="status" class="form-select">
-                <option value="pending" {{ $fundRequest->status == 'pending' ? 'selected' : '' }}>Pending</option>
-                <option value="approved" {{ $fundRequest->status == 'approved' ? 'selected' : '' }}>Approved / Disbursed</option>
-                <option value="received" {{ $fundRequest->status == 'received' ? 'selected' : '' }}>Received by MR</option>
-                <option value="rejected" {{ $fundRequest->status == 'rejected' ? 'selected' : '' }}>Rejected</option>
+                <option value="pending" {{ $reqStatus == 'pending' ? 'selected' : '' }}>Pending</option>
+                <option value="approved" {{ $reqStatus == 'approved' ? 'selected' : '' }}>Approved / Queue for Disbursement</option>
+                <option value="rejected" {{ $reqStatus == 'rejected' ? 'selected' : '' }}>Rejected</option>
             </select>
             <div class="alert alert-info py-2 px-3 mt-3 mb-0 text-xs">
                 <i class="ri-information-line me-1"></i>

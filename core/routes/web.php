@@ -349,6 +349,18 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('/details/{representative}', [RepresentativeInventoryController::class, 'detailsModal'])->whereNumber('representative')->name('details');
     });
 
+      // fund request
+    Route::prefix('fund-request')->name('fund-request.')->group(function () {
+        Route::get('/', [FundRequestController::class, 'index'])->name('index');
+        Route::post('/list-ajax', [FundRequestController::class, 'listAjax'])->name('listAjax');
+        Route::get('/create', [FundRequestController::class, 'createModal'])->name('create');
+        Route::post('/store', [FundRequestController::class, 'store'])->name('store');
+        Route::get('/status-modal/{fundRequest}', [FundRequestController::class, 'statusModal'])->name('statusModal');
+        Route::get('/edit/{fundRequest}', [FundRequestController::class, 'editModal'])->whereNumber('fundRequest')->name('edit');
+        Route::put('/update/{fundRequest}', [FundRequestController::class, 'update'])->name('update');
+        Route::post('/status-modal/{fundRequest}', [FundRequestController::class, 'updateStatus'])->name('updateStatus');
+        Route::delete('/{fundRequest}', [FundRequestController::class, 'destroy'])->name('destroy');
+    });
 
     //fund distribution
     Route::prefix('fund-distributions')->name('fund-distribution.')->group(function () {
@@ -396,18 +408,7 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::delete('/{assignSpecimen}', [AssignSpecimenController::class, 'destroy'])->name('destroy');
     });
 
-    // fund request
-    Route::prefix('fund-request')->name('fund-request.')->group(function () {
-        Route::get('/', [FundRequestController::class, 'index'])->name('index');
-        Route::post('/list-ajax', [FundRequestController::class, 'listAjax'])->name('listAjax');
-        Route::get('/create', [FundRequestController::class, 'createModal'])->name('create');
-        Route::post('/store', [FundRequestController::class, 'store'])->name('store');
-        Route::get('/status-modal/{fundRequest}', [FundRequestController::class, 'statusModal'])->name('statusModal');
-        Route::get('/edit/{fundRequest}', [FundRequestController::class, 'editModal'])->whereNumber('fundRequest')->name('edit');
-        Route::put('/update/{fundRequest}', [FundRequestController::class, 'update'])->name('update');
-        Route::post('/status-modal/{fundRequest}', [FundRequestController::class, 'updateStatus'])->name('updateStatus');
-        Route::delete('/{fundRequest}', [FundRequestController::class, 'destroy'])->name('destroy');
-    });
+  
 
     // Book Request Management
     Route::prefix('book-request')->name('book-request.')->group(function () {

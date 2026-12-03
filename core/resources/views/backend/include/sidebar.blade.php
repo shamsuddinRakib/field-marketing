@@ -109,7 +109,8 @@
             {{-- Report Management module start --}}
             <li class="sidebar-menu-group-title">Report Management</li>
 
-            <li class="dropdown {{ Route::is('report.*') || Route::is('representative-inventory.*') ? 'active' : '' }}">
+            <li
+                class="dropdown {{ Route::is('report.*') || Route::is('representative-inventory.*') ? 'active' : '' }}">
                 <a href="javascript:void(0)" class="-toggle d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center">
                         <iconify-icon icon="solar:chart-2-outline" class="menu-icon"></iconify-icon>
@@ -255,7 +256,7 @@
                     @endperm
                 @endpermgroup
             @endpermgroup
-            
+
 
             {{-- Department module start --}}
             @permgroup(['department.index'])

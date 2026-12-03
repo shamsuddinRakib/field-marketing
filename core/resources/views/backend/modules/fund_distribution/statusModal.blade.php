@@ -7,9 +7,10 @@
     <div class="modal-body">
         <div class="mb-3">
             <label for="status" class="form-label fw-semibold">Select Status</label>
+            @php $distStatus = $fundDistribution->status ?: 'pending'; @endphp
             <select name="status" id="status" class="form-select">
-                <option value="pending" {{ $fundDistribution->status == 'pending' ? 'selected' : '' }}>Pending</option>
-                <option value="delivered" {{ $fundDistribution->status == 'delivered' ? 'selected' : '' }}>Delivered</option>
+                <option value="pending" {{ $distStatus == 'pending' ? 'selected' : '' }}>Pending</option>
+                <option value="delivered" {{ $distStatus == 'delivered' ? 'selected' : '' }}>Delivered</option>
             </select>
             <div class="alert alert-success py-2 px-3 mt-3 mb-0 text-xs">
                 <i class="ri-check-double-line me-1"></i>

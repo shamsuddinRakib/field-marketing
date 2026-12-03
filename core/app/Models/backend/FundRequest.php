@@ -13,6 +13,10 @@ class FundRequest extends Model
         'updated_at'
     ];
 
+    protected $attributes = [
+        'status' => 'pending',
+    ];
+
     protected $casts = [
         'amount'      => 'decimal:2',
         'received_at' => 'datetime',

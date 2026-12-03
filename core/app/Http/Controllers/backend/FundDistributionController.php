@@ -28,15 +28,18 @@ class FundDistributionController extends Controller
         $orderDir  = strtolower($request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
         $searchVal = trim($request->input('search.value', ''));
 
-        $base = FundDistribution::query()->select(['id', 'user_id', 'fund_request_id', 'amount', 'created_at', 'note', 'status', 'received_at']);
+        $base = FundDistribution::query()
+            ->with('user:id,name')
+            ->select(['id', 'user_id', 'fund_request_id', 'amount', 'created_at', 'note', 'status', 'received_at']);
 
         $total = (clone $base)->count();
 
         if ($searchVal !== '') {
             $base->where(function ($q) use ($searchVal) {
-                $q->where('name', 'like', "%{$searchVal}%")
-                    ->orWhere('code', 'like', "%{$searchVal}%")
-                    ->orWhere('sort', 'like', "%{$searchVal}%");
+                $q->where('note', 'like', "%{$searchVal}%")
+                    ->orWhere('amount', 'like', "%{$searchVal}%")
+                    ->orWhere('status', 'like', "%{$searchVal}%")
+                    ->orWhereHas('user', fn($u) => $u->where('name', 'like', "%{$searchVal}%"));
             });
         }
 
@@ -49,7 +52,9 @@ class FundDistributionController extends Controller
 
         $data = [];
         foreach ($rows as $b) {
-            $nameCol = '<strong>' . e($b->user->name ?? '') . '</strong>';
+            $nameCol = '<strong>' . e($b->user->name ?? '—') . '</strong>';
+            $status  = trim((string) ($b->status ?? ''));
+            $status  = $status !== '' ? strtolower($status) : 'pending';
 
             // $active = $b->is_active
             //     ? '<span class="badge text-sm fw-semibold bg-dark-success-gradient px-20 py-9 radius-4 text-white">Active</span>'
@@ -72,7 +77,7 @@ class FundDistributionController extends Controller
                 </a>
             </div>';
 
-            $statusLabel = match ($b->status) {
+            $statusLabel = match ($status) {
                 'pending'   => '<span class="badge text-sm fw-semibold bg-info-600 px-20 py-9 radius-4 text-white">Pending</span>',
                 'confirmed' => '<span class="badge text-sm fw-semibold bg-lilac-600 px-20 py-9 radius-4 text-white">Confirmed</span>',
                 'delivered' => '<span class="badge text-sm fw-semibold bg-success-600 px-20 py-9 radius-4 text-white">Delivered</span>'
@@ -81,7 +86,7 @@ class FundDistributionController extends Controller
                 'returned'  => '<span class="badge text-sm fw-semibold bg-warning-600 px-20 py-9 radius-4 text-white">Returned</span>',
                 'hold'      => '<span class="badge text-sm fw-semibold bg-warning-600 px-20 py-9 radius-4 text-white">Hold</span>',
                 'void'      => '<span class="badge text-sm fw-semibold bg-danger-600 px-20 py-9 radius-4 text-white">Void</span>',
-                default     => '<span class="badge text-sm fw-semibold bg-lilac-600 px-20 py-9 radius-4 text-white">' . e(ucfirst($b->status)) . '</span>',
+                default     => '<span class="badge text-sm fw-semibold bg-lilac-600 px-20 py-9 radius-4 text-white">' . e(ucfirst($status)) . '</span>',
             };
 
             $statusBadge = '<a href="javascript:void(0)" class="AjaxModal" 
@@ -103,7 +108,7 @@ class FundDistributionController extends Controller
                 Carbon::parse($b->created_at)->format('d F Y'),
                 $noteText,
                 $statusBadge,
-                $b->status === 'delivered' ? 'N/A' : $actions,
+                $status === 'delivered' ? 'N/A' : $actions,
             ];
         }
 
@@ -131,9 +136,10 @@ class FundDistributionController extends Controller
         ]);
 
         $distribution = FundDistribution::create([
-            'user_id'    => $data['user_id'],
-            'amount'   => $data['amount'],
-            'note'       => $data['note'],
+            'user_id' => $data['user_id'],
+            'amount'  => $data['amount'],
+            'note'    => $data['note'] ?? null,
+            'status'  => 'pending',
         ]);
 
 
@@ -162,7 +168,7 @@ class FundDistributionController extends Controller
 
     public function destroy(FundDistribution $fundDistribution)
     {
-        if ($fundDistribution->status === 'pending') {
+        if (($fundDistribution->status ?: 'pending') === 'pending') {
             if (!empty($fundDistribution->fund_request_id)) {
                 FundRequest::where('id', $fundDistribution->fund_request_id)
                     ->where('status', 'approved')
@@ -187,12 +193,18 @@ class FundDistributionController extends Controller
             'status' => ['required', 'string', 'in:pending,delivered'],
         ]);
 
-        if ($fundDistribution->status === 'pending' && $data['status'] === 'pending') {
+        $currentStatus = $fundDistribution->status ?: 'pending';
+
+        if ($currentStatus === 'pending' && $data['status'] === 'pending') {
+            if (empty($fundDistribution->status)) {
+                $fundDistribution->status = 'pending';
+                $fundDistribution->save();
+            }
             return response()->json(['ok' => true, 'msg' => 'Updated Successfully']);
         }
 
-        if ($fundDistribution->status === 'delivered') {
-            return response()->json(['ok' => false, 'msg' => 'Delivered record cannot be updated'], 402);
+        if ($currentStatus === 'delivered') {
+            return response()->json(['ok' => false, 'msg' => 'Delivered record cannot be updated'], 422);
         }
 
         DB::beginTransaction();

@@ -13,6 +13,10 @@ class FundDistribution extends Model
         'updated_at'
     ];
 
+    protected $attributes = [
+        'status' => 'pending',
+    ];
+
 
     public function user()
     {
