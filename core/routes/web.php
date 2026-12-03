@@ -292,12 +292,14 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('teachers/import-modal', [TeacherController::class, 'importModal'])->name('teachers.importModal');
         Route::post('teachers/import-chunk', [TeacherController::class, 'importChunk'])->name('teachers.importChunk');
         Route::get('teachers/institutions-select2', [TeacherController::class, 'institutionsSelect2'])->name('teachers.institutions.select2');
+        Route::get('teachers/select2', [TeacherController::class, 'select2'])->name('teachers.select2');
         Route::post('teachers', [TeacherController::class, 'store'])->name('teachers.store');
         Route::get('teachers/{teacher}/edit-modal', [TeacherController::class, 'editModal'])->whereNumber('teacher')->name('teachers.editModal');
         Route::put('teachers/{teacher}', [TeacherController::class, 'update'])->whereNumber('teacher')->name('teachers.update');
         Route::delete('teachers/{teacher}', [TeacherController::class, 'destroy'])->whereNumber('teacher')->name('teachers.destroy');
     });
 
+    //Subject
     Route::prefix('subject')->group(function () {
 
         Route::get('subjects', [SubjectController::class, 'index'])->name('subject.index');
@@ -349,7 +351,7 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('/details/{representative}', [RepresentativeInventoryController::class, 'detailsModal'])->whereNumber('representative')->name('details');
     });
 
-      // fund request
+    // fund request
     Route::prefix('fund-request')->name('fund-request.')->group(function () {
         Route::get('/', [FundRequestController::class, 'index'])->name('index');
         Route::post('/list-ajax', [FundRequestController::class, 'listAjax'])->name('listAjax');
@@ -408,7 +410,7 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::delete('/{assignSpecimen}', [AssignSpecimenController::class, 'destroy'])->name('destroy');
     });
 
-  
+
 
     // Book Request Management
     Route::prefix('book-request')->name('book-request.')->group(function () {
@@ -438,32 +440,7 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::delete('book-returns/{bookReturn}', [BookReturnController::class, 'destroy'])->whereNumber('bookReturn')->name('book-returns.destroy');
     });
 
-    // teacher
-    Route::prefix('institution')->name('institution.')->group(function () {
-        Route::get('institutions', [InstitutionController::class, 'index'])->name('institutions.index');
-        Route::post('institutions/list', [InstitutionController::class, 'listAjax'])->name('institutions.list.ajax');
-        Route::get('institutions/create-modal', [InstitutionController::class, 'createModal'])->name('institutions.createModal');
-        Route::get('institutions/import-modal', [InstitutionController::class, 'importModal'])->name('institutions.importModal');
-        Route::post('institutions/import-chunk', [InstitutionController::class, 'importChunk'])->name('institutions.importChunk');
-        Route::get('institutions/upazilas-select2', [InstitutionController::class, 'upazilasSelect2'])->name('institutions.upazilas.select2');
-        Route::get('institutions/select2', [InstitutionController::class, 'institutionsSelect2'])->name('institutions.select2');
-        Route::post('institutions', [InstitutionController::class, 'store'])->name('institutions.store');
-        Route::get('institutions/{institution}/edit-modal', [InstitutionController::class, 'editModal'])->whereNumber('institution')->name('institutions.editModal');
-        Route::put('institutions/{institution}', [InstitutionController::class, 'update'])->whereNumber('institution')->name('institutions.update');
-        Route::delete('institutions/{institution}', [InstitutionController::class, 'destroy'])->whereNumber('institution')->name('institutions.destroy');
-    });
 
-    Route::prefix('teacher')->name('teacher.')->group(function () {
-        Route::get('teachers', [TeacherController::class, 'index'])->name('teachers.index');
-        Route::post('teachers/list', [TeacherController::class, 'listAjax'])->name('teachers.list.ajax');
-        Route::get('teachers/create-modal', [TeacherController::class, 'createModal'])->name('teachers.createModal');
-        Route::get('teachers/institutions-select2', [TeacherController::class, 'institutionsSelect2'])->name('teachers.institutions.select2');
-        Route::get('teachers/select2', [TeacherController::class, 'select2'])->name('teachers.select2');
-        Route::post('teachers', [TeacherController::class, 'store'])->name('teachers.store');
-        Route::get('teachers/{teacher}/edit-modal', [TeacherController::class, 'editModal'])->whereNumber('teacher')->name('teachers.editModal');
-        Route::put('teachers/{teacher}', [TeacherController::class, 'update'])->whereNumber('teacher')->name('teachers.update');
-        Route::delete('teachers/{teacher}', [TeacherController::class, 'destroy'])->whereNumber('teacher')->name('teachers.destroy');
-    });
 
     // Unit Management
     Route::prefix('units')->name('units.')->group(function () {
