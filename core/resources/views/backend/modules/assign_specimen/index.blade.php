@@ -34,15 +34,16 @@
           @include('backend.include.buttons')
         </ul>
 
+        <a href="{{ route('report.specimen-visits.index') }}"
+            class="d-flex align-items-center gap-1 btn btn-outline-primary btn-sm px-12 py-8 radius-8">
+            <iconify-icon icon="solar:chart-square-outline" class="text-xl"></iconify-icon>Visit Report
+        </a>
+
         @perm('assign-specimen.store')
-            <button
-                class="d-flex btn btn-primary btn-sm px-12 py-8 radius-8 AjaxModal"
-                data-ajax-modal="{{ route('assign-specimen.create') }}"
-                data-size="lg"
-                data-onload="AssignSpecimenIndex.onLoad"
-                data-onsuccess="BranchesIndex.onSaved">
+            <a href="{{ route('assign-specimen.create') }}"
+                class="d-flex btn btn-primary btn-sm px-12 py-8 radius-8 align-items-center gap-2">
                 <iconify-icon icon="ic:baseline-plus" class="text-xl"></iconify-icon>Assign Specimen
-        </button>
+            </a>
         @endperm
       </div>
     </div>

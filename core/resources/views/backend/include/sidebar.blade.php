@@ -106,6 +106,46 @@
                 </li>
             @endpermgroup
 
+            {{-- Report Management module start --}}
+            <li class="sidebar-menu-group-title">Report Management</li>
+
+            <li
+                class="dropdown {{ Route::is('report.*') || Route::is('representative-inventory.*') ? 'active' : '' }}">
+                <a href="javascript:void(0)" class="-toggle d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center">
+                        <iconify-icon icon="solar:chart-2-outline" class="menu-icon"></iconify-icon>
+                        <span>Reports</span>
+                    </div>
+                </a>
+
+                {{-- Submenu items --}}
+                <ul class="sidebar-submenu">
+                    <li class="{{ Route::is('report.sale-amounts.*') ? 'active' : '' }}">
+                        <a href="{{ route('report.sale-amounts.index') }}">
+                            <iconify-icon icon="solar:wallet-money-outline" class="menu-icon"></iconify-icon>
+                            <span>Sale Amount Report</span>
+                        </a>
+                    </li>
+
+                    <li class="{{ Route::is('report.specimen-visits.*') ? 'active' : '' }}">
+                        <a href="{{ route('report.specimen-visits.index') }}">
+                            <iconify-icon icon="solar:document-text-outline" class="menu-icon"></iconify-icon>
+                            <span>Specimen Visit Report</span>
+                        </a>
+                    </li>
+
+                    @perm('representative-inventory.index')
+                        <li class="{{ Route::is('representative-inventory.*') ? 'active' : '' }}">
+                            <a href="{{ route('representative-inventory.index') }}">
+                                <iconify-icon icon="flowbite:users-outline" class="menu-icon"></iconify-icon>
+                                <span>MR Inventory</span>
+                            </a>
+                        </li>
+                    @endperm
+                </ul>
+            </li>
+            {{-- Report Management module end --}}
+
 
             {{-- branch management module start --}}
             @permgroup(['org.branches.index'])
@@ -190,7 +230,7 @@
                                     </li>
                                 @endperm
 
-                                 @perm('institution.institutions.index')
+                                @perm('institution.institutions.index')
                                     <li>
                                         <a class="{{ Route::is('library.libraries.index') ? 'active' : '' }}"
                                             href="{{ route('library.libraries.index') }}">
@@ -200,7 +240,7 @@
                                     </li>
                                 @endperm
 
-                                 @perm('subject.index')
+                                @perm('subject.index')
                                     <li>
                                         <a class="{{ Route::is('subject.index') ? 'active' : '' }}"
                                             href="{{ route('subject.index') }}">
@@ -216,8 +256,7 @@
                     @endperm
                 @endpermgroup
             @endpermgroup
-            {{-- Contacts module start --}}
-            {{-- contacts module end --}}
+
 
             {{-- Department module start --}}
             @permgroup(['department.index'])
@@ -232,6 +271,15 @@
 
                             <ul class="sidebar-submenu">
 
+                                @perm('mr-designation.index')
+                                    <li>
+                                        <a class="{{ Route::is('mr-designation.*') ? 'active' : '' }}"
+                                            href="{{ route('mr-designation.index') }}">
+                                            <iconify-icon icon="mdi:badge-account-outline" class="menu-icon"></iconify-icon>
+                                            <span>MR Designation</span>
+                                        </a>
+                                    </li>
+                                @endperm
                                 @perm('marketing-representative.marketing-representatives.index')
                                     <li>
                                         <a class="{{ Route::is('marketing-representative.marketing-representatives.index') ? 'active' : '' }}"
@@ -258,8 +306,15 @@
                                             <span>Distribution List</span>
                                         </a>
                                     </li>
+                                    {{-- <li>
+                                        <a class="{{ Route::is('representative-inventory.*') ? 'active' : '' }}"
+                                            href="{{ route('representative-inventory.index') }}">
+                                            <iconify-icon icon="mdi:warehouse" class="menu-icon"></iconify-icon>
+                                            <span>Representative Inventory</span>
+                                        </a>
+                                    </li> --}}
                                 @endperm
-                                @perm('daily-visit.index')
+                                {{-- @perm('daily-visit.index')
                                     <li>
                                         <a class="{{ Route::is('daily-visit.index') ? 'active' : '' }}"
                                             href="{{ route('daily-visit.index') }}">
@@ -267,7 +322,7 @@
                                             <span>Daily Visit List</span>
                                         </a>
                                     </li>
-                                @endperm
+                                @endperm --}}
                                 @perm('assign-specimen.index')
                                     <li>
                                         <a class="{{ Route::is('assign-specimen.index') ? 'active' : '' }}"
@@ -294,7 +349,8 @@
 
             @permgroup(['fund-request.index', 'fund-distribution.index'])
                 <li class="sidebar-menu-group-title ">Fund Management</li>
-                <li class="dropdown {{ Route::is('fund-request.*') || Route::is('fund-distribution.*') ? 'active' : '' }}">
+                <li
+                    class="dropdown {{ Route::is('fund-request.*') || Route::is('fund-distribution.*') ? 'active' : '' }}">
                     <a href="javascript:void(0)">
                         <iconify-icon icon="mdi:cash-multiple" class="menu-icon"></iconify-icon>
                         <span>Fund Management</span>
@@ -315,7 +371,30 @@
                                 <a class="{{ Route::is('fund-distribution.*') ? 'active' : '' }}"
                                     href="{{ route('fund-distribution.index') }}">
                                     <iconify-icon icon="mdi:bank-transfer" class="menu-icon"></iconify-icon>
-                                    <span>Fund Transfer</span>
+                                    <span>Fund Distribution</span>
+                                </a>
+                            </li>
+                        @endperm
+                    </ul>
+                </li>
+            @endpermgroup
+
+            @permgroup(['courier-marketings.index', 'courier-marketings.index'])
+                <li class="sidebar-menu-group-title ">Courier Management</li>
+                <li
+                    class="dropdown {{ Route::is('courier-marketing.*') || Route::is('courier-marketing.*') ? 'active' : '' }}">
+                    <a href="javascript:void(0)">
+                        <iconify-icon icon="mdi:cash-multiple" class="menu-icon"></iconify-icon>
+                        <span>Courier Marketing</span>
+                    </a>
+
+                    <ul class="sidebar-submenu">
+                        @perm('courier-marketing.index')
+                            <li>
+                                <a class="{{ Route::is('courier-marketing.*') ? 'active' : '' }}"
+                                    href="{{ route('courier-marketings.index') }}">
+                                    <iconify-icon icon="mdi:cash-plus" class="menu-icon"></iconify-icon>
+                                    <span>Courirer Request</span>
                                 </a>
                             </li>
                         @endperm
@@ -324,7 +403,7 @@
             @endpermgroup
 
 
-<li class="sidebar-menu-group-title">Book Management</li>
+            <li class="sidebar-menu-group-title">Book Management</li>
 
             <li class="dropdown">
                 <a href="javascript:void(0)">
@@ -334,14 +413,14 @@
 
                 <ul class="sidebar-submenu">
 
-                    <li>
-                        <a href="http://localhost/field-marketing/book-request/book-requests">
+                    <li class="{{ Route::is('book-request.book-requests.*') ? 'active' : '' }}">
+                        <a href="{{ route('book-request.book-requests.index') }}">
                             <iconify-icon icon="mdi:book-arrow-right-outline" class="menu-icon"></iconify-icon>
                             <span>Book Requests</span>
                         </a>
                     </li>
 
-                     <li class="{{ Route::is('book-return.book-returns.index') ? 'active' : '' }}">
+                    <li class="{{ Route::is('book-return.book-returns.index') ? 'active' : '' }}">
                         <a href="{{ route('book-return.book-returns.index') }}">
                             <iconify-icon icon="mdi:book-arrow-left-outline" class="menu-icon"></iconify-icon>
                             <span>Book Returns</span>
@@ -352,52 +431,65 @@
                 </ul>
             </li>
 
-        {{-- Payments & Expenses parent --}}
-                @permgroup(['expenseCategories', 'expenses'])
-                    <li
-                        class="dropdown {{ Route::is('expenseCategories.index') || Route::is('expenses.index') ? 'active' : '' }}">
-                        <a href="javascript:void(0)">
-                            <iconify-icon icon="mdi:credit-card-outline" class="menu-icon"></iconify-icon>
-                            <span>Expenses</span>
-                        </a>
+            {{-- Payments & Expenses parent --}}
+            @permgroup(['expenseCategories', 'expenses'])
+                <li
+                    class="dropdown {{ Route::is('expenseCategories.index') || Route::is('expenses.index') ? 'active' : '' }}">
+                    <a href="javascript:void(0)">
+                        <iconify-icon icon="mdi:credit-card-outline" class="menu-icon"></iconify-icon>
+                        <span>Expenses</span>
+                    </a>
 
-                        <ul class="sidebar-submenu">
-                           
+                    <ul class="sidebar-submenu">
 
-                            @perm('expenseCategories.index')
-                                <li>
-                                    <a class="{{ Route::is('expenseCategories.index') ? 'active' : '' }}"
-                                        href="{{ route('expenseCategories.index') }}">
-                                        <iconify-icon icon="mdi:finance" class="menu-icon"></iconify-icon>
-                                        <span>Expense Categories</span>
-                                    </a>
-                                </li>
-                            @endperm
 
-                            @perm('expenses.index')
-                                <li>
-                                    <a class="{{ Route::is('expenses.index') ? 'active' : '' }}"
-                                        href="{{ route('expenses.index') }}">
-                                        <iconify-icon icon="mdi:cash-minus" class="menu-icon"></iconify-icon>
-                                        <span>Expenses</span>
-                                    </a>
-                                </li>
-                            @endperm
-                        </ul>
-                    </li>
-                @endpermgroup
+                        @perm('expenseCategories.index')
+                            <li>
+                                <a class="{{ Route::is('expenseCategories.index') ? 'active' : '' }}"
+                                    href="{{ route('expenseCategories.index') }}">
+                                    <iconify-icon icon="mdi:finance" class="menu-icon"></iconify-icon>
+                                    <span>Expense Categories</span>
+                                </a>
+                            </li>
+                        @endperm
+
+                        @perm('expenses.index')
+                            <li>
+                                <a class="{{ Route::is('expenses.index') ? 'active' : '' }}"
+                                    href="{{ route('expenses.index') }}">
+                                    <iconify-icon icon="mdi:cash-minus" class="menu-icon"></iconify-icon>
+                                    <span>Expenses</span>
+                                </a>
+                            </li>
+                        @endperm
+                    </ul>
+                </li>
+            @endpermgroup
 
             {{-- sale management module start --}}
-
-            @perm('spot-sales.index')
-                <li>
-                    <a class="{{ Route::is('spot-sales.index') ? 'active' : '' }}"
-                        href="{{ route('spot-sales.index') }}">
-                        <iconify-icon icon="mdi:point-of-sale" class="menu-icon"></iconify-icon>
-                        <span>Spot Sales</span>
-                    </a>
-                </li>
-            @endperm
+            <li class="sidebar-menu-group-title">Sale Management</li>
+            <li class="dropdown {{ Route::is('spot-sales.*') || Route::is('sale-deposits.*') ? 'active' : '' }}">
+                <a href="javascript:void(0)">
+                    <iconify-icon icon="mdi:point-of-sale" class="menu-icon"></iconify-icon>
+                    <span>Spot Sale</span>
+                </a>
+                <ul class="sidebar-submenu">
+                    @perm('spot-sales.index')
+                        <li class="{{ Route::is('spot-sales.index') ? 'active' : '' }}">
+                            <a href="{{ route('spot-sales.index') }}">
+                                <iconify-icon icon="solar:cart-check-outline" class="menu-icon"></iconify-icon>
+                                <span>Spot Sales</span>
+                            </a>
+                        </li>
+                    @endperm
+                    <li class="{{ Route::is('sale-deposits.*') ? 'active' : '' }}">
+                        <a href="{{ route('sale-deposits.index') }}">
+                            <iconify-icon icon="solar:hand-money-outline" class="menu-icon"></iconify-icon>
+                            <span>Sale Amount Deposit</span>
+                        </a>
+                    </li>
+                </ul>
+            </li>
 
             {{-- item managemnt module start --}}
 
@@ -460,7 +552,7 @@
                                             </a>
                                         </li>
                                     @endperm
-                                    {{-- @perm('subcategory')
+                                    @perm('subcategory')
                                         <li class="mb-8">
                                             <a class="{{ Route::is('subcategory.subcategories.index') ? 'active' : '' }}"
                                                 href="{{ route('subcategory.subcategories.index') }}">
@@ -469,7 +561,7 @@
                                                 <span>Subcategory List</span>
                                             </a>
                                         </li>
-                                    @endperm --}}
+                                    @endperm
                                 </ul>
                             </li>
                         @endpermgroup

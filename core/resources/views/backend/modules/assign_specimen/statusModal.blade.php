@@ -22,8 +22,8 @@
         <div class="mb-3">
             <label for="status" class="form-label">Select Status</label>
             <select name="status" id="status" class="form-select">
-                <option value="pending" {{ $assignSpecimen->status == 'pending' ? 'selected' : '' }}>Pending</option>
-                <option value="approved" {{ $assignSpecimen->status == 'approved' ? 'selected' : '' }}>Approved</option>
+                <option value="approved" selected>Approved</option>
+                {{-- <option value="cancel">Cancel</option> --}}
             </select>
         </div>
     </div>

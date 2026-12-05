@@ -12,7 +12,7 @@
         <label class="form-label text-sm mb-8">Marketing Representative <span class="text-danger">*</span></label>
        <select class="form-control form-control-sm  js-s2-ajax" name="user_id" id="user"
          data-url="{{ route('marketing-representative.marketing-representatives.select2') }}" data-placeholder="Select Marketing Reprenstative">
-         <option value="{{$fundRequest->user_id}}" selected>{{$fundRequest->user->name}}</option>
+         <option value="{{$fundRequest->user_id}}" selected>{{ optional($fundRequest->user)->name ?? '—' }}</option>
 
           </select>
         <div class="invalid-feedback d-block user_id-error" style="display:none"></div>

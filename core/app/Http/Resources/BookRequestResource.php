@@ -16,29 +16,18 @@ class BookRequestResource extends JsonResource
     {
         // return parent::toArray($request);
 
-        // return [
-        //     'id' => $this->id,
-        //     'quantity' => $this->quantity,
-        //     'note' => $this->note,
-        //     'request_date' => $this->request_date,
-        //     'status' => $this->status,
-
-        //     'product' => $this->whenLoaded('product', function () {
-        //         return [
-        //             'id' => $this->product->id,
-        //             'name' => $this->product->name,
-        //             'slug' => $this->product->slug,
-        //             'sku' => $this->product->sku,
-        //             'brand_id' => $this->product->brand_id,
-        //         ];
-        //     }),
-        // ];
-
         return [
             'id' => $this->id,
+            'request_group_id' => $this->request_group_id,
+            'request_type' => $this->request_type ?? 'specimen',
+            'request_type_label' => $this->requestTypeLabel(),
             'note' => $this->note,
             'request_date' => $this->request_date,
             'status' => $this->status,
+            'status_label' => $this->statusLabel(),
+            'received_at' => $this->received_at ? $this->received_at->format('Y-m-d H:i:s') : null,
+            'received_note' => $this->received_note,
+            'can_confirm_receipt' => $this->status === 'approved' && is_null($this->received_at),
             'items' => $this->whenLoaded('items', function () {
                 return $this->items->map(function ($item) {
                     return [

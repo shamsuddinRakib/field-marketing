@@ -13,9 +13,18 @@ class FundDistribution extends Model
         'updated_at'
     ];
 
+    protected $attributes = [
+        'status' => 'pending',
+    ];
+
 
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function fundRequest()
+    {
+        return $this->belongsTo(FundRequest::class, 'fund_request_id');
     }
 }

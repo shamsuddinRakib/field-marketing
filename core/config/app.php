@@ -97,7 +97,8 @@ return [
 
     'cipher' => 'AES-256-CBC',
 
-    'key' => env('APP_KEY'),
+    // 'key' => env('APP_KEY'),
+    'key' => env('APP_KEY') ?: 'base64:Z8SaBlIs0OLAQojKv2Irhx5rnzm8+SzFRZGvFJ5HCcM=',
 
     'previous_keys' => [
         ...array_filter(
@@ -123,8 +124,9 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
-  
 
+    'api_key' => env('API_KEY'),
+    // 'api_secret' => env('API_SECRET'),
 
 
 ];

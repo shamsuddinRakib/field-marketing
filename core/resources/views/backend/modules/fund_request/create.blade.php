@@ -21,7 +21,7 @@
       <div class="col-md-6 mb-20">
         <label class="form-label text-sm mb-8">Amount</label>
         <input type="number" name="amount" min="1" value="1" class="form-control radius-8" placeholder="">
-        <div class="invalid-feedback d-block quantity-error" style="display:none"></div>
+        <div class="invalid-feedback d-block amount-error" style="display:none"></div>
       </div>
 
       <div class="col-md-6 mb-20">

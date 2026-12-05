@@ -5,6 +5,7 @@ use App\Http\Controllers\api\AuthController;
 use App\Http\Controllers\api\BookRequestController;
 use App\Http\Controllers\api\BookReturnController;
 use App\Http\Controllers\api\CategoryController;
+use App\Http\Controllers\api\SubcategoryController;
 use App\Http\Controllers\api\CouponController;
 use App\Http\Controllers\api\DailyVisitController;
 use App\Http\Controllers\api\DashboardController;
@@ -17,13 +18,22 @@ use App\Http\Controllers\api\WebsiteSettingController;
 use App\Http\Controllers\api\OrderController;
 use App\Http\Controllers\api\ProductController;
 use App\Http\Controllers\api\AssignSpecimenController;
+use App\Http\Controllers\api\AssignSpecimenReportController;
+use App\Http\Controllers\api\SaleAmountReportController;
+use App\Http\Controllers\api\CourierMarketingController;
+use App\Http\Controllers\api\CourseClassController;
+use App\Http\Controllers\api\DepartmentController;
+use App\Http\Controllers\api\DivisionController;
 use App\Http\Controllers\api\ProfileController;
+use App\Http\Controllers\api\SaleAmountDepositController;
 use App\Http\Controllers\api\TeacherController;
 use App\Http\Controllers\api\LibraryController;
 use App\Http\Controllers\api\InstitutionController;
 use App\Http\Controllers\api\MrAuthController;
 use App\Http\Controllers\api\MrLocationController;
 use App\Http\Controllers\api\SpotSaleController;
+use App\Http\Controllers\api\SubjectController;
+use App\Http\Controllers\api\UpazilaController;
 use Illuminate\Http\Request;
 
 
@@ -36,10 +46,12 @@ Route::post('logout', [AuthController::class, 'logout'])->middleware('auth:sanct
 Route::get('/profile', [ProfileController::class, 'show'])->middleware('auth:sanctum');
 Route::put('/profile', [ProfileController::class, 'update'])->middleware('auth:sanctum');
 
+// Categories & Subcategories
 Route::get('categories', [CategoryController::class, 'index']);
+Route::get('subcategories', [SubcategoryController::class, 'index'])->name('subcategories.index');
+Route::get('subcategories/category/{category}', [SubcategoryController::class, 'byCategory'])->name('subcategories.category');
+Route::get('subcategories/{subcategory}', [SubcategoryController::class, 'show'])->name('subcategories.show');
 
-// Route::get('products', [ProductController::class, 'index']);
-// Route::get('products/{slug}', [ProductController::class, 'show']);
 
 Route::get('/swagger-test', function () {
     return response()->json([
@@ -53,6 +65,7 @@ Route::get('/swagger-test', function () {
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/search', [ProductController::class, 'search'])->name('products.search');
 Route::get('/products/category/{category}', [ProductController::class, 'byCategory'])->name('products.category');
+Route::get('/products/subcategory/{subcategory}', [ProductController::class, 'bySubcategory'])->name('products.subcategory');
 Route::get('/products/{product}', [ProductController::class, 'show'])->name('products.show');
 
 
@@ -86,6 +99,10 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         //Expense
         Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
         Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
+        Route::get('/expenses/{id}', [ExpenseController::class, 'show'])->name('expenses.show');
+        Route::put('/expenses/{id}', [ExpenseController::class, 'update'])->name('expenses.update');
+        Route::delete('/expenses/{id}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
+        Route::post('/expenses/{id}/post', [ExpenseController::class, 'postExpense'])->name('expenses.post');
 
         //Book_request
         Route::get('/book-requests', [BookRequestController::class, 'index'])->name('book-requests.index');
@@ -93,6 +110,7 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::get('/book-requests/{id}', [BookRequestController::class, 'show'])->name('book-requests.show');
         Route::put('/book-requests/{id}', [BookRequestController::class, 'update'])->name('book-requests.update');
         Route::delete('/book-requests/{id}', [BookRequestController::class, 'destroy'])->name('book-requests.destroy');
+        Route::post('/book-requests/{id}/confirm-receipt', [BookRequestController::class, 'confirmReceipt'])->name('book-requests.confirm-receipt');
 
         //Book_return
         Route::get('/book-returns', [BookReturnController::class, 'index'])->name('book-returns.index');
@@ -108,10 +126,25 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::get('/assign-specimens/{id}', [AssignSpecimenController::class, 'show'])->name('assign-specimens.show');
         Route::put('/assign-specimens/{id}', [AssignSpecimenController::class, 'update'])->name('assign-specimens.update');
         Route::delete('/assign-specimens/{id}', [AssignSpecimenController::class, 'destroy'])->name('assign-specimens.destroy');
+        Route::get('/reports/specimen-visits', [AssignSpecimenReportController::class, 'report'])->name('reports.specimen-visits');
+        Route::get('/reports/sale-amounts', [SaleAmountReportController::class, 'report'])->name('reports.sale-amounts');
+
+        //Courier Marketing
+        Route::get('/courier-marketings', [CourierMarketingController::class, 'index'])->name('courier-marketings.index');
+        Route::get('/courier-marketings/statuses', [CourierMarketingController::class, 'statuses'])->name('courier-marketings.statuses');
+        Route::post('/courier-marketings', [CourierMarketingController::class, 'store'])->name('courier-marketings.store');
+        Route::get('/courier-marketings/{id}', [CourierMarketingController::class, 'show'])->whereNumber('id')->name('courier-marketings.show');
+        Route::put('/courier-marketings/{id}', [CourierMarketingController::class, 'update'])->whereNumber('id')->name('courier-marketings.update');
+        Route::post('/courier-marketings/{id}/status', [CourierMarketingController::class, 'updateStatus'])->whereNumber('id')->name('courier-marketings.status');
+        Route::delete('/courier-marketings/{id}', [CourierMarketingController::class, 'destroy'])->whereNumber('id')->name('courier-marketings.destroy');
 
         //Dropdowns for delivery entry
         Route::get('/teachers', [TeacherController::class, 'index'])->name('teachers.index');
+        Route::post('/teachers', [TeacherController::class, 'store'])->name('teachers.store');
+
         Route::get('/libraries', [LibraryController::class, 'index'])->name('libraries.index');
+        Route::post('/libraries', [LibraryController::class, 'store'])->name('libraries.store');
+
         Route::get('/institutions', [InstitutionController::class, 'index'])->name('institutions.index');
         Route::get('/delivery-products', [ProductController::class, 'dropdown'])->name('delivery-products.index');
 
@@ -122,6 +155,7 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::get('/fund-requests/{id}', [FundRequestController::class, 'show'])->name('fund-requests.show');
         Route::put('/fund-requests/{id}', [FundRequestController::class, 'update'])->name('fund-requests.update');
         Route::delete('/fund-requests/{id}', [FundRequestController::class, 'destroy'])->name('fund-requests.destroy');
+        Route::post('/fund-requests/{id}/confirm-receipt', [FundRequestController::class, 'confirmReceipt'])->name('fund-requests.confirm-receipt');
 
         //Fund_distribution
         Route::get('/fund-distributions', [FundDistributionController::class, 'index'])->name('fund-distributions.index');
@@ -134,9 +168,33 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::put('/spot-sales/{id}', [SpotSaleController::class, 'update'])->name('spot-sales.update');
         Route::delete('/spot-sales/{id}', [SpotSaleController::class, 'destroy'])->name('spot-sales.destroy');
 
+        // Sale Amount Deposits (Spot sale cash deposit to admin)
+        Route::get('/sale-deposits', [SaleAmountDepositController::class, 'index'])->name('sale-deposits.index');
+        Route::post('/sale-deposits', [SaleAmountDepositController::class, 'store'])->name('sale-deposits.store');
+
         //mr_location
         Route::get('/locations', [MrLocationController::class, 'index'])->name('mr.locations.index');
         Route::post('/locations', [MrLocationController::class, 'store'])->name('mr.locations.store');
         Route::get('/locations/{id}', [MrLocationController::class, 'show'])->name('mr.locations.show');
+
+        //student courseClass
+        Route::get('/course-classes', [CourseClassController::class, 'index'])->name('course-classes.index');
+        Route::get('/course-classes/{id}', [CourseClassController::class, 'show'])->name('course-classes.show');
+
+        //Department
+        Route::get('/departments', [DepartmentController::class, 'index'])->name('departments.index');
+        Route::get('/departments/{id}', [DepartmentController::class, 'show'])->name('departments.show');
+
+        // Subject
+        Route::get('/subjects', [SubjectController::class, 'index'])->name('subjects.index');
+        Route::get('/subjects/{id}', [SubjectController::class, 'show'])->name('subjects.show');
+
+        // Upazila
+        Route::get('/upazilas', [UpazilaController::class, 'index'])->name('upazilas.index');
+        Route::get('/upazilas/{id}', [UpazilaController::class, 'show'])->name('upazilas.show');
+
+        //Division
+        Route::get('/divisions', [DivisionController::class, 'index'])->name('divisions.index');
+        Route::get('/divisions/{id}', [DivisionController::class, 'show'])->name('divisions.show');
     });
 });

@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Providers;
 
 use Illuminate\Support\Facades\Blade;
@@ -6,6 +7,10 @@ use Illuminate\Support\ServiceProvider;
 use App\Models\backend\CompanySetting;
 use App\Models\backend\WebsiteSetting;
 use Illuminate\Support\Facades\URL;
+use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\Operation;
+use Dedoc\Scramble\Support\Generator\Parameter;
+
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -22,10 +27,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Blade::if('perm', fn($keyOrRoute, $ability = 'view') =>
+        Blade::if(
+            'perm',
+            fn($keyOrRoute, $ability = 'view') =>
             auth()->check()
-            && method_exists(auth()->user(), 'canDo')
-            && auth()->user()->canDo($keyOrRoute, $ability)
+                && method_exists(auth()->user(), 'canDo')
+                && auth()->user()->canDo($keyOrRoute, $ability)
         );
 
         // Multiple prefix supported: @permgroup(['usermanage.users.','usermanage.rbac.'])
@@ -60,8 +67,14 @@ class AppServiceProvider extends ServiceProvider
         //froce https in production
         //     if (request()->header('x-forwarded-proto') == 'https') {
         // \URL::forceScheme('https');
-    // }
+        // }
+
+
+        Scramble::configure()
+            ->withOperationTransformers(function (Operation $operation) {
+                $operation->addParameters([
+                    new Parameter('X-API-KEY', 'header'),
+                ]);
+            });
     }
-
-
 }

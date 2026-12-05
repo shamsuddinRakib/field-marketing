@@ -104,11 +104,14 @@ class SubjectController extends Controller
             'subject_name.unique' => 'This subject name already exists. Please use a different name.',
         ]);
 
-        // Normalize: trim + title-case (case-insensitive duplicate check)
-        $normalizedName = ucwords(strtolower(trim($validated['subject_name'])));
+        // Previous code:
+        // $normalizedName = ucwords(strtolower(trim($validated['subject_name'])));
+
+        // Preserve exact user casing (capital/small/acronyms as desired) with clean trim
+        $subjectName = trim($validated['subject_name']);
 
         // Extra case-insensitive / trimmed check to catch "  math" vs "Math"
-        $exists = Subject::whereRaw('LOWER(TRIM(subject_name)) = ?', [strtolower($normalizedName)])->exists();
+        $exists = Subject::whereRaw('LOWER(TRIM(subject_name)) = ?', [strtolower($subjectName)])->exists();
         if ($exists) {
             return response()->json([
                 'msg'    => 'Validation failed.',
@@ -117,7 +120,8 @@ class SubjectController extends Controller
         }
 
         $data = [
-            'subject_name' => $normalizedName,
+            // 'subject_name' => $normalizedName,
+            'subject_name' => $subjectName,
         ];
 
         $subject = Subject::create($data);
@@ -147,9 +151,14 @@ class SubjectController extends Controller
             'subject_name.unique' => 'This subject name already exists. Please use a different name.',
         ]);
 
-        $normalizedName = ucwords(strtolower(trim($validated['subject_name'])));
+        // Previous code (forced title-casing and lowercased acronyms like ICT -> Ict):
+        // $normalizedName = ucwords(strtolower(trim($validated['subject_name'])));
 
-        $exists = Subject::whereRaw('LOWER(TRIM(subject_name)) = ?', [strtolower($normalizedName)])
+        // Preserve exact user casing (capital/small/acronyms as desired) with clean trim
+        $subjectName = trim($validated['subject_name']);
+
+        // Case-insensitive duplicate check to ensure no OTHER active subject has the same name
+        $exists = Subject::whereRaw('LOWER(TRIM(subject_name)) = ?', [strtolower($subjectName)])
             ->where('id', '!=', $subject->id)
             ->exists();
         if ($exists) {
@@ -160,7 +169,8 @@ class SubjectController extends Controller
         }
 
         $data = [
-            'subject_name' => $normalizedName,
+            // 'subject_name' => $normalizedName,
+            'subject_name' => $subjectName,
         ];
 
         $subject->update($data);

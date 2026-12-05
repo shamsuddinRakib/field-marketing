@@ -17,7 +17,7 @@ Route::middleware(['web'])->group(function () {
 
 });
 
-// ==== Backend (admin) ====
+// Backend (admin)
 Route::prefix('backend')
     ->name('backend.')
     ->middleware(['web', 'firewall'])

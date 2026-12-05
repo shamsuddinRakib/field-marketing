@@ -40,6 +40,19 @@
 
     <hr class="my-3">
 
+    {{-- Row 4: requires location toggle --}}
+    <div class="row">
+      <div class="col-12 mb-16">
+        <label class="form-label text-sm mb-4">Requires Location / Route?</label>
+        <div class="form-switch switch-purple d-flex align-items-center gap-3">
+          <input type="hidden" name="requires_location" value="0">
+          <input class="form-check-input" type="checkbox" name="requires_location" value="1" id="categoryRequiresLocation">
+          <label class="form-check-label text-sm" for="categoryRequiresLocation">Yes, this expense requires From &amp; To Location (e.g. Travel / TA)</label>
+        </div>
+        <div class="invalid-feedback d-block requires_location-error" style="display:none"></div>
+      </div>
+    </div>
+
     {{-- Row 5: active toggle --}}
     <div class="row">
       <div class="col-12 mb-8">

@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Http\Controllers\api;
+
+use App\Http\Controllers\Controller;
+use App\Models\backend\CurrentFund;
+use App\Models\backend\FundTransferLedger;
+use App\Models\backend\SaleDeposit;
+use App\Models\backend\SpotSale;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class SaleAmountDepositController extends Controller
+{
+    /**
+     * Get list of sale amount deposits for the authenticated MR.
+     */
+    public function index(Request $request)
+    {
+        $userId = auth('sanctum')->id() ?: auth()->id();
+
+        $query = SaleDeposit::where('user_id', $userId)
+            ->latest('id');
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('date')) {
+            $query->whereDate('deposit_date', $request->date);
+        }
+
+        $perPage = min(max((int) $request->input('per_page', 20), 1), 100);
+        $deposits = $query->paginate($perPage);
+
+        $totalApproved = (float) SaleDeposit::where('user_id', $userId)->where('status', 'approved')->sum('amount');
+        $totalPending  = (float) SaleDeposit::where('user_id', $userId)->where('status', 'pending')->sum('amount');
+        $totalSpotSale = (float) SpotSale::where('user_id', $userId)->where('status', 'approved')->sum('total');
+        $currentSpotCash = max(0.0, round($totalSpotSale - $totalApproved, 2));
+        $tourFundBalance = (float) (CurrentFund::where('user_id', $userId)->value('balance') ?? 0.0);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Sale deposits fetched successfully.',
+            'summary' => [
+                'total_spot_sale'         => $totalSpotSale,
+                'total_deposited'         => $totalApproved,
+                'total_pending'           => $totalPending,
+                'current_spot_sale_cash'  => $currentSpotCash,
+                'tour_fund_balance'       => $tourFundBalance,
+                // Backward-compatibility aliases
+                'total_sale_amount'       => $totalSpotSale,
+                'current_balance'         => $currentSpotCash,
+            ],
+            'data'       => $deposits->items(),
+            'pagination' => [
+                'current_page'  => $deposits->currentPage(),
+                'last_page'     => $deposits->lastPage(),
+                'per_page'      => $deposits->perPage(),
+                'total'         => $deposits->total(),
+                'next_page_url' => $deposits->nextPageUrl(),
+                'prev_page_url' => $deposits->previousPageUrl(),
+            ],
+        ]);
+    }
+
+    /**
+     * MR submits a sale amount deposit to admin.
+     */
+    public function store(Request $request)
+    {
+        $userId = auth('sanctum')->id() ?: auth()->id();
+
+        $data = $request->validate([
+            'amount'         => ['required', 'numeric', 'min:1'],
+            'payment_method' => ['required', 'string', 'max:50'],
+            'deposit_date'   => ['nullable', 'date'],
+            'txn_id'         => ['nullable', 'string', 'max:100'],
+            'note'           => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $depositDate = !empty($data['deposit_date'])
+            ? Carbon::parse($data['deposit_date'])->toDateString()
+            : Carbon::today()->toDateString();
+
+        // Deposits submitted from MR mobile app are set to 'pending' by default for admin approval
+        $deposit = SaleDeposit::create([
+            'user_id'        => $userId,
+            'amount'         => (float) $data['amount'],
+            'payment_method' => $data['payment_method'],
+            'deposit_date'   => $depositDate,
+            'txn_id'         => $data['txn_id'] ?? null,
+            'note'           => $data['note'] ?? null,
+            'status'         => 'pending',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Deposit request submitted successfully. Pending admin approval.',
+            'data'    => $deposit,
+        ], 201);
+    }
+}

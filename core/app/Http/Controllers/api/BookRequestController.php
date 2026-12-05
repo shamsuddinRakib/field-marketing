@@ -5,208 +5,19 @@ namespace App\Http\Controllers\api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BookRequestResource;
 use App\Models\backend\BookRequest;
+use App\Models\backend\CurrentStock;
 use App\Models\backend\MarketingRepresentative;
+use App\Models\backend\ProductDistribution;
+use App\Models\backend\StockLedger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class BookRequestController extends Controller
 {
     /**
      * Return all requests that authenticated user has made with pagination and optional status filter
      */
-    // public function index(Request $request)
-    // {
-    //     $mr = MarketingRepresentative::where('user_id', auth()->id())
-    //         ->firstOrFail();
-
-    //     $perPage = min(
-    //         max((int) $request->input('per_page', 10), 1),
-    //         100
-    //     );
-
-    //     $query = BookRequest::with([
-    //         'product:id,name,slug,sku,brand_id'
-    //     ])
-    //         ->where('marketing_representative_id', $mr->id);
-
-    //     // Optional status filter
-    //     if ($request->filled('status')) {
-    //         $query->where('status', $request->status);
-    //     }
-
-    //     $bookRequests = $query
-    //         ->latest('id')
-    //         ->paginate($perPage);
-
-    //     return response()->json([
-    //         'success' => true,
-    //         'message' => 'Book requests fetched successfully.',
-    //         'data' => BookRequestResource::collection($bookRequests->items()),
-    //         'pagination' => [
-    //             'current_page' => $bookRequests->currentPage(),
-    //             'per_page' => $bookRequests->perPage(),
-    //             'total' => $bookRequests->total(),
-    //             'last_page' => $bookRequests->lastPage(),
-    //             'from' => $bookRequests->firstItem(),
-    //             'to' => $bookRequests->lastItem(),
-    //         ],
-    //     ]);
-    // }
-
-    // public function store(Request $request)
-    // {
-    //     $request->validate([
-    //         'product_id' => ['required', 'integer', 'exists:products,id'],
-    //         'quantity' => ['required', 'integer', 'min:1'],
-    //         'note' => ['nullable', 'string'],
-    //         'request_date' => ['nullable', 'date'],
-    //     ]);
-
-    //     $mr = MarketingRepresentative::where('user_id', auth()->id())->first();
-
-    //     if (!$mr) {
-    //         return response()->json([
-    //             'success' => false,
-    //             'message' => 'Marketing representative profile not found.',
-    //         ], 404);
-    //     }
-
-    //     $bookRequest = BookRequest::create([
-    //         'marketing_representative_id' => $mr->id,
-    //         'product_id' => $request->product_id,
-    //         'quantity' => $request->quantity,
-    //         'note' => $request->note,
-    //         'request_date' => $request->request_date ?? now()->toDateString(),
-    //         'status' => 'pending',
-    //     ]);
-
-    //     $bookRequest->load([
-    //         'product:id,name,slug,sku,brand_id'
-    //     ]);
-
-    //     return response()->json([
-    //         'success' => true,
-    //         'message' => 'Book request created successfully.',
-    //         'data' => new BookRequestResource($bookRequest),
-    //     ], 201);
-    // }
-
-    // public function show($id)
-    // {
-    //     $mr = MarketingRepresentative::where('user_id', auth()->id())->firstOrFail();
-
-    //     $bookRequest = BookRequest::with([
-    //         'product:id,name,slug,sku,brand_id'
-    //     ])
-    //         ->where('id', $id)
-    //         ->where('marketing_representative_id', $mr->id)
-    //         ->first();
-
-    //     if (!$bookRequest) {
-    //         return response()->json([
-    //             'success' => false,
-    //             'message' => 'Book request not found.',
-    //         ], 404);
-    //     }
-
-    //     return response()->json([
-    //         'success' => true,
-    //         'message' => 'Book request fetched successfully.',
-    //         'data' => new BookRequestResource($bookRequest),
-    //     ]);
-    // }
-
-    // public function update(Request $request, $id)
-    // {
-    //     $request->validate([
-    //         'product_id' => ['required', 'integer', 'exists:products,id'],
-    //         'quantity' => ['required', 'integer', 'min:1'],
-    //         'note' => ['nullable', 'string'],
-    //         'request_date' => ['nullable', 'date'],
-    //     ]);
-
-    //     $mr = MarketingRepresentative::where('user_id', auth()->id())->first();
-
-    //     if (!$mr) {
-    //         return response()->json([
-    //             'success' => false,
-    //             'message' => 'Marketing representative profile not found.',
-    //         ], 404);
-    //     }
-
-    //     $bookRequest = BookRequest::where('id', $id)
-    //         ->where('marketing_representative_id', $mr->id)
-    //         ->first();
-
-    //     if (!$bookRequest) {
-    //         return response()->json([
-    //             'success' => false,
-    //             'message' => 'Book request not found.',
-    //         ], 404);
-    //     }
-
-    //     if ($bookRequest->status !== 'pending') {
-    //         return response()->json([
-    //             'success' => false,
-    //             'message' => 'Only pending book requests can be edited.',
-    //         ], 403);
-    //     }
-
-    //     $bookRequest->update([
-    //         'product_id' => $request->product_id,
-    //         'quantity' => $request->quantity,
-    //         'note' => $request->note,
-    //         'request_date' => $request->request_date ?? $bookRequest->request_date,
-    //     ]);
-
-    //     $bookRequest->load([
-    //         'product:id,name,slug,sku,brand_id'
-    //     ]);
-
-    //     return response()->json([
-    //         'success' => true,
-    //         'message' => 'Book request updated successfully.',
-    //         'data' => new BookRequestResource($bookRequest),
-    //     ]);
-    // }
-
-    // public function destroy($id)
-    // {
-    //     $mr = MarketingRepresentative::where('user_id', auth()->id())->first();
-
-    //     if (!$mr) {
-    //         return response()->json([
-    //             'success' => false,
-    //             'message' => 'Marketing representative profile not found.',
-    //         ], 404);
-    //     }
-
-    //     $bookRequest = BookRequest::where('id', $id)
-    //         ->where('marketing_representative_id', $mr->id)
-    //         ->first();
-
-    //     if (!$bookRequest) {
-    //         return response()->json([
-    //             'success' => false,
-    //             'message' => 'Book request not found.',
-    //         ], 404);
-    //     }
-
-    //     if ($bookRequest->status !== 'pending') {
-    //         return response()->json([
-    //             'success' => false,
-    //             'message' => 'Only pending book requests can be deleted.',
-    //         ], 403);
-    //     }
-
-    //     $bookRequest->delete();
-
-    //     return response()->json([
-    //         'success' => true,
-    //         'message' => 'Book request deleted successfully.',
-    //     ]);
-    // }
-
     public function index(Request $request)
     {
         $mr = MarketingRepresentative::where('user_id', auth()->id())
@@ -248,6 +59,7 @@ class BookRequestController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
+            'request_type' => ['nullable', 'string', 'in:specimen,sale'],
             'product_id' => ['required', 'array'],
             'product_id.*' => ['required', 'integer', 'exists:products,id'],
             'quantity' => ['required', 'array'],
@@ -255,6 +67,13 @@ class BookRequestController extends Controller
             'note' => ['nullable', 'string'],
             'request_date' => ['nullable', 'date'],
         ]);
+
+        if (count($data['product_id']) !== count($data['quantity'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product and quantity counts must match.',
+            ], 422);
+        }
 
         $mr = MarketingRepresentative::where('user_id', auth()->id())->first();
 
@@ -272,6 +91,8 @@ class BookRequestController extends Controller
         try {
             $bookRequest = BookRequest::create([
                 'marketing_representative_id' => $mr->id,
+                'request_group_id' => (string) Str::uuid(),
+                'request_type' => $data['request_type'] ?? 'specimen',
                 'note' => $data['note'] ?? null,
                 'request_date' => $data['request_date'] ?? now()->toDateString(),
                 'status' => 'pending',
@@ -333,6 +154,7 @@ class BookRequestController extends Controller
     public function update(Request $request, $id)
     {
         $data = $request->validate([
+            'request_type' => ['nullable', 'string', 'in:specimen,sale'],
             'product_id' => ['required', 'array'],
             'product_id.*' => ['required', 'integer', 'exists:products,id'],
             'quantity' => ['required', 'array'],
@@ -340,6 +162,13 @@ class BookRequestController extends Controller
             'note' => ['nullable', 'string'],
             'request_date' => ['nullable', 'date'],
         ]);
+
+        if (count($data['product_id']) !== count($data['quantity'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product and quantity counts must match.',
+            ], 422);
+        }
 
         $mr = MarketingRepresentative::where('user_id', auth()->id())->first();
 
@@ -372,6 +201,7 @@ class BookRequestController extends Controller
 
         try {
             $bookRequest->update([
+                'request_type' => $data['request_type'] ?? $bookRequest->request_type,
                 'note' => $data['note'] ?? $bookRequest->note,
                 'request_date' => $data['request_date'] ?? $bookRequest->request_date,
             ]);
@@ -454,5 +284,182 @@ class BookRequestController extends Controller
             'success' => true,
             'message' => 'Book request deleted successfully.',
         ]);
+    }
+
+    /**
+     * MR confirms receipt of requested books once received in hand.
+     * Transitions status to 'received', records received_at,
+     * and credits the items into MR's CurrentStock & StockLedger.
+     */
+    public function confirmReceipt(Request $request, $id)
+    {
+        $mr = MarketingRepresentative::where('user_id', auth()->id())->first();
+
+        if (!$mr) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Marketing representative profile not found.',
+            ], 404);
+        }
+
+        $bookRequest = BookRequest::with(['items.product', 'distribution.items'])
+            ->where('id', $id)
+            ->where('marketing_representative_id', $mr->id)
+            ->first();
+
+        if (!$bookRequest) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Book request not found.',
+            ], 404);
+        }
+
+        if ($bookRequest->status === 'received' || !is_null($bookRequest->received_at)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This book request has already been marked as received.',
+            ], 422);
+        }
+
+        if ($bookRequest->status === 'pending') {
+            return response()->json([
+                'success' => false,
+                'message' => 'This book request is still pending admin approval or dispatch.',
+            ], 422);
+        }
+
+        if ($bookRequest->status === 'rejected') {
+            return response()->json([
+                'success' => false,
+                'message' => 'This book request has been rejected and cannot be confirmed.',
+            ], 422);
+        }
+
+        $receivedNote = $request->input('received_note', $request->input('note', null));
+        $now = now();
+
+        DB::beginTransaction();
+        try {
+            // If part of a grouped request, mark all items in group as received
+            $requestsToUpdate = $bookRequest->request_group_id
+                ? BookRequest::where('request_group_id', $bookRequest->request_group_id)->get()
+                : collect([$bookRequest]);
+
+            foreach ($requestsToUpdate as $reqItem) {
+                $reqItem->update([
+                    'status' => 'received',
+                    'received_at' => $now,
+                    'received_note' => $receivedNote,
+                ]);
+            }
+
+            // Check linked ProductDistribution
+            $distribution = null;
+            if ($bookRequest->product_distribution_id) {
+                $distribution = ProductDistribution::with('items')->find($bookRequest->product_distribution_id);
+            }
+
+            $distType = in_array($bookRequest->request_type, ['specimen', 'sale'])
+                ? $bookRequest->request_type
+                : ($distribution->distribution_type ?? 'specimen');
+
+            if ($distribution && $distribution->status !== 'delivered') {
+                // Fulfill through distribution items
+                foreach ($distribution->items as $item) {
+                    $stock = CurrentStock::where('user_id', $distribution->user_id)
+                        ->where('product_id', $item->product_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($stock) {
+                        if ($distType === 'sale') {
+                            $stock->increment('sale_stock', $item->quantity);
+                        } else {
+                            $stock->increment('specimen_stock', $item->quantity);
+                        }
+                        $stock->current_stock = (int) $stock->specimen_stock + (int) $stock->sale_stock;
+                        $stock->save();
+                    } else {
+                        CurrentStock::create([
+                            'user_id'        => $distribution->user_id,
+                            'product_id'     => $item->product_id,
+                            'specimen_stock' => $distType === 'specimen' ? $item->quantity : 0,
+                            'sale_stock'     => $distType === 'sale' ? $item->quantity : 0,
+                            'current_stock'  => $item->quantity,
+                        ]);
+                    }
+
+                    StockLedger::create([
+                        'ref_type'   => 'Distribution',
+                        'ref_id'     => $distribution->id,
+                        'product_id' => $item->product_id,
+                        'stock_type' => $distType,
+                        'quantity'   => $item->quantity,
+                        'direction'  => 'IN',
+                        'note'       => 'MR confirmed receipt for Book Request #' . $bookRequest->id . ($receivedNote ? " ($receivedNote)" : ''),
+                    ]);
+                }
+
+                $distribution->status = 'delivered';
+                $distribution->received_at = $now;
+                $distribution->save();
+            } elseif (!$distribution) {
+                // If direct approval without a separate distribution record, credit stock directly from book_request_items
+                $items = $bookRequest->request_group_id
+                    ? BookRequest::where('request_group_id', $bookRequest->request_group_id)->with('items')->get()->flatMap(fn($r) => $r->items)
+                    : $bookRequest->items;
+
+                foreach ($items as $item) {
+                    $stock = CurrentStock::where('user_id', $mr->user_id)
+                        ->where('product_id', $item->product_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($stock) {
+                        if ($distType === 'sale') {
+                            $stock->increment('sale_stock', $item->quantity);
+                        } else {
+                            $stock->increment('specimen_stock', $item->quantity);
+                        }
+                        $stock->current_stock = (int) $stock->specimen_stock + (int) $stock->sale_stock;
+                        $stock->save();
+                    } else {
+                        CurrentStock::create([
+                            'user_id'        => $mr->user_id,
+                            'product_id'     => $item->product_id,
+                            'specimen_stock' => $distType === 'specimen' ? $item->quantity : 0,
+                            'sale_stock'     => $distType === 'sale' ? $item->quantity : 0,
+                            'current_stock'  => $item->quantity,
+                        ]);
+                    }
+
+                    StockLedger::create([
+                        'ref_type'   => 'BookRequest',
+                        'ref_id'     => $bookRequest->id,
+                        'product_id' => $item->product_id,
+                        'stock_type' => $distType,
+                        'quantity'   => $item->quantity,
+                        'direction'  => 'IN',
+                        'note'       => 'MR confirmed receipt for Book Request #' . $bookRequest->id . ($receivedNote ? " ($receivedNote)" : ''),
+                    ]);
+                }
+            }
+
+            DB::commit();
+
+            $bookRequest->refresh()->load(['items.product:id,name,slug,sku,brand_id']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Book request receipt confirmed successfully. Products added to your stock.',
+                'data' => new BookRequestResource($bookRequest),
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to confirm book receipt: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 }

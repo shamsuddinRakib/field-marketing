@@ -18,8 +18,18 @@ class ExpenseCategoryController extends Controller
                 'id',
                 'name',
                 'slug',
+                'requires_location',
                 'is_active',
-            ]);
+            ])
+            ->map(function ($cat) {
+                return [
+                    'id'                => $cat->id,
+                    'name'              => $cat->name,
+                    'slug'              => $cat->slug,
+                    'requires_location' => (bool) ($cat->requires_location ?? false),
+                    'is_active'         => (bool) $cat->is_active,
+                ];
+            });
 
         return response()->json([
             'success' => true,
@@ -31,15 +41,17 @@ class ExpenseCategoryController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'name' => ['required', 'string', 'max:255', 'unique:expense_categories,name'],
-            'slug' => ['nullable', 'string', 'max:255', 'unique:expense_categories,slug'],
-            'is_active' => ['required', 'boolean'],
+            'name'              => ['required', 'string', 'max:255', 'unique:expense_categories,name'],
+            'slug'              => ['nullable', 'string', 'max:255', 'unique:expense_categories,slug'],
+            'requires_location' => ['nullable', 'boolean'],
+            'is_active'         => ['required', 'boolean'],
         ]);
 
         $category = ExpenseCategory::create([
-            'name' => $request->name,
-            'slug' => $request->slug ?: Str::slug($request->name),
-            'is_active' => $request->is_active,
+            'name'              => $request->name,
+            'slug'              => $request->slug ?: Str::slug($request->name),
+            'requires_location' => !empty($request->requires_location) ? 1 : 0,
+            'is_active'         => $request->is_active,
         ]);
 
         return response()->json([
@@ -54,15 +66,17 @@ class ExpenseCategoryController extends Controller
         $category = ExpenseCategory::findOrFail($id);
 
         $request->validate([
-            'name' => ['required', 'string', 'max:255', 'unique:expense_categories,name,' . $id],
-            'slug' => ['nullable', 'string', 'max:255', 'unique:expense_categories,slug,' . $id],
-            'is_active' => ['required', 'boolean'],
+            'name'              => ['required', 'string', 'max:255', 'unique:expense_categories,name,' . $id],
+            'slug'              => ['nullable', 'string', 'max:255', 'unique:expense_categories,slug,' . $id],
+            'requires_location' => ['nullable', 'boolean'],
+            'is_active'         => ['required', 'boolean'],
         ]);
 
         $category->update([
-            'name' => $request->name,
-            'slug' => $request->slug ?: Str::slug($request->name),
-            'is_active' => $request->is_active,
+            'name'              => $request->name,
+            'slug'              => $request->slug ?: Str::slug($request->name),
+            'requires_location' => !empty($request->requires_location) ? 1 : 0,
+            'is_active'         => $request->is_active,
         ]);
 
         return response()->json([
