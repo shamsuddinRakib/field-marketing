@@ -659,13 +659,28 @@ class TeacherController extends Controller
             return response()->json(['ok' => false, 'msg' => 'Teachers table not migrated yet.'], 422);
         }
         $teacher = Teacher::create($this->validated($request));
+        $teacher->loadMissing(['institution.upazila', 'institution.district', 'institution.division', 'upazila', 'district', 'division']);
 
-        //return response()->json(['ok' => true, 'id' => $teacher->id, 'msg' => 'Teacher created.']);
+        $inst     = $teacher->institution;
+        $upazila  = $teacher->upazila ?? $inst?->upazila;
+        $district = $teacher->district ?? $inst?->district;
+        $division = $teacher->division ?? $inst?->division;
+
         return response()->json([
-            'ok' => true,
-            'id' => $teacher->id,
-            'teacher_name' => $teacher->teacher_name,
-            'msg' => 'Teacher created successfully.'
+            'ok'               => true,
+            'id'               => $teacher->id,
+            'teacher_name'     => $teacher->teacher_name,
+            'phone'            => $teacher->phone ?? '',
+            'institution_id'   => $teacher->institution_id,
+            'institution_name' => $inst?->institution_name ?? '',
+            'upazila_id'       => $upazila?->id,
+            'upazila_name'     => $upazila?->upazila_name ?? '',
+            'district_id'      => $district?->district_id,
+            'district_name'    => $district?->district_name ?? '',
+            'division_id'      => $division?->id,
+            'division_name'    => $division?->name ?? ($division?->bn_name ?? ''),
+            'address'          => $teacher->address ?: ($inst?->address ?? ''),
+            'msg'              => 'Teacher created successfully.',
         ]);
     }
 

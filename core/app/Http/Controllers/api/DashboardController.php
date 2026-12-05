@@ -303,6 +303,9 @@ class DashboardController extends Controller
                 'pending_spot_sales' => $pendingSpotSaleCount,
                 'approved_spot_sales' => $approvedSpotSaleCount,
 
+                'inventory_summary' => InventoryController::buildSummaryForUser((int) $userId),
+                'location_distance_meters' => mr_location_distance(),
+
                 'book_requests' => [
                     'pending' => BookRequestResource::collection(
                         $pendingBookRequests

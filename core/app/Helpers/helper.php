@@ -1796,4 +1796,61 @@ if (! function_exists('generate_product_code')) {
     }
 }
 
+if (! function_exists('mr_location_distance')) {
+    /**
+     * Get global MR location tracking interval (in meters) from website_settings, cached.
+     */
+    function mr_location_distance(int $default = 10): int
+    {
+        try {
+            $value = \Illuminate\Support\Facades\Cache::remember('mr_location_distance', 300, function () use ($default) {
+                if (! \Illuminate\Support\Facades\Schema::hasTable('website_settings')) {
+                    return $default;
+                }
+
+                $configured = DB::table('website_settings')->value('location_distance');
+                return (is_numeric($configured) && (int) $configured > 0) ? (int) $configured : $default;
+            });
+
+            return (is_numeric($value) && (int) $value > 0) ? (int) $value : $default;
+        } catch (\Throwable $e) {
+            return $default;
+        }
+    }
+}
+
+if (! function_exists('forget_mr_location_distance')) {
+    /**
+     * Clear cached global MR location distance setting.
+     */
+    function forget_mr_location_distance(): void
+    {
+        try {
+            \Illuminate\Support\Facades\Cache::forget('mr_location_distance');
+        } catch (\Throwable $e) {
+            // Ignore cache errors
+        }
+    }
+}
+
+if (! function_exists('geo_distance_meters')) {
+    /**
+     * Calculate great-circle distance in meters between two GPS coordinates (Haversine formula).
+     */
+    function geo_distance_meters(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $earthRadius = 6371000.0;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2))
+            * sin($dLng / 2) * sin($dLng / 2);
+
+        $c = 2 * atan2(sqrt($a), sqrt(max(0.0, 1.0 - $a)));
+
+        return round($earthRadius * $c, 2);
+    }
+}
+
 

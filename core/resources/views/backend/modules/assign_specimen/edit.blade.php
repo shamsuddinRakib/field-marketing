@@ -92,7 +92,20 @@
 
                     {{-- LIBRARY ONLY --}}
                     <div class="col-md-12 mb-12" id="specimenLibraryWrap" style="display:{{ $customerType === 'library' ? 'block' : 'none' }}">
-                        <label class="form-label text-sm mb-8">Select Library <span class="text-danger">*</span></label>
+                        <div class="d-flex align-items-center justify-content-between mb-8">
+                            <label class="form-label text-sm mb-0">Select Library <span class="text-danger">*</span></label>
+                            @if (Route::has('library.libraries.createModal') && (auth()->user()?->canDo('library.libraries.store') || auth()->user()?->isSuper()))
+                                <button type="button"
+                                    class="btn btn-xs btn-outline-primary radius-6 d-inline-flex align-items-center gap-1 AjaxModal"
+                                    style="padding: 2px 8px; font-size: 11px;"
+                                    data-ajax-modal="{{ route('library.libraries.createModal') }}"
+                                    data-size="lg"
+                                    data-onload="AssignSpecimenQuickAdd.onLoadLibrary"
+                                    data-onsuccess="AssignSpecimenQuickAdd.onLibraryCreated">
+                                    <iconify-icon icon="ic:baseline-plus"></iconify-icon> Add Library
+                                </button>
+                            @endif
+                        </div>
                         <select class="form-control form-control-sm js-s2-ajax" name="library_id" id="specimenLibrarySelect"
                             data-url="{{ route('library.libraries.select2') }}"
                             data-placeholder="Select Library">
@@ -130,7 +143,20 @@
 
                             {{-- Row 2: Institution & Teacher/Phone --}}
                             <div class="col-md-6 mb-12">
-                                <label class="form-label text-sm mb-8">Institution</label>
+                                <div class="d-flex align-items-center justify-content-between mb-8">
+                                    <label class="form-label text-sm mb-0">Institution</label>
+                                    @if (Route::has('institution.institutions.createModal') && (auth()->user()?->canDo('institution.institutions.store') || auth()->user()?->isSuper()))
+                                        <button type="button"
+                                            class="btn btn-xs btn-outline-primary radius-6 d-inline-flex align-items-center gap-1 AjaxModal"
+                                            style="padding: 2px 8px; font-size: 11px;"
+                                            data-ajax-modal="{{ route('institution.institutions.createModal') }}"
+                                            data-size="lg"
+                                            data-onload="AssignSpecimenQuickAdd.onLoadInstitution"
+                                            data-onsuccess="AssignSpecimenQuickAdd.onInstitutionCreated">
+                                            <iconify-icon icon="ic:baseline-plus"></iconify-icon> Add Institution
+                                        </button>
+                                    @endif
+                                </div>
                                 <select class="form-control form-control-sm" id="specimenInstitutionSelect"
                                     data-placeholder="Select Institution">
                                     @if ($institution)
@@ -140,7 +166,20 @@
                             </div>
 
                             <div class="col-md-6 mb-12">
-                                <label class="form-label text-sm mb-8">Search / Select Teacher <span class="text-danger">*</span></label>
+                                <div class="d-flex align-items-center justify-content-between mb-8">
+                                    <label class="form-label text-sm mb-0">Search / Select Teacher <span class="text-danger">*</span></label>
+                                    @if (Route::has('teacher.teachers.createModal') && (auth()->user()?->canDo('teacher.teachers.store') || auth()->user()?->isSuper()))
+                                        <button type="button"
+                                            class="btn btn-xs btn-outline-primary radius-6 d-inline-flex align-items-center gap-1 AjaxModal"
+                                            style="padding: 2px 8px; font-size: 11px;"
+                                            data-ajax-modal="{{ route('teacher.teachers.createModal') }}"
+                                            data-size="xl"
+                                            data-onload="AssignSpecimenQuickAdd.onLoadTeacher"
+                                            data-onsuccess="AssignSpecimenQuickAdd.onTeacherCreated">
+                                            <iconify-icon icon="ic:baseline-plus"></iconify-icon> Add Teacher
+                                        </button>
+                                    @endif
+                                </div>
                                 <select class="form-control form-control-sm" name="teacher_id" id="specimenTeacherPhoneSelect"
                                     data-placeholder="Search by Phone or Name">
                                     @if ($teacher)
@@ -430,4 +469,5 @@
         }
     })();
 </script>
+@include('backend.modules.assign_specimen.partial.quick_add_scripts')
 @endsection

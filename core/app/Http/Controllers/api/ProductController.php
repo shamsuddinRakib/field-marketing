@@ -4,7 +4,6 @@ namespace App\Http\Controllers\api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductResource;
-use App\Models\backend\CurrentStock;
 use App\Models\backend\Product;
 use Illuminate\Http\Request;
 
@@ -214,65 +213,76 @@ class ProductController extends Controller
         $userId = auth('sanctum')->id() ?? auth()->id();
 
         $query = Product::query()
-            ->whereNull('parent_id')
-            ->where('is_active', 1)
+            ->whereNull('products.parent_id')
+            ->where('products.is_active', 1)
             ->with(['category:id,name', 'subcategory:id,name', 'brand:id,name']);
 
         if ($request->filled('search')) {
             $search = trim($request->search);
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('product_code', 'like', "%{$search}%")
-                    ->orWhere('edition', 'like', "%{$search}%")
-                    ->orWhere('product_publish_year', 'like', "%{$search}%")
-                    ->orWhere('product_exam_year', 'like', "%{$search}%");
+                $q->where('products.name', 'like', "%{$search}%")
+                    ->orWhere('products.product_code', 'like', "%{$search}%")
+                    ->orWhere('products.edition', 'like', "%{$search}%")
+                    ->orWhere('products.product_publish_year', 'like', "%{$search}%")
+                    ->orWhere('products.product_exam_year', 'like', "%{$search}%");
             });
         }
 
         if ($request->filled('category_id')) {
-            $query->where('category_id', $request->category_id);
+            $query->where('products.category_id', $request->category_id);
         }
 
         if ($request->filled('subcategory_id')) {
-            $query->where('subcategory_id', $request->subcategory_id);
+            $query->where('products.subcategory_id', $request->subcategory_id);
         }
 
         // If in_stock_only or copy_type filter is requested
         $copyType = $request->input('stock_type') ?: $request->input('copy_type');
-        if ($userId && ($request->boolean('in_stock_only') || $request->boolean('in_stock') || $copyType)) {
-            $stockQuery = CurrentStock::where('user_id', $userId);
-            if ($copyType === 'specimen') {
-                $stockQuery->where('specimen_stock', '>', 0);
-            } elseif ($copyType === 'sale') {
-                $stockQuery->where('sale_stock', '>', 0);
-            } else {
-                $stockQuery->where('current_stock', '>', 0);
+        $stockCol = match ($copyType) {
+            'specimen' => 'specimen_stock',
+            'sale'     => 'sale_stock',
+            default    => 'current_stock',
+        };
+
+        if ($userId) {
+            $query->leftJoin('current_stocks as mr_cs', function ($join) use ($userId) {
+                $join->on('mr_cs.product_id', '=', 'products.id')
+                    ->where('mr_cs.user_id', '=', $userId);
+            })
+            ->select(
+                'products.*',
+                \Illuminate\Support\Facades\DB::raw("COALESCE(mr_cs.current_stock, 0) as current_stock"),
+                \Illuminate\Support\Facades\DB::raw("COALESCE(mr_cs.specimen_stock, 0) as specimen_stock"),
+                \Illuminate\Support\Facades\DB::raw("COALESCE(mr_cs.sale_stock, 0) as sale_stock"),
+                \Illuminate\Support\Facades\DB::raw("COALESCE(mr_cs.{$stockCol}, 0) as available_stock")
+            );
+
+            if ($request->boolean('in_stock_only') || $request->boolean('in_stock') || $copyType) {
+                $query->where("mr_cs.{$stockCol}", '>', 0);
             }
 
-            $inStockProductIds = $stockQuery->pluck('product_id')->all();
-            $query->whereIn('id', $inStockProductIds);
+            if ($request->boolean('low_stock_only')) {
+                $query->where("mr_cs.{$stockCol}", '>', 0)
+                    ->where("mr_cs.{$stockCol}", '<=', InventoryController::LOW_STOCK_THRESHOLD);
+            }
+
+            $query->orderByDesc(\Illuminate\Support\Facades\DB::raw("COALESCE(mr_cs.{$stockCol}, 0)"))
+                ->orderBy('products.name');
+        } else {
+            $query->orderBy('products.name');
         }
 
         $perPage = min(max((int) $request->input('per_page', 50), 1), 100);
-        $products = $query->orderBy('name')->paginate($perPage);
+        $products = $query->paginate($perPage);
 
-        // Preload user's stock for products on the current page
-        $productIds = $products->pluck('id')->all();
-        $stocks = $userId
-            ? CurrentStock::where('user_id', $userId)
-                ->whereIn('product_id', $productIds)
-                ->get()
-                ->keyBy('product_id')
-            : collect();
+        $collection = ProductResource::collection($products);
 
-        $products->getCollection()->transform(function ($product) use ($stocks) {
-            $stock = $stocks->get($product->id);
-            $product->current_stock = (int) ($stock?->current_stock ?? 0);
-            $product->specimen_stock = (int) ($stock?->specimen_stock ?? 0);
-            $product->sale_stock = (int) ($stock?->sale_stock ?? 0);
-            return $product;
-        });
+        if ($userId) {
+            $collection->additional([
+                'summary' => InventoryController::buildSummaryForUser((int) $userId, $copyType),
+            ]);
+        }
 
-        return ProductResource::collection($products);
+        return $collection;
     }
 }

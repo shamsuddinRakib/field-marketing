@@ -5,13 +5,17 @@ namespace App\Http\Controllers\api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AssignSpecimenResource;
 use App\Models\backend\AssignSpecimen;
-use App\Models\backend\MarketingRepresentative;
-use App\Models\backend\Teacher;
-use App\Models\backend\Library;
-use App\Models\backend\Institution;
+use App\Models\backend\CourseClass;
 use App\Models\backend\CurrentStock;
+use App\Models\backend\Department;
+use App\Models\backend\Institution;
+use App\Models\backend\Library;
+use App\Models\backend\MarketingRepresentative;
 use App\Models\backend\Product;
 use App\Models\backend\StockLedger;
+use App\Models\backend\Subject;
+use App\Models\backend\Teacher;
+use App\Models\backend\Upazila;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
@@ -152,36 +156,49 @@ class AssignSpecimenController extends Controller
             ], 404);
         }
 
-        // Backward-compatible input normalization for items
-        if (!$request->has('items') && $request->has('product_items')) {
-            $request->merge(['items' => $request->input('product_items')]);
-        } elseif (!$request->has('items') && $request->filled('product_id')) {
-            $request->merge([
-                'items' => [
-                    [
-                        'product_id' => $request->input('product_id'),
-                        'quantity'   => $request->input('quantity', 1),
-                    ],
-                ],
-            ]);
-        }
-
-        // Normalize 0, "0", or empty string IDs to null for smooth mobile integration
-        $idFields = ['teacher_id', 'library_id', 'institution_id', 'upazila_id', 'district_id', 'division_id'];
-        foreach ($idFields as $field) {
-            if ($request->has($field)) {
-                $val = $request->input($field);
-                if ($val === 0 || $val === '0' || $val === '' || $val === null) {
-                    $request->merge([$field => null]);
-                }
-            }
-        }
+        $this->normalizeStorePayload($request);
 
         $data = $request->validate([
-            'customer_type'      => ['nullable', 'string', 'in:teacher,library,institution'],
-            'teacher_id'         => ['nullable', 'integer', Rule::exists('teachers', 'id')->whereNull('deleted_at')],
-            'library_id'         => ['nullable', 'integer', Rule::exists('libraries', 'id')->whereNull('deleted_at')],
-            'institution_id'     => ['nullable', 'integer', Rule::exists('institutions', 'id')->whereNull('deleted_at')],
+            'customer_type'                  => ['nullable', 'string', 'in:teacher,library,institution'],
+            'teacher_id'                     => ['nullable', 'integer', Rule::exists('teachers', 'id')->whereNull('deleted_at')],
+            'library_id'                     => ['nullable', 'integer', Rule::exists('libraries', 'id')->whereNull('deleted_at')],
+            'institution_id'                 => ['nullable', 'integer', Rule::exists('institutions', 'id')->whereNull('deleted_at')],
+
+            // Inline New Institution (when institution does not exist yet)
+            'new_institution'                    => ['nullable', 'array'],
+            'new_institution.institution_name'   => ['required_with:new_institution', 'string', 'max:191'],
+            'new_institution.code'               => ['nullable', 'string', 'max:100', 'unique:institutions,code'],
+            'new_institution.email'              => ['nullable', 'email', 'max:191'],
+            'new_institution.upazila_id'         => ['nullable', 'integer', 'exists:upazilas,id'],
+            'new_institution.district_id'        => ['nullable', 'integer', 'exists:districts,district_id'],
+            'new_institution.division_id'        => ['nullable', 'integer', 'exists:divisions,id'],
+            'new_institution.address'            => ['nullable', 'string', 'max:1000'],
+
+            // Inline New Teacher (can reference existing institution_id or newly created new_institution)
+            'new_teacher'                    => ['nullable', 'array'],
+            'new_teacher.teacher_name'       => ['required_with:new_teacher', 'string', 'max:191'],
+            'new_teacher.phone'              => ['nullable', 'string', 'max:20'],
+            'new_teacher.institution_id'     => ['nullable', 'integer', Rule::exists('institutions', 'id')->whereNull('deleted_at')],
+            'new_teacher.designation'        => ['nullable', 'string', 'max:100'],
+            'new_teacher.department'         => ['nullable', 'string', 'max:100'],
+            'new_teacher.subject'            => ['nullable'],
+            'new_teacher.class_name'         => ['nullable'],
+            'new_teacher.upazila_id'         => ['nullable', 'integer', 'exists:upazilas,id'],
+            'new_teacher.district_id'        => ['nullable', 'integer', 'exists:districts,district_id'],
+            'new_teacher.division_id'        => ['nullable', 'integer', 'exists:divisions,id'],
+            'new_teacher.address'            => ['nullable', 'string', 'max:255'],
+
+            // Inline New Library
+            'new_library'                    => ['nullable', 'array'],
+            'new_library.library_name'       => ['required_with:new_library', 'string', 'max:191'],
+            'new_library.code'               => ['nullable', 'string', 'max:100', 'unique:libraries,code'],
+            'new_library.email'              => ['nullable', 'email', 'max:191'],
+            'new_library.phone'              => ['required_with:new_library', 'string', 'max:50'],
+            'new_library.upazila_id'         => ['nullable', 'integer', 'exists:upazilas,id'],
+            'new_library.district_id'        => ['nullable', 'integer', 'exists:districts,district_id'],
+            'new_library.division_id'        => ['nullable', 'integer', 'exists:divisions,id'],
+            'new_library.address'            => ['nullable', 'string', 'max:1000'],
+
             'assign_inst_type'   => ['nullable', 'string', 'in:school,college,coaching,batch'],
             'upazila_id'         => ['nullable', 'integer', 'exists:upazilas,id'],
             'district_id'        => ['nullable', 'integer', 'exists:districts,district_id'],
@@ -196,64 +213,35 @@ class AssignSpecimenController extends Controller
             'items.*.quantity'   => ['required', 'integer', 'min:1'],
         ]);
 
-        $recipientCount = count(array_filter([
-            $data['teacher_id'] ?? null,
-            $data['library_id'] ?? null,
-            $data['institution_id'] ?? null,
-        ]));
+        $hasTeacherId     = !empty($data['teacher_id']);
+        $hasNewTeacher    = !empty($data['new_teacher']);
+        $hasLibraryId     = !empty($data['library_id']);
+        $hasNewLibrary    = !empty($data['new_library']);
+        $hasInstitutionId = !empty($data['institution_id']);
+        $hasNewInst       = !empty($data['new_institution']);
 
-        if ($recipientCount !== 1) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Exactly one recipient is required: teacher_id, library_id or institution_id.',
-                'errors' => [
-                    'recipient' => [
-                        'Provide exactly one recipient ID.',
-                    ],
-                ],
-            ], 422);
+        if ($hasTeacherId && $hasNewTeacher) {
+            return $this->recipientError('Provide either teacher_id or new_teacher, not both.');
+        }
+        if ($hasLibraryId && $hasNewLibrary) {
+            return $this->recipientError('Provide either library_id or new_library, not both.');
+        }
+        if ($hasInstitutionId && $hasNewInst) {
+            return $this->recipientError('Provide either institution_id or new_institution, not both.');
         }
 
-        $teacherId = !empty($data['teacher_id']) ? $data['teacher_id'] : null;
-        $libraryId = !empty($data['library_id']) ? $data['library_id'] : null;
-        $institutionId = !empty($data['institution_id']) ? $data['institution_id'] : null;
-        $assignInstType = $teacherId ? ($data['assign_inst_type'] ?? null) : null;
+        $hasTeacher     = $hasTeacherId || $hasNewTeacher;
+        $hasLibrary     = $hasLibraryId || $hasNewLibrary;
+        $hasInstitution = $hasInstitutionId || $hasNewInst;
 
-        if ($teacherId && empty($assignInstType)) {
-            $t = Teacher::with('institution')->find($teacherId);
-            $assignInstType = $this->autoDetectInstType($t?->institution?->institution_name);
+        if ($hasLibrary && ($hasTeacher || $hasInstitution)) {
+            return $this->recipientError('Please select or create either a library or a teacher/institution, not both.');
         }
-
-        $upazilaId = $data['upazila_id'] ?? null;
-        $districtId = $data['district_id'] ?? null;
-        $divisionId = $data['division_id'] ?? null;
-        $address = $data['address'] ?? null;
-
-        // Auto-resolve location from recipient if not provided
-        if ($teacherId && (!$upazilaId || !$districtId || !$divisionId || !$address)) {
-            $teacher = Teacher::with('institution')->find($teacherId);
-            if ($teacher) {
-                $upazilaId = $upazilaId ?? ($teacher->upazila_id ?? $teacher->institution?->upazila_id);
-                $districtId = $districtId ?? ($teacher->district_id ?? $teacher->institution?->district_id);
-                $divisionId = $divisionId ?? ($teacher->division_id ?? $teacher->institution?->division_id);
-                $address = $address ?? ($teacher->address ?: $teacher->institution?->address);
-            }
-        } elseif ($libraryId && (!$upazilaId || !$districtId || !$divisionId || !$address)) {
-            $library = Library::find($libraryId);
-            if ($library) {
-                $upazilaId = $upazilaId ?? $library->upazila_id;
-                $districtId = $districtId ?? $library->district_id;
-                $divisionId = $divisionId ?? $library->division_id;
-                $address = $address ?? $library->address;
-            }
-        } elseif ($institutionId && (!$upazilaId || !$districtId || !$divisionId || !$address)) {
-            $institution = Institution::find($institutionId);
-            if ($institution) {
-                $upazilaId = $upazilaId ?? $institution->upazila_id;
-                $districtId = $districtId ?? $institution->district_id;
-                $divisionId = $divisionId ?? $institution->division_id;
-                $address = $address ?? $institution->address;
-            }
+        if ($hasTeacherId && $hasInstitution) {
+            return $this->recipientError('Do not provide institution details alongside an existing teacher_id.');
+        }
+        if (!$hasTeacher && !$hasLibrary && !$hasInstitution) {
+            return $this->recipientError('Exactly one recipient is required: existing ID (teacher_id, library_id, institution_id) or new customer details (new_teacher, new_library, new_institution).');
         }
 
         // Merge duplicate product items by summing quantity
@@ -263,7 +251,7 @@ class AssignSpecimenController extends Controller
             $merged[$pid] = ($merged[$pid] ?? 0) + (int) $item['quantity'];
         }
 
-        // Verify MR has sufficient stock in hand
+        // Verify MR has sufficient stock in hand BEFORE creating any new records
         $userId     = auth()->id();
         $productIds = array_keys($merged);
         $products   = Product::whereIn('id', $productIds)->get()->keyBy('id');
@@ -288,7 +276,77 @@ class AssignSpecimenController extends Controller
             }
         }
 
-        $specimen = DB::transaction(function () use ($data, $merged, $teacherId, $libraryId, $institutionId, $assignInstType, $upazilaId, $districtId, $divisionId, $address, $userId) {
+        $specimen = DB::transaction(function () use ($data, $merged, $userId) {
+            $teacherId     = !empty($data['teacher_id']) ? (int) $data['teacher_id'] : null;
+            $libraryId     = !empty($data['library_id']) ? (int) $data['library_id'] : null;
+            $institutionId = !empty($data['institution_id']) ? (int) $data['institution_id'] : null;
+
+            $topLocation = [
+                'upazila_id'  => $data['upazila_id'] ?? null,
+                'district_id' => $data['district_id'] ?? null,
+                'division_id' => $data['division_id'] ?? null,
+                'address'     => $data['address'] ?? null,
+            ];
+
+            // 1) Create new institution first if provided
+            if (!empty($data['new_institution'])) {
+                $createdInstitution = $this->createInlineInstitution($data['new_institution'], $topLocation);
+                $institutionId      = $createdInstitution->id;
+            }
+
+            // 2) Create new teacher if provided (linking new/selected institution_id when present)
+            if (!empty($data['new_teacher'])) {
+                $createdTeacher = $this->createInlineTeacher($data['new_teacher'], $institutionId, $topLocation);
+                $teacherId      = $createdTeacher->id;
+                // When assigning to a teacher, specimen links to teacher_id (matching existing store contract)
+                $institutionId  = null;
+            }
+
+            // 3) Create new library if provided
+            if (!empty($data['new_library'])) {
+                $createdLibrary = $this->createInlineLibrary($data['new_library'], $topLocation);
+                $libraryId      = $createdLibrary->id;
+            }
+
+            $assignInstType = $teacherId ? ($data['assign_inst_type'] ?? null) : null;
+
+            if ($teacherId && empty($assignInstType)) {
+                $t              = Teacher::with('institution')->find($teacherId);
+                $assignInstType = $this->autoDetectInstType($t?->institution?->institution_name);
+            }
+
+            $upazilaId  = $data['upazila_id'] ?? null;
+            $districtId = $data['district_id'] ?? null;
+            $divisionId = $data['division_id'] ?? null;
+            $address    = $data['address'] ?? null;
+
+            // Auto-resolve location from recipient if not provided at top level
+            if ($teacherId && (!$upazilaId || !$districtId || !$divisionId || !$address)) {
+                $teacher = Teacher::with('institution')->find($teacherId);
+                if ($teacher) {
+                    $upazilaId  = $upazilaId ?? ($teacher->upazila_id ?? $teacher->institution?->upazila_id);
+                    $districtId = $districtId ?? ($teacher->district_id ?? $teacher->institution?->district_id);
+                    $divisionId = $divisionId ?? ($teacher->division_id ?? $teacher->institution?->division_id);
+                    $address    = $address ?? ($teacher->address ?: $teacher->institution?->address);
+                }
+            } elseif ($libraryId && (!$upazilaId || !$districtId || !$divisionId || !$address)) {
+                $library = Library::find($libraryId);
+                if ($library) {
+                    $upazilaId  = $upazilaId ?? $library->upazila_id;
+                    $districtId = $districtId ?? $library->district_id;
+                    $divisionId = $divisionId ?? $library->division_id;
+                    $address    = $address ?? $library->address;
+                }
+            } elseif ($institutionId && (!$upazilaId || !$districtId || !$divisionId || !$address)) {
+                $institution = Institution::find($institutionId);
+                if ($institution) {
+                    $upazilaId  = $upazilaId ?? $institution->upazila_id;
+                    $districtId = $districtId ?? $institution->district_id;
+                    $divisionId = $divisionId ?? $institution->division_id;
+                    $address    = $address ?? $institution->address;
+                }
+            }
+
             $payload = [
                 'user_id'          => $userId,
                 'teacher_id'       => $teacherId,
@@ -682,5 +740,216 @@ class AssignSpecimenController extends Controller
         }
 
         return 'school';
+    }
+
+    /**
+     * Normalize legacy item aliases, zero/empty IDs, and empty nested new_* objects.
+     */
+    private function normalizeStorePayload(Request $request): void
+    {
+        if (!$request->has('items') && $request->has('product_items')) {
+            $request->merge(['items' => $request->input('product_items')]);
+        } elseif (!$request->has('items') && $request->filled('product_id')) {
+            $request->merge([
+                'items' => [
+                    [
+                        'product_id' => $request->input('product_id'),
+                        'quantity'   => $request->input('quantity', 1),
+                    ],
+                ],
+            ]);
+        }
+
+        $idFields = ['teacher_id', 'library_id', 'institution_id', 'upazila_id', 'district_id', 'division_id'];
+        foreach ($idFields as $field) {
+            if ($request->has($field)) {
+                $val = $request->input($field);
+                if ($val === 0 || $val === '0' || $val === '' || $val === null) {
+                    $request->merge([$field => null]);
+                }
+            }
+        }
+
+        foreach (['new_institution', 'new_teacher', 'new_library'] as $nestedKey) {
+            if (!$request->has($nestedKey)) {
+                continue;
+            }
+
+            $nested = $request->input($nestedKey);
+            if (!is_array($nested)) {
+                continue;
+            }
+
+            foreach (['institution_id', 'upazila_id', 'district_id', 'division_id'] as $nestedIdKey) {
+                if (array_key_exists($nestedIdKey, $nested)) {
+                    $v = $nested[$nestedIdKey];
+                    if ($v === 0 || $v === '0' || $v === '' || $v === null) {
+                        $nested[$nestedIdKey] = null;
+                    }
+                }
+            }
+
+            if ($nestedKey === 'new_teacher' && isset($nested['department']) && is_numeric($nested['department'])) {
+                $nested['department'] = (string) $nested['department'];
+            }
+
+            $hasMeaningfulValue = collect($nested)->contains(fn ($v) => $v !== null && $v !== '' && $v !== []);
+            $request->merge([$nestedKey => $hasMeaningfulValue ? $nested : null]);
+        }
+    }
+
+    private function recipientError(string $message)
+    {
+        return response()->json([
+            'success' => false,
+            'message' => $message,
+            'errors'  => [
+                'recipient' => [$message],
+            ],
+        ], 422);
+    }
+
+    private function createInlineInstitution(array $instData, array $fallbackLocation): Institution
+    {
+        $instData['upazila_id']  = $instData['upazila_id'] ?? $fallbackLocation['upazila_id'];
+        $instData['district_id'] = $instData['district_id'] ?? $fallbackLocation['district_id'];
+        $instData['division_id'] = $instData['division_id'] ?? $fallbackLocation['division_id'];
+        $instData['address']     = $instData['address'] ?? $fallbackLocation['address'];
+
+        [$instData['district_id'], $instData['division_id']] = $this->resolveDistrictDivisionFromUpazila(
+            $instData['upazila_id'] ?? null,
+            $instData['district_id'] ?? null,
+            $instData['division_id'] ?? null
+        );
+
+        $instData['status'] = 1;
+
+        return Institution::create($instData);
+    }
+
+    private function createInlineTeacher(array $teacherData, ?int $fallbackInstitutionId, array $fallbackLocation): Teacher
+    {
+        if (empty($teacherData['institution_id']) && $fallbackInstitutionId) {
+            $teacherData['institution_id'] = $fallbackInstitutionId;
+        }
+
+        if (!empty($teacherData['phone']) && function_exists('clean_phone_number')) {
+            $teacherData['phone'] = clean_phone_number($teacherData['phone']);
+        }
+
+        if (!empty($teacherData['department']) && is_numeric($teacherData['department'])) {
+            $department = Department::find((int) $teacherData['department']);
+            if ($department) {
+                $teacherData['department'] = $department->department_name;
+            }
+        }
+
+        if (array_key_exists('subject', $teacherData)) {
+            $teacherData['subject'] = $this->resolveTeacherMultiValue(
+                $teacherData['subject'],
+                fn (int $id) => Subject::find($id)?->subject_name
+            );
+        }
+
+        if (array_key_exists('class_name', $teacherData)) {
+            $teacherData['class_name'] = $this->resolveTeacherMultiValue(
+                $teacherData['class_name'],
+                fn (int $id) => CourseClass::find($id)?->name
+            );
+        }
+
+        $teacherData['upazila_id']  = $teacherData['upazila_id'] ?? $fallbackLocation['upazila_id'];
+        $teacherData['district_id'] = $teacherData['district_id'] ?? $fallbackLocation['district_id'];
+        $teacherData['division_id'] = $teacherData['division_id'] ?? $fallbackLocation['division_id'];
+        $teacherData['address']     = $teacherData['address'] ?? $fallbackLocation['address'];
+
+        if (!empty($teacherData['institution_id'])) {
+            $inst = Institution::find($teacherData['institution_id']);
+            if ($inst) {
+                $teacherData['upazila_id']  = $teacherData['upazila_id'] ?? $inst->upazila_id;
+                $teacherData['district_id'] = $teacherData['district_id'] ?? $inst->district_id;
+                $teacherData['division_id'] = $teacherData['division_id'] ?? $inst->division_id;
+                $teacherData['address']     = $teacherData['address'] ?? $inst->address;
+            }
+        }
+
+        [$teacherData['district_id'], $teacherData['division_id']] = $this->resolveDistrictDivisionFromUpazila(
+            $teacherData['upazila_id'] ?? null,
+            $teacherData['district_id'] ?? null,
+            $teacherData['division_id'] ?? null
+        );
+
+        $teacherData['status'] = 1;
+
+        return Teacher::create($teacherData);
+    }
+
+    private function createInlineLibrary(array $libraryData, array $fallbackLocation): Library
+    {
+        $libraryData['upazila_id']  = $libraryData['upazila_id'] ?? $fallbackLocation['upazila_id'];
+        $libraryData['district_id'] = $libraryData['district_id'] ?? $fallbackLocation['district_id'];
+        $libraryData['division_id'] = $libraryData['division_id'] ?? $fallbackLocation['division_id'];
+        $libraryData['address']     = $libraryData['address'] ?? $fallbackLocation['address'];
+
+        [$libraryData['district_id'], $libraryData['division_id']] = $this->resolveDistrictDivisionFromUpazila(
+            $libraryData['upazila_id'] ?? null,
+            $libraryData['district_id'] ?? null,
+            $libraryData['division_id'] ?? null
+        );
+
+        $libraryData['status'] = 1;
+
+        return Library::create($libraryData);
+    }
+
+    private function resolveDistrictDivisionFromUpazila(?int $upazilaId, ?int $districtId, ?int $divisionId): array
+    {
+        if ($upazilaId && (!$districtId || !$divisionId)) {
+            $upazila = Upazila::with('upazila_district')->find($upazilaId);
+            if ($upazila && $upazila->upazila_district) {
+                $districtId = $districtId ?? $upazila->upazila_district->district_id;
+                $divisionId = $divisionId ?? $upazila->upazila_district->district_division_id;
+            }
+        }
+
+        return [$districtId, $divisionId];
+    }
+
+    private function resolveTeacherMultiValue(mixed $raw, callable $resolver): ?string
+    {
+        if (is_array($raw)) {
+            $values = [];
+            foreach ($raw as $item) {
+                if (!is_scalar($item)) {
+                    continue;
+                }
+                $val = trim((string) $item);
+                if ($val === '') {
+                    continue;
+                }
+                if (ctype_digit($val)) {
+                    $values[] = $resolver((int) $val) ?: $val;
+                } else {
+                    $values[] = $val;
+                }
+            }
+
+            return !empty($values) ? mb_substr(implode(', ', array_unique($values)), 0, 255) : null;
+        }
+
+        if (!is_scalar($raw)) {
+            return null;
+        }
+
+        $val = trim((string) $raw);
+        if ($val === '') {
+            return null;
+        }
+
+        if (ctype_digit($val)) {
+            $val = $resolver((int) $val) ?: $val;
+        }
+
+        return mb_substr($val, 0, 255);
     }
 }

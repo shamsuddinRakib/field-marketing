@@ -191,8 +191,16 @@
       </div>
       <div class="d-flex align-items-center gap-2">
         <span class="badge bg-primary-100 text-primary-700 px-12 py-6 radius-4 fw-semibold">
-          Total Products: {{ $products->count() }}
+          Total Books: {{ $products->count() }}
         </span>
+        <span class="badge bg-success-100 text-success-700 px-12 py-6 radius-4 fw-semibold">
+          Total Pieces: {{ number_format($totalInHand) }}
+        </span>
+        @if (($lowStockCount ?? 0) > 0)
+          <span class="badge bg-danger-600 text-white px-12 py-6 radius-4 fw-semibold">
+            Low Stock (&le; 5): {{ $lowStockCount }}
+          </span>
+        @endif
       </div>
     </div>
 
@@ -238,12 +246,18 @@
                 $sumSpecStock += $specStock;
                 $sumSaleStock += $saleStock;
 
-                $badgeClass = $stock > 0 ? 'bg-success-600 text-white' : 'bg-secondary text-white';
+                $isRedStock = $stock <= 5;
+                $badgeClass = $isRedStock ? 'bg-danger-600 text-white' : 'bg-success-600 text-white';
               @endphp
-              <tr>
+              <tr class="{{ $isRedStock ? 'bg-danger-50' : '' }}">
                 <td class="text-center text-muted fw-medium">{{ str_pad($idx + 1, 2, '0', STR_PAD_LEFT) }}</td>
                 <td>
-                  <div class="fw-semibold text-dark">{{ $product->product_name }}</div>
+                  <div class="fw-semibold {{ $isRedStock ? 'text-danger-700' : 'text-dark' }}">
+                    {{ $product->product_name }}
+                    @if ($isRedStock)
+                      <span class="badge bg-danger-600 text-white text-xs ms-1 px-8 py-2 radius-4">{{ $stock === 0 ? 'Out of Stock' : 'Low Stock (≤ 5)' }}</span>
+                    @endif
+                  </div>
                   @if (!empty($product->product_code))
                     <div class="text-secondary text-xs mt-1">
                       <span class="badge bg-light text-secondary border text-xs radius-4">Code: {{ $product->product_code }}</span>

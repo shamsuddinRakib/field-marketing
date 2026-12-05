@@ -80,6 +80,7 @@
                         $stock = (int) $p->current_stock;
                         $specStock = (int) ($p->specimen_stock ?? 0);
                         $saleStock = (int) ($p->sale_stock ?? 0);
+                        $isRedStock = $stock <= 5;
 
                         $sumDist += $dist;
                         $sumAsgn += $asgn;
@@ -89,10 +90,13 @@
                         $sumSpecStock += $specStock;
                         $sumSaleStock += $saleStock;
                     @endphp
-                    <tr>
+                    <tr class="{{ $isRedStock ? 'bg-danger-50' : '' }}">
                         <td class="text-center text-muted text-xs">{{ $idx + 1 }}</td>
                         <td>
-                            <strong>{{ $p->product_name }}</strong>
+                            <strong class="{{ $isRedStock ? 'text-danger-700' : '' }}">{{ $p->product_name }}</strong>
+                            @if ($isRedStock)
+                                <span class="badge bg-danger-600 text-white text-xs ms-1 px-6 py-2 radius-4">{{ $stock === 0 ? 'Out of Stock' : 'Low (≤ 5)' }}</span>
+                            @endif
                             @if ($p->product_code)
                                 <span class="text-secondary text-xs d-block">Code: {{ $p->product_code }}</span>
                             @endif
@@ -103,7 +107,7 @@
                         <td class="text-end text-warning fw-medium">{{ number_format($ret) }}</td>
                         <td class="text-center">
                             <div class="d-flex flex-column align-items-center gap-1">
-                                <span class="badge {{ $stock > 0 ? 'bg-success-600' : 'bg-secondary' }} px-12 py-4 radius-4 text-white">
+                                <span class="badge {{ $isRedStock ? 'bg-danger-600' : 'bg-success-600' }} px-12 py-4 radius-4 text-white">
                                     Total: {{ number_format($stock) }}
                                 </span>
                                 <div class="d-flex align-items-center gap-1" style="font-size:11px;">

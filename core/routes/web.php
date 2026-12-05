@@ -268,6 +268,7 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
     //MR Maps
     Route::prefix('mr-location')->name('locations.')->group(function () {
         Route::get('map', [MrLocationController::class, 'map'])->name('map');
+        Route::post('distance', [MrLocationController::class, 'updateDistance'])->name('distance.update');
     });
 
     // institution

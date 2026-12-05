@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\URL;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\Operation;
 use Dedoc\Scramble\Support\Generator\Parameter;
+use Dedoc\Scramble\Support\Generator\Schema;
+use Dedoc\Scramble\Support\Generator\Types\StringType;
 
 
 class AppServiceProvider extends ServiceProvider
@@ -72,9 +74,22 @@ class AppServiceProvider extends ServiceProvider
 
         Scramble::configure()
             ->withOperationTransformers(function (Operation $operation) {
-                $operation->addParameters([
-                    new Parameter('X-API-KEY', 'header'),
-                ]);
+                $schemaType = new StringType();
+
+                $parameter = Parameter::make('X-API-KEY', 'header')
+                    ->required(true)
+                    ->description('Application API key header');
+
+                // Auto-fill X-API-KEY only in local environment so production never exposes secrets
+                if (app()->isLocal() && filled(config('app.api_key'))) {
+                    $apiKey = (string) config('app.api_key');
+                    $schemaType->default($apiKey);
+                    $parameter->example($apiKey);
+                }
+
+                $parameter->setSchema(Schema::fromType($schemaType));
+
+                $operation->addParameters([$parameter]);
             });
     }
 }

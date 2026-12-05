@@ -131,10 +131,15 @@ class LibraryController extends Controller
 
         //return response()->json(['ok' => true, 'id' => $library->id, 'msg' => 'Library created.']);
         return response()->json([
-            'ok' => true,
-            'id' => $library->id,
+            'ok'           => true,
+            'id'           => $library->id,
             'library_name' => $library->library_name,
-            'msg' => 'Library created successfully.'
+            'code'         => $library->code,
+            'upazila_id'   => $library->upazila_id,
+            'district_id'  => $library->district_id,
+            'division_id'  => $library->division_id,
+            'address'      => $library->address ?? '',
+            'msg'          => 'Library created successfully.',
         ]);
     }
 

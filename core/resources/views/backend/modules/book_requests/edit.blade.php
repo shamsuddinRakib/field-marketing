@@ -103,7 +103,12 @@
         </div>
 
         {{-- 2. REUSABLE POS PRODUCT PICKER COMPONENT (preloaded with items) --}}
-        @include('backend.modules.products.partial.product_item_picker', ['items' => $bookRequests])
+        @include('backend.modules.products.partial.product_item_picker', [
+            'items'                 => $bookRequests,
+            'user_selector'         => '#editBookRequestRepSelect',
+            'request_type_selector' => 'select[name="request_type"]',
+            'show_stock'            => true,
+        ])
 
         {{-- 3. ACTIONS --}}
         <div class="d-flex justify-content-end gap-2 mt-24 mb-32">

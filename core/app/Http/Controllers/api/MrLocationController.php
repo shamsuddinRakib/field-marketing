@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\MrLocationResource;
 use App\Models\backend\MrLocation;
 use Illuminate\Http\Request;
 
@@ -102,128 +103,32 @@ class MrLocationController extends Controller
             $query->whereDate('date', $filterDate);
         }
 
+        $defaultDistance = mr_location_distance();
+
         $locations = $query
             ->orderByDesc('date')
-            ->get()
-            ->map(function ($item) {
-                $latitudes = is_array($item->latitude)
-                    ? $item->latitude
-                    : [$item->latitude];
-
-                $longitudes = is_array($item->longitude)
-                    ? $item->longitude
-                    : [$item->longitude];
-
-                $location = [];
-
-                foreach ($latitudes as $index => $latitude) {
-                    if (isset($longitudes[$index])) {
-                        $location[] = [
-                            'latitude' => (string) $latitude,
-                            'longitude' => (string) $longitudes[$index],
-                        ];
-                    }
-                }
-
-                return [
-                    'id' => $item->id,
-                    'user_id' => $item->user_id,
-
-                    // Return the original database date without UTC conversion.
-                    'date' => $item->getRawOriginal('date'),
-
-                    'location' => $location,
-                    'created_at' => $item->created_at,
-                    'updated_at' => $item->updated_at,
-                ];
-            });
+            ->get();
 
         return response()->json([
-            'success' => true,
-            'message' => 'Location data fetched successfully.',
-            'data' => $locations,
+            'success'                  => true,
+            'message'                  => 'Location data fetched successfully.',
+            'location_distance_meters' => $defaultDistance,
+            'data'                     => MrLocationResource::collection($locations),
         ]);
     }
-
-    // public function store(Request $request)
-    // {
-    //     $request->validate([
-    //         'latitude' => ['required', 'numeric', 'between:-90,90'],
-    //         'longitude' => ['required', 'numeric', 'between:-180,180'],
-    //     ]);
-
-    //     $userId = auth()->id();
-    //     $today = now()->toDateString();
-
-    //     $location = MrLocation::where('user_id', $userId)
-    //         ->whereDate('date', $today)
-    //         ->first();
-
-    //     // Today's first location
-    //     if (!$location) {
-    //         $location = MrLocation::create([
-    //             'user_id' => $userId,
-    //             'date' => $today,
-    //             'latitude' => [(float) $request->latitude],
-    //             'longitude' => [(float) $request->longitude],
-    //         ]);
-
-    //         return response()->json([
-    //             'success' => true,
-    //             'message' => 'Location tracked successfully.',
-    //             'data' => $location,
-    //         ], 201);
-    //     }
-
-    //     // Existing data normalize
-    //     $latitudes = is_array($location->latitude)
-    //         ? $location->latitude
-    //         : [$location->latitude];
-
-    //     $longitudes = is_array($location->longitude)
-    //         ? $location->longitude
-    //         : [$location->longitude];
-
-    //     // Duplicate coordinate check
-    //     foreach ($latitudes as $index => $latitude) {
-    //         if (
-    //             isset($longitudes[$index]) &&
-    //             (float) $latitude === (float) $request->latitude &&
-    //             (float) $longitudes[$index] === (float) $request->longitude
-    //         ) {
-    //             return response()->json([
-    //                 'success' => true,
-    //                 'message' => 'This location already exists.',
-    //                 'data' => $location,
-    //             ]);
-    //         }
-    //     }
-
-    //     // Add today's new coordinate
-    //     $latitudes[] = (float) $request->latitude;
-    //     $longitudes[] = (float) $request->longitude;
-
-    //     $location->update([
-    //         'latitude' => $latitudes,
-    //         'longitude' => $longitudes,
-    //     ]);
-
-    //     return response()->json([
-    //         'success' => true,
-    //         'message' => 'Location tracked successfully.',
-    //         'data' => $location->fresh(),
-    //     ]);
-    // }
 
     public function store(Request $request)
     {
         $request->validate([
-            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'latitude'  => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
         ]);
 
-        $userId = auth()->id();
-        $today = now()->toDateString();
+        $userId      = auth()->id();
+        $today       = now()->toDateString();
+        $minDistance = mr_location_distance();
+        $newLat      = (float) $request->latitude;
+        $newLng      = (float) $request->longitude;
 
         $location = MrLocation::where('user_id', $userId)
             ->whereDate('date', $today)
@@ -232,110 +137,68 @@ class MrLocationController extends Controller
         // Today's first location
         if (!$location) {
             $location = MrLocation::create([
-                'user_id' => $userId,
-                'date' => $today,
-                'latitude' => [(float) $request->latitude],
-                'longitude' => [(float) $request->longitude],
+                'user_id'   => $userId,
+                'date'      => $today,
+                'latitude'  => [$newLat],
+                'longitude' => [$newLng],
+                'distance'  => $minDistance,
             ]);
 
-            $status = 201;
-            $message = 'Location tracked successfully.';
-        } else {
-            // Normalize existing data
-            $latitudes = is_array($location->latitude)
-                ? $location->latitude
-                : [$location->latitude];
-
-            $longitudes = is_array($location->longitude)
-                ? $location->longitude
-                : [$location->longitude];
-
-            // Duplicate coordinate check
-            foreach ($latitudes as $index => $latitude) {
-                if (
-                    isset($longitudes[$index]) &&
-                    (float) $latitude === (float) $request->latitude &&
-                    (float) $longitudes[$index] === (float) $request->longitude
-                ) {
-                    $locationData = [
-                        'id' => $location->id,
-                        'user_id' => $location->user_id,
-                        'date' => $location->getRawOriginal('date'),
-                        'location' => collect($latitudes)
-                            ->map(function ($latitude, $index) use ($longitudes) {
-                                if (!isset($longitudes[$index])) {
-                                    return null;
-                                }
-
-                                return [
-                                    'latitude' => (string) $latitude,
-                                    'longitude' => (string) $longitudes[$index],
-                                ];
-                            })
-                            ->filter()
-                            ->values(),
-                        'created_at' => $location->created_at,
-                        'updated_at' => $location->updated_at,
-                    ];
-
-                    return response()->json([
-                        'success' => true,
-                        'message' => 'This location already exists.',
-                        'data' => $locationData,
-                    ]);
-                }
-            }
-
-            // Add today's new coordinate
-            $latitudes[] = (float) $request->latitude;
-            $longitudes[] = (float) $request->longitude;
-
-            $location->update([
-                'latitude' => $latitudes,
-                'longitude' => $longitudes,
-            ]);
-
-            $location = $location->fresh();
-
-            $status = 200;
-            $message = 'Location tracked successfully.';
+            return response()->json([
+                'success'                  => true,
+                'skipped'                  => false,
+                'moved_meters'             => 0,
+                'location_distance_meters' => $minDistance,
+                'message'                  => 'Location tracked successfully.',
+                'data'                     => new MrLocationResource($location),
+            ], 201);
         }
 
-        // Format response same as index()
-        $latitudes = is_array($location->latitude)
-            ? $location->latitude
-            : [$location->latitude];
+        // Normalize existing coordinates
+        $latitudes  = is_array($location->latitude) ? array_values($location->latitude) : [$location->latitude];
+        $longitudes = is_array($location->longitude) ? array_values($location->longitude) : [$location->longitude];
 
-        $longitudes = is_array($location->longitude)
-            ? $location->longitude
-            : [$location->longitude];
+        // Check distance only against the most recent saved coordinate (O(1))
+        $movedMeters = null;
+        $lastIndex   = min(count($latitudes), count($longitudes)) - 1;
+        if ($lastIndex >= 0 && isset($latitudes[$lastIndex], $longitudes[$lastIndex])) {
+            $movedMeters = geo_distance_meters(
+                (float) $latitudes[$lastIndex],
+                (float) $longitudes[$lastIndex],
+                $newLat,
+                $newLng
+            );
 
-        $locationData = [
-            'id' => $location->id,
-            'user_id' => $location->user_id,
-            'date' => $location->getRawOriginal('date'),
-            'location' => collect($latitudes)
-                ->map(function ($latitude, $index) use ($longitudes) {
-                    if (!isset($longitudes[$index])) {
-                        return null;
-                    }
+            if ($movedMeters < $minDistance) {
+                return response()->json([
+                    'success'                  => true,
+                    'skipped'                  => true,
+                    'moved_meters'             => $movedMeters,
+                    'location_distance_meters' => $minDistance,
+                    'message'                  => "Movement ({$movedMeters}m) is below minimum {$minDistance}m interval.",
+                    'data'                     => new MrLocationResource($location),
+                ], 200);
+            }
+        }
 
-                    return [
-                        'latitude' => (string) $latitude,
-                        'longitude' => (string) $longitudes[$index],
-                    ];
-                })
-                ->filter()
-                ->values(),
-            'created_at' => $location->created_at,
-            'updated_at' => $location->updated_at,
-        ];
+        // Append new coordinate and record active distance interval
+        $latitudes[]  = $newLat;
+        $longitudes[] = $newLng;
+
+        $location->update([
+            'latitude'  => $latitudes,
+            'longitude' => $longitudes,
+            'distance'  => $minDistance,
+        ]);
 
         return response()->json([
-            'success' => true,
-            'message' => $message,
-            'data' => $locationData,
-        ], $status);
+            'success'                  => true,
+            'skipped'                  => false,
+            'moved_meters'             => $movedMeters ?? 0,
+            'location_distance_meters' => $minDistance,
+            'message'                  => 'Location tracked successfully.',
+            'data'                     => new MrLocationResource($location->fresh()),
+        ], 200);
     }
 
     public function showMain($id)
@@ -369,39 +232,11 @@ class MrLocationController extends Controller
             ], 404);
         }
 
-        $latitudes = is_array($location->latitude)
-            ? $location->latitude
-            : [$location->latitude];
-
-        $longitudes = is_array($location->longitude)
-            ? $location->longitude
-            : [$location->longitude];
-
-        $locations = collect($latitudes)
-            ->map(function ($latitude, $index) use ($longitudes) {
-                if (!isset($longitudes[$index])) {
-                    return null;
-                }
-
-                return [
-                    'latitude' => (string) $latitude,
-                    'longitude' => (string) $longitudes[$index],
-                ];
-            })
-            ->filter()
-            ->values();
-
         return response()->json([
-            'success' => true,
-            'message' => 'Location fetched successfully.',
-            'data' => [
-                'id' => $location->id,
-                'user_id' => $location->user_id,
-                'date' => $location->getRawOriginal('date'),
-                'location' => $locations,
-                'created_at' => $location->created_at,
-                'updated_at' => $location->updated_at,
-            ],
+            'success'                  => true,
+            'message'                  => 'Location fetched successfully.',
+            'location_distance_meters' => mr_location_distance(),
+            'data'                     => new MrLocationResource($location),
         ]);
     }
 }

@@ -2,6 +2,8 @@
     $showPrice = !empty($show_price);
     $copyType = $copy_type ?? null;
     $userSelector = $user_selector ?? null;
+    $showStock = !empty($show_stock);
+    $requestTypeSelector = $request_type_selector ?? null;
     $existingItems = isset($items) ? $items : (isset($assignSpecimen->items) ? $assignSpecimen->items : collect());
     $firstExistingItem = $existingItems->first();
     $initCategory = $firstExistingItem?->product?->category;
@@ -363,6 +365,9 @@
             const showPrice      = {{ $showPrice ? 'true' : 'false' }};
             const copyType       = "{{ $copyType ?? '' }}";
             const userSelector   = "{{ $userSelector ?? '' }}";
+            const showStock      = {{ $showStock ? 'true' : 'false' }};
+            const requestTypeSelector = "{{ $requestTypeSelector ?? '' }}";
+            const enforceStockLimit = {{ !empty($copyType) ? 'true' : 'false' }};
             const categoryUrl    = "{{ route('category.cat.select2') }}";
             const subcategoryUrl = "{{ route('subcategory.select2') }}";
             const productUrl     = "{{ route('product.select2') }}";
@@ -486,6 +491,8 @@
                         q: searchQuery,
                         user_id: userId,
                         copy_type: copyType,
+                        show_stock: showStock ? 1 : 0,
+                        stock_type: requestTypeSelector ? $(requestTypeSelector).val() : '',
                         limit: 100
                     },
                     success: function(res) {
@@ -493,9 +500,15 @@
                         renderProducts(loadedProducts, searchQuery);
                         $searchInput.prop('disabled', false);
 
-                        const countMsg = searchQuery 
+                        const hasStockInfo = loadedProducts.some(p => p.available_stock !== undefined && p.available_stock !== null);
+                        let countMsg = searchQuery 
                             ? (loadedProducts.length + ' matching products') 
                             : (loadedProducts.length + ' products found');
+                        if (hasStockInfo) {
+                            const totalPcs = loadedProducts.reduce((acc, p) => acc + Math.max(0, parseInt(p.available_stock || 0, 10)), 0);
+                            const lowCnt   = loadedProducts.filter(p => parseInt(p.available_stock ?? 0, 10) <= 5).length;
+                            countMsg += ` • ${totalPcs} pcs` + (lowCnt > 0 ? ` • ${lowCnt} low (≤5)` : '');
+                        }
                         $statusBadge.text(countMsg)
                             .removeClass('text-muted text-danger text-warning').addClass('text-success');
                     },
@@ -512,9 +525,18 @@
                 });
             }
 
-            // Optional: Listen for MR selection change to automatically reload products
+            // Optional: Listen for MR or request type selection change to automatically reload products
             if (userSelector) {
                 $(document).on('change', userSelector, function() {
+                    const catId = $catSelect.val();
+                    const subcatId = $subcatSelect.val();
+                    if (catId && subcatId) {
+                        fetchProducts(catId, subcatId, $searchInput.val());
+                    }
+                });
+            }
+            if (requestTypeSelector) {
+                $(document).on('change', requestTypeSelector, function() {
                     const catId = $catSelect.val();
                     const subcatId = $subcatSelect.val();
                     if (catId && subcatId) {
@@ -553,9 +575,9 @@
                         ? `<span class="badge bg-primary-50 text-primary-600 text-xs radius-4 mt-1 fw-semibold">৳ ${pPrice.toFixed(2)}</span>` 
                         : '';
                     const stockBadge = (pStock !== null)
-                        ? `<span class="badge ${pStock > 0 ? 'bg-info-subtle text-info-700 border border-info-subtle' : 'bg-danger-subtle text-danger-700 border border-danger-subtle'} text-xs radius-4 mt-1 fw-semibold d-inline-flex flex-row align-items-center gap-1 text-nowrap py-1 px-2" style="display:inline-flex !important; flex-direction:row !important; align-items:center !important; white-space:nowrap !important;">
+                        ? `<span class="badge ${pStock > 5 ? 'bg-info-subtle text-info-700 border border-info-subtle' : 'bg-danger-600 text-white border border-danger-600'} text-xs radius-4 mt-1 fw-semibold d-inline-flex flex-row align-items-center gap-1 text-nowrap py-1 px-2" style="display:inline-flex !important; flex-direction:row !important; align-items:center !important; white-space:nowrap !important;">
                              <iconify-icon icon="solar:box-minimalistic-bold" class="text-sm flex-shrink-0" style="vertical-align: middle; display:inline-block;"></iconify-icon>
-                             <span style="white-space:nowrap; display:inline-block;">Stock: <strong>${pStock}</strong></span>
+                             <span style="white-space:nowrap; display:inline-block;">Stock: <strong>${pStock}</strong>${pStock <= 5 ? ' (Low)' : ''}</span>
                            </span>`
                         : '';
 
@@ -619,7 +641,7 @@
                 const pImg = $item.attr('data-image') || defaultBookImg;
                 const pPrice = parseFloat($item.attr('data-price') || 0);
                 const stockAttr = $item.attr('data-stock');
-                const pStock = (stockAttr !== '' && stockAttr !== undefined) ? parseInt(stockAttr, 10) : null;
+                const pStock = (enforceStockLimit && stockAttr !== '' && stockAttr !== undefined) ? parseInt(stockAttr, 10) : null;
 
                 addToCart(pId, pName, pMeta, pImg, pPrice, 1, pStock);
             });

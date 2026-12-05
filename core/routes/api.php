@@ -13,6 +13,7 @@ use App\Http\Controllers\api\ExpenseCategoryController;
 use App\Http\Controllers\api\ExpenseController;
 use App\Http\Controllers\api\FundDistributionController;
 use App\Http\Controllers\api\FundRequestController;
+use App\Http\Controllers\api\InventoryController;
 use App\Http\Controllers\api\OfferController;
 use App\Http\Controllers\api\WebsiteSettingController;
 use App\Http\Controllers\api\OrderController;
@@ -104,6 +105,9 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::delete('/expenses/{id}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
         Route::post('/expenses/{id}/post', [ExpenseController::class, 'postExpense'])->name('expenses.post');
 
+        //MR Inventory (Available books summary + stock list descending + <=5 low-stock red alert)
+        Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
+
         //Book_request
         Route::get('/book-requests', [BookRequestController::class, 'index'])->name('book-requests.index');
         Route::post('/book-requests', [BookRequestController::class, 'store'])->name('book-requests.store');
@@ -146,6 +150,7 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::post('/libraries', [LibraryController::class, 'store'])->name('libraries.store');
 
         Route::get('/institutions', [InstitutionController::class, 'index'])->name('institutions.index');
+        Route::post('/institutions', [InstitutionController::class, 'store'])->name('institutions.store');
         Route::get('/delivery-products', [ProductController::class, 'dropdown'])->name('delivery-products.index');
 
 

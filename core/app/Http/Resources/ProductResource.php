@@ -14,6 +14,28 @@ class ProductResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $userId = auth('sanctum')->id() ?? auth()->id();
+
+        if (isset($this->current_stock) && isset($this->specimen_stock) && isset($this->sale_stock)) {
+            $currentStock  = (int) $this->current_stock;
+            $specimenStock = (int) $this->specimen_stock;
+            $saleStock     = (int) $this->sale_stock;
+        } elseif ($userId) {
+            $stockRow = \App\Models\backend\CurrentStock::where('user_id', $userId)
+                ->where('product_id', $this->id)
+                ->first(['current_stock', 'specimen_stock', 'sale_stock']);
+            $currentStock  = (int) ($stockRow?->current_stock ?? 0);
+            $specimenStock = (int) ($stockRow?->specimen_stock ?? 0);
+            $saleStock     = (int) ($stockRow?->sale_stock ?? 0);
+        } else {
+            $currentStock  = 0;
+            $specimenStock = 0;
+            $saleStock     = 0;
+        }
+
+        $availableStock = isset($this->available_stock) ? (int) $this->available_stock : $currentStock;
+        $isRedMarked    = $availableStock <= 5;
+
         return [
             'id'                   => $this->id,
             'name'                 => $this->name,
@@ -31,9 +53,16 @@ class ProductResource extends JsonResource
             'description'          => $this->description,
             'image'                => $this->thumbnail_image,
             'thumbnail_url'        => $this->thumbnail_image ? image($this->thumbnail_image) : null,
-            'current_stock'        => isset($this->current_stock) ? (int) $this->current_stock : (int) (\App\Models\backend\CurrentStock::where('user_id', auth('sanctum')->id() ?? auth()->id())->where('product_id', $this->id)->value('current_stock') ?? 0),
-            'specimen_stock'       => isset($this->specimen_stock) ? (int) $this->specimen_stock : (int) (\App\Models\backend\CurrentStock::where('user_id', auth('sanctum')->id() ?? auth()->id())->where('product_id', $this->id)->value('specimen_stock') ?? 0),
-            'sale_stock'           => isset($this->sale_stock) ? (int) $this->sale_stock : (int) (\App\Models\backend\CurrentStock::where('user_id', auth('sanctum')->id() ?? auth()->id())->where('product_id', $this->id)->value('sale_stock') ?? 0),
+            'available_stock'      => $availableStock,
+            'current_stock'        => $currentStock,
+            'specimen_stock'       => $specimenStock,
+            'sale_stock'           => $saleStock,
+            'is_low_stock'         => $availableStock > 0 && $availableStock <= 5,
+            'is_out_of_stock'      => $availableStock <= 0,
+            'is_red_marked'        => $isRedMarked,
+            'stock_alert'          => $isRedMarked ? 'red' : 'normal',
+            'stock_color'          => $isRedMarked ? 'red' : 'green',
+            'low_stock_threshold'  => 5,
             'is_active'            => (bool) $this->is_active,
             'category_id'          => $this->category_id,
             'category'             => new CategoryResource($this->whenLoaded('category')),

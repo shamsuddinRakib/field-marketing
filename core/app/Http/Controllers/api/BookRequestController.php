@@ -44,6 +44,7 @@ class BookRequestController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Book requests fetched successfully.',
+            'stock_summary' => InventoryController::buildSummaryForUser((int) auth()->id(), $request->input('request_type')),
             'data' => BookRequestResource::collection($bookRequests->items()),
             'pagination' => [
                 'current_page' => $bookRequests->currentPage(),

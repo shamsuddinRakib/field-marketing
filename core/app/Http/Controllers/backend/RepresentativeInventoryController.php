@@ -260,6 +260,7 @@ class RepresentativeInventoryController extends Controller
         $totalAssigned        = (int) $products->sum('assigned_qty');
         $totalSpotSold        = (int) $products->sum('spot_sold_qty');
         $totalReturned        = (int) $products->sum('returned_qty');
+        $lowStockCount        = (int) $products->filter(fn ($p) => (int) $p->current_stock <= 5)->count();
 
         return view('backend.modules.representative_inventory.show', compact(
             'representative',
@@ -270,16 +271,18 @@ class RepresentativeInventoryController extends Controller
             'totalDistributed',
             'totalAssigned',
             'totalSpotSold',
-            'totalReturned'
+            'totalReturned',
+            'lowStockCount'
         ));
     }
 
     public function detailsModal(MarketingRepresentative $representative)
     {
         $representative->load(['user', 'mrDesignation', 'branch', 'upazila', 'territories.upazila']);
-        $products = $this->getRepresentativeProducts($representative);
+        $products      = $this->getRepresentativeProducts($representative);
+        $lowStockCount = (int) $products->filter(fn ($p) => (int) $p->current_stock <= 5)->count();
 
-        return view('backend.modules.representative_inventory.details_modal', compact('representative', 'products'));
+        return view('backend.modules.representative_inventory.details_modal', compact('representative', 'products', 'lowStockCount'));
     }
 
     private function getRepresentativeProducts(MarketingRepresentative $representative)
@@ -350,6 +353,7 @@ class RepresentativeInventoryController extends Controller
                   ->orWhereRaw('COALESCE(spot.qty, 0) > 0')
                   ->orWhereRaw('COALESCE(ret.qty, 0) > 0');
             })
+            ->orderByDesc(DB::raw('COALESCE(cs.current_stock, 0)'))
             ->orderBy('p.name', 'asc')
             ->get();
     }

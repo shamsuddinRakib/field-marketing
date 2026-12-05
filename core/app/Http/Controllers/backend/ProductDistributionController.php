@@ -90,7 +90,7 @@ class ProductDistributionController extends Controller
 
             $statusBadge = $b->status === 'delivered'
                 ? $statusLabel
-                : '<a href="javascript:void(0)" class="AjaxModal" data-ajax-modal="' . route('product-distribution.statusModal', $b->id) . '" data-onsuccess="BranchesIndex.onSaved" data-size="sm">' . $statusLabel . '</a>';
+                : '<a href="javascript:void(0)" class="AjaxModal" data-ajax-modal="' . route('product-distribution.statusModal', $b->id) . '" data-onsuccess="BranchesIndex.onSaved" data-size="lg">' . $statusLabel . '</a>';
 
             $typeBadge = ($b->distribution_type ?? 'specimen') === 'sale'
                 ? '<span class="badge bg-success-focus text-success-main border border-success px-12 py-4 radius-4">Sale Copy</span>'

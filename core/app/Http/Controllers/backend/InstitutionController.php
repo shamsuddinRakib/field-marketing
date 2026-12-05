@@ -511,13 +511,21 @@ class InstitutionController extends Controller
             return response()->json(['ok' => false, 'msg' => 'Institutions table not migrated yet.'], 422);
         }
         $institution = Institution::create($this->validated($request));
+        $institution->loadMissing(['upazila', 'district', 'division']);
 
         return response()->json([
-            'ok' => true,
-            'id' => $institution->id,
+            'ok'               => true,
+            'id'               => $institution->id,
             'institution_name' => $institution->institution_name,
-            'code' => $institution->code,
-            'msg' => 'Institution created.'
+            'code'             => $institution->code,
+            'upazila_id'       => $institution->upazila_id,
+            'upazila_name'     => $institution->upazila?->upazila_name ?? '',
+            'district_id'      => $institution->district_id,
+            'district_name'    => $institution->district?->district_name ?? '',
+            'division_id'      => $institution->division_id,
+            'division_name'    => $institution->division?->name ?? ($institution->division?->bn_name ?? ''),
+            'address'          => $institution->address ?? '',
+            'msg'              => 'Institution created.',
         ]);
     }
 

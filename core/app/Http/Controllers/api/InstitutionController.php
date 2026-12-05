@@ -5,6 +5,7 @@ namespace App\Http\Controllers\api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\InstituitionResource;
 use App\Models\backend\Institution;
+use App\Models\backend\Upazila;
 use Illuminate\Http\Request;
 
 class InstitutionController extends Controller
@@ -106,5 +107,42 @@ class InstitutionController extends Controller
                 'prev_page_url' => $institutions->previousPageUrl(),
             ],
         ]);
+    }
+
+    /**
+     * Create a new institution (from MR mobile app).
+     */
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'institution_name' => ['required', 'string', 'max:191'],
+            'code'             => ['nullable', 'string', 'max:100', 'unique:institutions,code'],
+            'email'            => ['nullable', 'email', 'max:191'],
+            'upazila_id'       => ['nullable', 'integer', 'exists:upazilas,id'],
+            'district_id'      => ['nullable', 'integer', 'exists:districts,district_id'],
+            'division_id'      => ['nullable', 'integer', 'exists:divisions,id'],
+            'address'          => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $institutionData = $validated;
+
+        // Auto-resolve District and Division from Upazila if provided
+        if (!empty($institutionData['upazila_id']) && (empty($institutionData['district_id']) || empty($institutionData['division_id']))) {
+            $upazila = Upazila::with('upazila_district')->find($institutionData['upazila_id']);
+            if ($upazila && $upazila->upazila_district) {
+                $institutionData['district_id'] = $institutionData['district_id'] ?? $upazila->upazila_district->district_id;
+                $institutionData['division_id'] = $institutionData['division_id'] ?? $upazila->upazila_district->district_division_id;
+            }
+        }
+
+        $institutionData['status'] = 1;
+        $institution = Institution::create($institutionData);
+        $institution->load(['upazila', 'district', 'division']);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Institution created successfully.',
+            'data'    => new InstituitionResource($institution),
+        ], 201);
     }
 }

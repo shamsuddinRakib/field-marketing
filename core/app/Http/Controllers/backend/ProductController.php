@@ -1169,8 +1169,9 @@ class ProductController extends Controller
             });
         }
 
-        $userId   = $r->input('user_id');
-        $copyType = $r->input('copy_type'); // 'specimen' or 'sale'
+        $userId    = $r->input('user_id');
+        $copyType  = $r->input('copy_type'); // 'specimen' or 'sale' (enforces stock > 0)
+        $showStock = $r->boolean('show_stock'); // optional read-only stock display without hiding 0-stock
 
         if ($r->filled('copy_type')) {
             if (!$userId) {
@@ -1188,15 +1189,34 @@ class ProductController extends Controller
                      ->where('current_stocks.user_id', '=', $resolvedUserId);
             })
             ->where("current_stocks.{$stockCol}", '>', 0)
-            ->select('products.id', 'products.name', 'products.thumbnail_image', 'products.price', "current_stocks.{$stockCol} as available_stock");
+            ->select('products.id', 'products.name', 'products.thumbnail_image', 'products.price', "current_stocks.{$stockCol} as available_stock")
+            ->orderByDesc("current_stocks.{$stockCol}")
+            ->orderBy('products.name');
+        } elseif ($showStock && $userId) {
+            $resolvedUserId = \App\Models\backend\MarketingRepresentative::where('id', $userId)->value('user_id') ?? $userId;
+            $stockType = $r->input('stock_type');
+            $stockCol = match ($stockType) {
+                'specimen' => 'specimen_stock',
+                'sale'     => 'sale_stock',
+                default    => 'current_stock',
+            };
+
+            $base->leftJoin('current_stocks', function ($join) use ($resolvedUserId) {
+                $join->on('current_stocks.product_id', '=', 'products.id')
+                     ->where('current_stocks.user_id', '=', $resolvedUserId);
+            })
+            ->select('products.id', 'products.name', 'products.thumbnail_image', 'products.price', DB::raw("COALESCE(current_stocks.{$stockCol}, 0) as available_stock"))
+            ->orderByDesc(DB::raw("COALESCE(current_stocks.{$stockCol}, 0)"))
+            ->orderBy('products.name');
         } else {
-            $base->select('products.id', 'products.name', 'products.thumbnail_image', 'products.price');
+            $base->select('products.id', 'products.name', 'products.thumbnail_image', 'products.price')
+                ->orderBy('products.id', 'desc')
+                ->orderBy('products.name');
         }
 
         $limit = $r->filled('limit') ? min((int) $r->input('limit'), 200) : 20;
 
-        $items = $base->orderBy('products.id', 'desc')->orderBy('products.name')
-            ->limit($limit)->get();
+        $items = $base->limit($limit)->get();
 
         return response()->json([
             'results' => $items->map(fn($t) => [
@@ -1205,6 +1225,8 @@ class ProductController extends Controller
                 'image'           => image($t->thumbnail_image),
                 'price'           => (float) ($t->price ?? 0),
                 'available_stock' => isset($t->available_stock) ? (int) $t->available_stock : null,
+                'is_low_stock'    => isset($t->available_stock) ? ((int) $t->available_stock <= 5) : false,
+                'stock_alert'     => (isset($t->available_stock) && (int) $t->available_stock <= 5) ? 'red' : 'normal',
             ]),
         ]);
     }

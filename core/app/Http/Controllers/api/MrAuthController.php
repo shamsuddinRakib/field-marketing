@@ -78,6 +78,7 @@ class MrAuthController extends Controller
 
             'token' => $token,
             'token_type' => 'Bearer',
+            'location_distance_meters' => mr_location_distance(),
 
             'user' => [
                 'id' => $user->id,
@@ -114,6 +115,7 @@ class MrAuthController extends Controller
 
                 //'territory' => $mr->territory,
                 'status' => (bool) $mr->status,
+                'location_distance_meters' => mr_location_distance(),
             ],
         ], 200);
     }
@@ -177,6 +179,7 @@ class MrAuthController extends Controller
                 'address' => $representative->address,
                 //'territory' => $representative->territory,
                 'status' => $representative->status,
+                'location_distance_meters' => mr_location_distance(),
             ],
         ]);
     }
@@ -304,6 +307,7 @@ class MrAuthController extends Controller
 
                 //'territory' => $mr->territory,
                 'status' => (bool) $mr->status,
+                'location_distance_meters' => mr_location_distance(),
             ],
         ], 200);
     }
