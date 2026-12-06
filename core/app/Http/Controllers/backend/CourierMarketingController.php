@@ -21,7 +21,14 @@ class CourierMarketingController extends Controller
     public function index()
     {
         $statuses = CourierMarketing::STATUSES;
-        return view('backend.modules.courier_marketing.index', compact('statuses'));
+        $roleKey = strtolower((string) (auth()->user()?->role?->key ?? ''));
+        $defaultStatusFilter = match ($roleKey) {
+            'packaging'   => 'packaging',
+            'call_center' => 'call_center_queue',
+            default       => '',
+        };
+
+        return view('backend.modules.courier_marketing.index', compact('statuses', 'defaultStatusFilter'));
     }
 
     public function create()
@@ -79,7 +86,7 @@ class CourierMarketingController extends Controller
                 'courier_company'             => $data['courier_company'] ?? null,
                 'dispatch_date'               => $dispatchDate,
                 'delivery_date'               => $deliveryDate,
-                'status'                      => 'dispatched',
+                'status'                      => 'pending',
                 'note'                        => $data['note'] ?? null,
             ];
 
@@ -122,7 +129,7 @@ class CourierMarketingController extends Controller
         return response()->json([
             'ok'       => true,
             'id'       => $courierMarketing->id,
-            'msg'      => 'Courier dispatch saved successfully.',
+            'msg'      => 'Courier request created successfully (Pending Approval).',
             'redirect' => route('courier-marketings.index'),
         ]);
     }
@@ -239,26 +246,63 @@ class CourierMarketingController extends Controller
             'items.product',
         ]);
 
-        return view('backend.modules.courier_marketing.status_modal', compact('courierMarketing'));
+        $currentStage    = CourierMarketing::stageForStatus($courierMarketing->status);
+        $allowedStatuses = CourierMarketing::allowedNextStatuses($courierMarketing->status);
+        $canAct          = $courierMarketing->userCanActOnStage(auth()->user());
+
+        return view('backend.modules.courier_marketing.status_modal', compact(
+            'courierMarketing',
+            'currentStage',
+            'allowedStatuses',
+            'canAct'
+        ));
     }
 
     public function updateStatus(Request $request, CourierMarketing $courierMarketing)
     {
+        $currentStatus   = $courierMarketing->status;
+        $allowedStatuses = CourierMarketing::allowedNextStatuses($currentStatus);
+
+        if (empty($allowedStatuses)) {
+            return response()->json([
+                'ok'  => false,
+                'msg' => 'This courier entry is already finalized and cannot be changed.',
+            ], 422);
+        }
+
+        if (!$courierMarketing->userCanActOnStage(auth()->user(), $currentStatus)) {
+            return response()->json([
+                'ok'  => false,
+                'msg' => 'You are not authorized to update this courier entry at its current stage.',
+            ], 403);
+        }
+
         $data = $request->validate([
-            'status' => ['required', Rule::in(['dispatched', 'in_transit', 'delivered','received','partially_received', 'failed', 'returned'])],
-            'delivery_date' => ['nullable','date' ],
-            'note' => [ 'nullable', 'string', 'max:1000'],
+            'status'          => ['required', Rule::in(array_keys($allowedStatuses))],
+            'courier_company' => ['nullable', 'string', 'max:150'],
+            'dispatch_date'   => ['nullable', 'date'],
+            'delivery_date'   => ['nullable', 'date'],
+            'note'            => ['nullable', 'string', 'max:1000'],
         ]);
 
         $updateData = [
             'status' => $data['status'],
         ];
 
-        if (!empty($data['delivery_date'])) {
-            $updateData['delivery_date'] = $data['delivery_date'];
+        if ($currentStatus === 'packaging' && $data['status'] === 'dispatched') {
+            if ($request->filled('courier_company')) {
+                $updateData['courier_company'] = trim((string) $data['courier_company']);
+            }
+            if (!empty($data['dispatch_date'])) {
+                $updateData['dispatch_date'] = Carbon::parse($data['dispatch_date'])->toDateString();
+            }
         }
 
-        if (in_array($data['status'], ['received', 'partially_received', 'delivered'])) {
+        if (!empty($data['delivery_date'])) {
+            $updateData['delivery_date'] = Carbon::parse($data['delivery_date'])->toDateString();
+        }
+
+        if (in_array($data['status'], ['received', 'partially_received', 'delivered'], true)) {
             if ($this->canStoreUserIdInReceivedBy()) {
                 $updateData['received_by'] = auth()->id();
             }
@@ -267,13 +311,21 @@ class CourierMarketingController extends Controller
             }
         }
 
-        if (!empty($data['note'])) {
-            $author = auth()->user()->name ?? 'Call Center';
-            $timeStr = now()->format('d M, Y h:i A');
-            $newEntry = "[{$timeStr} by {$author}]: " . trim($data['note']);
-            $existingNote = trim((string)$courierMarketing->note);
-            $updateData['note'] = $existingNote !== '' ? $existingNote . "\n" . $newEntry : $newEntry;
-        }
+        $userNote = trim((string) ($data['note'] ?? ''));
+        $author   = auth()->user()->name ?? 'System';
+        $timeStr  = now()->format('d M, Y h:i A');
+
+        $stageSummary = match ($data['status']) {
+            'packaging'  => 'Approved for Packaging',
+            'dispatched' => 'Packaging Completed & Dispatched' . (!empty($updateData['courier_company'] ?? $courierMarketing->courier_company) ? ' (' . ($updateData['courier_company'] ?? $courierMarketing->courier_company) . ')' : ''),
+            'rejected'   => 'Request Rejected',
+            default      => CourierMarketing::STATUSES[$data['status']] ?? ucfirst((string) $data['status']),
+        };
+
+        $entryBody    = $userNote !== '' ? "{$stageSummary} — {$userNote}" : $stageSummary;
+        $newEntry     = "[{$timeStr} by {$author}]: {$entryBody}";
+        $existingNote = trim((string) $courierMarketing->note);
+        $updateData['note'] = $existingNote !== '' ? $existingNote . "\n" . $newEntry : $newEntry;
 
         $courierMarketing->update($updateData);
 
@@ -354,9 +406,13 @@ class CourierMarketingController extends Controller
 
         $total = (clone $query)->count('cm.id');
 
-        // Filter: Status
+        // Filter: Status (supports stage group filters as well as exact status)
         $status = trim((string) $request->input('status', ''));
-        if ($status !== '' && $status !== 'all') {
+        if ($status === 'call_center_queue') {
+            $query->whereIn('cm.status', ['dispatched', 'in_transit', 'partially_received', 'failed', 'delivered']);
+        } elseif ($status === 'completed_queue') {
+            $query->whereIn('cm.status', ['received', 'returned', 'rejected']);
+        } elseif ($status !== '' && $status !== 'all') {
             $query->where('cm.status', $status);
         }
 
@@ -390,10 +446,11 @@ class CourierMarketingController extends Controller
 
         $data = $query->skip($start)->take($length)->get()->map(function ($item) {
             $statusClass = match ($item->status) {
-                'received'                  => 'success',
+                'received', 'delivered'     => 'success',
                 'partially_received'        => 'info',
+                'packaging'                 => 'info',
                 'dispatched', 'in_transit'  => 'primary',
-                'failed', 'returned'        => 'danger',
+                'failed', 'returned', 'rejected' => 'danger',
                 default                     => 'warning',
             };
 
@@ -409,8 +466,15 @@ class CourierMarketingController extends Controller
             $statusUrl = route('courier-marketings.statusModal', $item->id);
             $deleteUrl = route('courier-marketings.destroy', $item->id);
 
+            $statusActionMeta = match ($item->status) {
+                'pending'   => ['icon' => 'lucide:check-circle', 'title' => 'Admin Approval / Packaging'],
+                'packaging' => ['icon' => 'lucide:package-check', 'title' => 'Complete Packaging / Dispatch'],
+                'received', 'returned', 'rejected' => ['icon' => 'lucide:clipboard-check', 'title' => 'Workflow Summary'],
+                default     => ['icon' => 'lucide:phone-call', 'title' => 'Call Verification / Status'],
+            };
+
             $actions = '<div class="d-inline-flex align-items-center justify-content-center gap-1 w-100">'
-                . '<a href="#" data-ajax-modal="' . $statusUrl . '" data-size="lg" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-warning-focus text-warning-main AjaxModal" data-onsuccess="CourierMarketingIndex.onSaved" title="Call Verification / Status"><iconify-icon icon="lucide:phone-call"></iconify-icon></a>'
+                . '<a href="#" data-ajax-modal="' . $statusUrl . '" data-size="lg" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-warning-focus text-warning-main AjaxModal" data-onsuccess="CourierMarketingIndex.onSaved" title="' . e($statusActionMeta['title']) . '"><iconify-icon icon="' . $statusActionMeta['icon'] . '"></iconify-icon></a>'
                 . '<a href="' . $showUrl . '" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-info-focus text-info-main" title="View Details"><iconify-icon icon="lucide:eye"></iconify-icon></a>'
                 . '<a href="' . $editUrl . '" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-success-focus text-success-main" title="Edit"><iconify-icon icon="lucide:edit"></iconify-icon></a>'
                 . '<a href="#" class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center bg-danger-focus text-danger-main btn-courier-marketing-delete" data-url="' . $deleteUrl . '" title="Delete"><iconify-icon icon="mdi:delete"></iconify-icon></a>'

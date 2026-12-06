@@ -6,15 +6,20 @@
 
 @section('content')
   @php
-    $statusClass = match ($courierMarketing->status) {
-        'received'           => 'success',
-        'partially_received' => 'info',
-        'dispatched', 'in_transit' => 'primary',
-        'failed', 'returned' => 'danger',
-        default              => 'warning',
+    $status = $courierMarketing->status;
+    $statusClass = match ($status) {
+        'received', 'delivered'        => 'success',
+        'packaging', 'partially_received' => 'info',
+        'dispatched', 'in_transit'     => 'primary',
+        'failed', 'returned', 'rejected' => 'danger',
+        default                        => 'warning',
     };
     $totalQty = (int) $courierMarketing->items->sum('quantity');
     $itemsCount = $courierMarketing->items->count();
+    $audit = $courierMarketing->auditStages();
+    $verifierName = $courierMarketing->receiver?->name ?? ($audit['call_center']['by'] ?? null);
+    $verifiedTime = $courierMarketing->received_at?->format('d M, Y h:i A') ?? ($audit['call_center']['time'] ?? null);
+    $isCallVerified = in_array($status, ['received', 'partially_received', 'delivered'], true);
   @endphp
 
   {{-- ================= PAGE HEADER & BREADCRUMB ================= --}}
@@ -90,7 +95,8 @@
               </div>
               @php
                 $upazilaName = $courierMarketing->teacher?->institution?->upazila?->upazila_name;
-                $districtName = $courierMarketing->teacher?->institution?->district?->name;
+                $districtName = $courierMarketing->teacher?->institution?->district?->district_name
+                    ?? $courierMarketing->teacher?->institution?->district?->name;
               @endphp
               @if ($upazilaName || $districtName)
                 <div class="text-muted text-xs mt-1 d-flex align-items-center gap-1">
@@ -117,7 +123,7 @@
               </div>
               <div class="d-flex align-items-center justify-content-between text-sm">
                 <span class="text-secondary">Delivery:</span>
-                <span class="fw-medium text-dark">{{ $courierMarketing->delivery_date?->format('d M, Y') ?? ($courierMarketing->received_at?->format('d M, Y') ?? 'Pending') }}</span>
+                <span class="fw-medium text-dark">{{ $courierMarketing->delivery_date?->format('d M, Y') ?? ($courierMarketing->received_at?->format('d M, Y') ?? $courierMarketing->statusLabel()) }}</span>
               </div>
             </div>
           </div>
@@ -187,7 +193,7 @@
             </span>
           </div>
           <h5 class="mb-0 fw-bold text-success-700">
-            {{ $courierMarketing->delivery_date?->format('d M, Y') ?? ($courierMarketing->received_at?->format('d M, Y') ?? 'Pending') }}
+            {{ $courierMarketing->delivery_date?->format('d M, Y') ?? ($courierMarketing->received_at?->format('d M, Y') ?? $courierMarketing->statusLabel()) }}
           </h5>
           <small class="text-success-600">Verification status</small>
         </div>
@@ -219,16 +225,73 @@
               <small class="text-muted ms-4">{{ $courierMarketing->created_at?->format('d M, Y h:i A') }}</small>
             </div>
 
+            @if (!empty($audit['approved']))
+              <div>
+                <span class="text-muted text-xs text-uppercase fw-semibold d-block mb-1">Approved By (Admin)</span>
+                <div class="d-flex align-items-center gap-2">
+                  <iconify-icon icon="lucide:check-circle" class="text-info text-lg"></iconify-icon>
+                  <strong class="text-dark">{{ $audit['approved']['by'] }}</strong>
+                </div>
+                <small class="text-muted ms-4">{{ $audit['approved']['time'] }}</small>
+              </div>
+            @endif
+
+            @if (!empty($audit['packed']))
+              <div>
+                <span class="text-muted text-xs text-uppercase fw-semibold d-block mb-1">Packed &amp; Dispatched By</span>
+                <div class="d-flex align-items-center gap-2">
+                  <iconify-icon icon="lucide:package-check" class="text-primary text-lg"></iconify-icon>
+                  <strong class="text-dark">{{ $audit['packed']['by'] }}</strong>
+                </div>
+                <small class="text-muted ms-4">{{ $audit['packed']['time'] }}</small>
+              </div>
+            @endif
+
             <div>
               <span class="text-muted text-xs text-uppercase fw-semibold d-block mb-1">Verified By (Call Center)</span>
-              @if ($courierMarketing->receiver)
-                <div class="d-flex align-items-center gap-2">
+              @if ($isCallVerified)
+                <div class="d-flex align-items-center flex-wrap gap-2">
                   <iconify-icon icon="solar:verified-check-bold" class="text-success text-lg"></iconify-icon>
-                  <strong class="text-dark">{{ $courierMarketing->receiver->name }}</strong>
+                  <strong class="text-dark">{{ $verifierName ?? 'Call Center' }}</strong>
+                  <span class="badge bg-{{ $statusClass }}-focus text-{{ $statusClass }}-600 border border-{{ $statusClass }}-main text-xs radius-4 px-8 py-2">
+                    {{ $courierMarketing->statusLabel() }}
+                  </span>
                 </div>
-                <small class="text-muted ms-4">
-                  {{ $courierMarketing->received_at?->format('d M, Y h:i A') ?? 'Verified' }}
+                <small class="text-muted ms-4 d-block">
+                  {{ $verifiedTime ?? ($courierMarketing->delivery_date?->format('d M, Y') ?? 'Verified') }}
                 </small>
+              @elseif ($status === 'rejected')
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                  <span class="badge bg-danger-focus text-danger-600 border border-danger-main text-xs radius-4 px-8 py-4">
+                    Rejected
+                  </span>
+                  @if (!empty($audit['rejected']['by']))
+                    <strong class="text-dark">{{ $audit['rejected']['by'] }}</strong>
+                  @endif
+                </div>
+                @if (!empty($audit['rejected']['time']))
+                  <small class="text-muted d-block mt-1">{{ $audit['rejected']['time'] }}</small>
+                @endif
+              @elseif (in_array($status, ['returned', 'failed', 'in_transit'], true))
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                  <span class="badge bg-{{ $statusClass }}-focus text-{{ $statusClass }}-600 border border-{{ $statusClass }}-main text-xs radius-4 px-8 py-4">
+                    {{ $courierMarketing->statusLabel() }}
+                  </span>
+                  @if ($verifierName)
+                    <strong class="text-dark">{{ $verifierName }}</strong>
+                  @endif
+                </div>
+                @if ($verifiedTime)
+                  <small class="text-muted d-block mt-1">{{ $verifiedTime }}</small>
+                @endif
+              @elseif ($status === 'packaging')
+                <span class="badge bg-info-focus text-info-600 border border-info-main text-xs radius-4 px-8 py-4">
+                  In Packaging
+                </span>
+              @elseif ($status === 'pending')
+                <span class="badge bg-warning-focus text-warning-600 border border-warning-main text-xs radius-4 px-8 py-4">
+                  Awaiting Admin Approval
+                </span>
               @else
                 <span class="badge bg-light text-secondary border text-xs radius-4 px-8 py-4">
                   Pending Verification

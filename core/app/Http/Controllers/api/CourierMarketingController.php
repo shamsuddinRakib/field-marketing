@@ -30,7 +30,24 @@ class CourierMarketingController extends Controller
             ->whereIn('marketing_representative_id', $mrIds);
 
         if ($request->filled('status')) {
-            $query->where('status', $request->input('status'));
+            $statusFilter = trim((string) $request->input('status'));
+            if ($statusFilter === 'call_center_queue') {
+                $query->whereIn('status', ['dispatched', 'in_transit', 'partially_received', 'failed', 'delivered']);
+            } elseif ($statusFilter === 'completed_queue') {
+                $query->whereIn('status', ['received', 'returned', 'rejected']);
+            } else {
+                $query->where('status', $statusFilter);
+            }
+        }
+
+        if ($request->filled('stage')) {
+            match (trim((string) $request->input('stage'))) {
+                CourierMarketing::STAGE_APPROVAL    => $query->where('status', 'pending'),
+                CourierMarketing::STAGE_PACKAGING   => $query->where('status', 'packaging'),
+                CourierMarketing::STAGE_CALL_CENTER => $query->whereIn('status', ['dispatched', 'in_transit', 'partially_received', 'failed', 'delivered']),
+                CourierMarketing::STAGE_COMPLETED   => $query->whereIn('status', ['received', 'returned', 'rejected']),
+                default                             => null,
+            };
         }
 
         if ($request->filled('teacher_id')) {
@@ -155,7 +172,7 @@ class CourierMarketingController extends Controller
                 'courier_company'             => $data['courier_company'] ?? null,
                 'dispatch_date'               => $dispatchDate,
                 'delivery_date'               => $deliveryDate,
-                'status'                      => 'dispatched',
+                'status'                      => 'pending',
                 'note'                        => $data['note'] ?? null,
             ];
 
@@ -229,10 +246,10 @@ class CourierMarketingController extends Controller
             return $this->notFoundResponse();
         }
 
-        if (!in_array($courierMarketing->status, ['pending', 'dispatched'], true)) {
+        if ($courierMarketing->status !== 'pending') {
             return response()->json([
                 'success' => false,
-                'message' => 'Only pending or dispatched courier entries can be edited.',
+                'message' => 'Only pending courier requests can be edited.',
             ], 403);
         }
 
@@ -325,8 +342,26 @@ class CourierMarketingController extends Controller
             return $this->notFoundResponse();
         }
 
+        $currentStatus   = $courierMarketing->status;
+        $currentStage    = CourierMarketing::stageForStatus($currentStatus);
+        $allowedStatuses = CourierMarketing::allowedNextStatuses($currentStatus);
+
+        if (empty($allowedStatuses)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This courier entry is already finalized and cannot be updated.',
+            ], 422);
+        }
+
+        if ($currentStage !== CourierMarketing::STAGE_CALL_CENTER) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This courier request is waiting for Admin/Packaging processing and cannot be updated yet.',
+            ], 403);
+        }
+
         $data = $request->validate([
-            'status'                    => ['required', Rule::in(['dispatched', 'in_transit', 'delivered', 'partially_received', 'received', 'failed', 'returned'])],
+            'status'                    => ['required', Rule::in(array_keys($allowedStatuses))],
             'delivery_date'             => ['nullable', 'date'],
             'note'                      => ['nullable', 'string', 'max:1000'],
             'items'                     => ['nullable', 'array'],
@@ -352,13 +387,14 @@ class CourierMarketingController extends Controller
                 }
             }
 
-            if (!empty($data['note'])) {
-                $author       = auth()->user()->name ?? 'MR App';
-                $timeStr      = now()->format('d M, Y h:i A');
-                $newEntry     = "[{$timeStr} by {$author}]: " . trim((string) $data['note']);
-                $existingNote = trim((string) $courierMarketing->note);
-                $updateData['note'] = $existingNote !== '' ? $existingNote . "\n" . $newEntry : $newEntry;
-            }
+            $userNote     = trim((string) ($data['note'] ?? ''));
+            $author       = auth()->user()->name ?? 'MR App';
+            $timeStr      = now()->format('d M, Y h:i A');
+            $stageSummary = CourierMarketing::STATUSES[$data['status']] ?? ucfirst((string) $data['status']);
+            $entryBody    = $userNote !== '' ? "{$stageSummary} — {$userNote}" : $stageSummary;
+            $newEntry     = "[{$timeStr} by {$author}]: {$entryBody}";
+            $existingNote = trim((string) $courierMarketing->note);
+            $updateData['note'] = $existingNote !== '' ? $existingNote . "\n" . $newEntry : $newEntry;
 
             $courierMarketing->update($updateData);
 
@@ -396,10 +432,10 @@ class CourierMarketingController extends Controller
             return $this->notFoundResponse();
         }
 
-        if (!in_array($courierMarketing->status, ['pending', 'dispatched'], true)) {
+        if ($courierMarketing->status !== 'pending') {
             return response()->json([
                 'success' => false,
-                'message' => 'Only pending or dispatched courier entries can be deleted.',
+                'message' => 'Only pending courier requests can be deleted.',
             ], 403);
         }
 
@@ -468,6 +504,8 @@ class CourierMarketingController extends Controller
     {
         return [
             'representative.user:id,name,phone',
+            'creator:id,name',
+            'receiver:id,name',
             'teacher.institution.upazila',
             'teacher.institution.district',
             'teacher.institution.division',

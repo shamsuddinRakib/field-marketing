@@ -23,6 +23,17 @@ class CourierMarketingResource extends JsonResource
             ? (int) $this->items->sum(fn ($item) => (int) ($item->received_quantity ?? 0))
             : null;
 
+        $auditStages = method_exists($this->resource, 'auditStages')
+            ? $this->auditStages()
+            : null;
+
+        $verifiedBy = $this->relationLoaded('receiver')
+            ? $this->receiver?->name
+            : null;
+        if (!$verifiedBy && !empty($auditStages['call_center']['by'])) {
+            $verifiedBy = $auditStages['call_center']['by'];
+        }
+
         return [
             'id'                          => $this->id,
             'marketing_representative_id' => (int) $this->marketing_representative_id,
@@ -34,8 +45,12 @@ class CourierMarketingResource extends JsonResource
             'delivery_date'               => $this->delivery_date?->toDateString(),
             'status'                      => $this->status,
             'status_label'                => CourierMarketing::STATUSES[$this->status] ?? ucfirst(str_replace('_', ' ', (string) $this->status)),
+            'stage'                       => CourierMarketing::stageForStatus($this->status),
             'total_quantity'              => $totalQuantity,
             'total_received_quantity'     => $totalReceivedQuantity,
+            'created_by_name'             => $this->relationLoaded('creator') ? $this->creator?->name : null,
+            'verified_by'                 => $verifiedBy,
+            'audit_stages'                => $auditStages,
             'note'                        => $this->note,
             'received_at'                 => $this->received_at?->toIso8601String(),
             'created_at'                  => $this->created_at?->toIso8601String(),

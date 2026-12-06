@@ -192,15 +192,39 @@
             </div>
         </div>
         <div class="card-body">
+            {{-- STAGE QUICK TABS --}}
+            @php
+                $activeFilter = $defaultStatusFilter ?? '';
+            @endphp
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-12" id="cmStageTabs">
+                <button type="button" class="btn btn-sm radius-8 cm-stage-tab {{ $activeFilter === '' ? 'btn-primary text-white' : 'btn-outline-secondary' }}" data-status="" data-outline="btn-outline-secondary">
+                    All
+                </button>
+                <button type="button" class="btn btn-sm radius-8 cm-stage-tab {{ $activeFilter === 'pending' ? 'btn-primary text-white' : 'btn-outline-warning' }}" data-status="pending" data-outline="btn-outline-warning">
+                    Pending Approval
+                </button>
+                <button type="button" class="btn btn-sm radius-8 cm-stage-tab {{ $activeFilter === 'packaging' ? 'btn-primary text-white' : 'btn-outline-info' }}" data-status="packaging" data-outline="btn-outline-info">
+                    In Packaging
+                </button>
+                <button type="button" class="btn btn-sm radius-8 cm-stage-tab {{ $activeFilter === 'call_center_queue' ? 'btn-primary text-white' : 'btn-outline-primary' }}" data-status="call_center_queue" data-outline="btn-outline-primary">
+                    Call Center Queue
+                </button>
+                <button type="button" class="btn btn-sm radius-8 cm-stage-tab {{ $activeFilter === 'completed_queue' ? 'btn-primary text-white' : 'btn-outline-success' }}" data-status="completed_queue" data-outline="btn-outline-success">
+                    Completed / Closed
+                </button>
+            </div>
+
             {{-- FILTER BAR --}}
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-16 pb-16 border-bottom">
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     {{-- Status Filter --}}
-                    <div style="min-width: 170px;">
+                    <div style="min-width: 190px;">
                         <select id="filterStatus" class="form-select form-select-sm radius-8">
-                            <option value="">All Statuses</option>
+                            <option value="" {{ $activeFilter === '' ? 'selected' : '' }}>All Statuses</option>
+                            <option value="call_center_queue" {{ $activeFilter === 'call_center_queue' ? 'selected' : '' }}>Call Center Queue (Dispatched / Follow-up)</option>
+                            <option value="completed_queue" {{ $activeFilter === 'completed_queue' ? 'selected' : '' }}>Completed / Closed</option>
                             @foreach ($statuses as $val => $lbl)
-                                <option value="{{ $val }}">{{ $lbl }}</option>
+                                <option value="{{ $val }}" {{ $activeFilter === $val ? 'selected' : '' }}>{{ $lbl }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -731,8 +755,32 @@
                 data.date_to = $('#filterDateTo').val();
             });
 
+            function syncStageTabs(val) {
+                $('#cmStageTabs .cm-stage-tab').each(function() {
+                    const $btn = $(this);
+                    const outlineClass = String($btn.data('outline') || 'btn-outline-secondary');
+                    const isActive = String($btn.data('status') ?? '') === String(val ?? '');
+                    if (isActive) {
+                        $btn.removeClass(outlineClass).addClass('btn-primary text-white');
+                    } else {
+                        $btn.removeClass('btn-primary text-white').addClass(outlineClass);
+                    }
+                });
+            }
+
+            syncStageTabs($('#filterStatus').val());
+
+            // Stage quick-tab clicks
+            $('#cmStageTabs').on('click', '.cm-stage-tab', function() {
+                const st = String($(this).data('status') ?? '');
+                $('#filterStatus').val(st);
+                syncStageTabs(st);
+                $table.DataTable().ajax.reload();
+            });
+
             // Trigger table reload on filter changes
             $('#filterStatus, #filterDateFrom, #filterDateTo').on('change', function() {
+                syncStageTabs($('#filterStatus').val());
                 $table.DataTable().ajax.reload();
             });
 
@@ -741,6 +789,7 @@
                 $('#filterStatus').val('');
                 $('#filterDateFrom').val('');
                 $('#filterDateTo').val('');
+                syncStageTabs('');
                 $table.DataTable().ajax.reload();
             });
 
