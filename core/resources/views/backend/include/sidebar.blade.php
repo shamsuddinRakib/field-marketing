@@ -258,8 +258,8 @@
             @endpermgroup
 
 
-            {{-- Department module start --}}
-            @permgroup(['department.index'])
+            {{-- Marketing Repreentative module start --}}
+            {{-- @permgroup(['department.index'])
                 <li class="sidebar-menu-group-title">Representative Management</li>
                 @permgroup(['org'])
                     @perm('marketing-representative.marketing-representatives.index')
@@ -306,23 +306,9 @@
                                             <span>Distribution List</span>
                                         </a>
                                     </li>
-                                    {{-- <li>
-                                        <a class="{{ Route::is('representative-inventory.*') ? 'active' : '' }}"
-                                            href="{{ route('representative-inventory.index') }}">
-                                            <iconify-icon icon="mdi:warehouse" class="menu-icon"></iconify-icon>
-                                            <span>Representative Inventory</span>
-                                        </a>
-                                    </li> --}}
+                                    
                                 @endperm
-                                {{-- @perm('daily-visit.index')
-                                    <li>
-                                        <a class="{{ Route::is('daily-visit.index') ? 'active' : '' }}"
-                                            href="{{ route('daily-visit.index') }}">
-                                            <iconify-icon icon="mdi:calendar-check-outline" class="menu-icon"></iconify-icon>
-                                            <span>Daily Visit List</span>
-                                        </a>
-                                    </li>
-                                @endperm --}}
+                                
                                 @perm('assign-specimen.index')
                                     <li>
                                         <a class="{{ Route::is('assign-specimen.index') ? 'active' : '' }}"
@@ -345,8 +331,110 @@
                         </li>
                     @endperm
                 @endpermgroup
+            @endpermgroup --}}
+
+            @permgroup([
+                'mr-designation.index',
+                'marketing-representative.marketing-representatives.index',
+                'locations.map',
+                'product-distribution.index',
+                'assign-specimen.index',
+                'cost-per-result.index'
+                ])
+
+                <li class="sidebar-menu-group-title">Representative Management</li>
+
+                <li class="dropdown">
+                    <a href="javascript:void(0)">
+                        <i class="ri-building-2-line"></i>
+                        <span>Representative</span>
+                    </a>
+
+                    <ul class="sidebar-submenu">
+
+                        @perm('mr-designation.index')
+                            <li>
+                                <a class="{{ Route::is('mr-designation.*') ? 'active' : '' }}"
+                                    href="{{ route('mr-designation.index') }}">
+                                    <iconify-icon icon="mdi:badge-account-outline" class="menu-icon"></iconify-icon>
+                                    <span>MR Designation</span>
+                                </a>
+                            </li>
+                        @endperm
+
+                        @perm('marketing-representative.marketing-representatives.index')
+                            <li>
+                                <a class="{{ Route::is('marketing-representative.marketing-representatives.*') ? 'active' : '' }}"
+                                    href="{{ route('marketing-representative.marketing-representatives.index') }}">
+                                    <iconify-icon icon="mdi:account-tie-outline" class="menu-icon"></iconify-icon>
+                                    <span>Representative List</span>
+                                </a>
+                            </li>
+                        @endperm
+
+                        @perm('locations.map')
+                            <li>
+                                <a class="{{ Route::is('locations.map') ? 'active' : '' }}"
+                                    href="{{ route('locations.map') }}">
+                                    <iconify-icon icon="solar:map-point-wave-bold-duotone" class="menu-icon"></iconify-icon>
+                                    <span>MR Map List</span>
+                                </a>
+                            </li>
+                        @endperm
+
+                        @perm('product-distribution.index')
+                            <li>
+                                <a class="{{ Route::is('product-distribution.index') ? 'active' : '' }}"
+                                    href="{{ route('product-distribution.index') }}">
+                                    <iconify-icon icon="mdi:package-variant-closed" class="menu-icon"></iconify-icon>
+                                    <span>Distribution List</span>
+                                </a>
+                            </li>
+
+                            {{-- <li>
+                                <a class="{{ Route::is('representative-inventory.*') ? 'active' : '' }}"
+                                    href="{{ route('representative-inventory.index') }}">
+                                    <iconify-icon icon="mdi:warehouse" class="menu-icon"></iconify-icon>
+                                    <span>Representative Inventory</span>
+                                </a>
+                            </li> --}}
+                        @endperm
+
+                        {{-- @perm('daily-visit.index')
+                            <li>
+                                <a class="{{ Route::is('daily-visit.index') ? 'active' : '' }}"
+                                    href="{{ route('daily-visit.index') }}">
+                                    <iconify-icon icon="mdi:calendar-check-outline" class="menu-icon"></iconify-icon>
+                                    <span>Daily Visit List</span>
+                                </a>
+                            </li>
+                        @endperm --}}
+
+                        @perm('assign-specimen.index')
+                            <li>
+                                <a class="{{ Route::is('assign-specimen.index') ? 'active' : '' }}"
+                                    href="{{ route('assign-specimen.index') }}">
+                                    <iconify-icon icon="mdi:flask-outline" class="menu-icon"></iconify-icon>
+                                    <span>Assign Specimen</span>
+                                </a>
+                            </li>
+                        @endperm
+
+                        @perm('cost-per-result.index')
+                            <li>
+                                <a class="{{ Route::is('cost-per-result.index') ? 'active' : '' }}"
+                                    href="{{ route('cost-per-result.index') }}">
+                                    <iconify-icon icon="mdi:cash-usd" class="menu-icon"></iconify-icon>
+                                    <span>Cost Per Result</span>
+                                </a>
+                            </li>
+                        @endperm
+
+                    </ul>
+                </li>
             @endpermgroup
 
+            {{-- Fund module start --}}
             @permgroup(['fund-request.index', 'fund-distribution.index'])
                 <li class="sidebar-menu-group-title ">Fund Management</li>
                 <li
@@ -379,19 +467,20 @@
                 </li>
             @endpermgroup
 
-            @permgroup(['courier-marketings.index', 'courier-marketings.index'])
+            {{-- courier-marketing start --}}
+            @permgroup(['courier-marketings.index'])
                 <li class="sidebar-menu-group-title ">Courier Management</li>
                 <li
-                    class="dropdown {{ Route::is('courier-marketing.*') || Route::is('courier-marketing.*') ? 'active' : '' }}">
+                    class="dropdown {{ Route::is('courier-marketings.*') || Route::is('courier-marketings.*') ? 'active' : '' }}">
                     <a href="javascript:void(0)">
                         <iconify-icon icon="mdi:cash-multiple" class="menu-icon"></iconify-icon>
                         <span>Courier Marketing</span>
                     </a>
 
                     <ul class="sidebar-submenu">
-                        @perm('courier-marketing.index')
+                        @perm('courier-marketings.index')
                             <li>
-                                <a class="{{ Route::is('courier-marketing.*') ? 'active' : '' }}"
+                                <a class="{{ Route::is('courier-marketings.*') ? 'active' : '' }}"
                                     href="{{ route('courier-marketings.index') }}">
                                     <iconify-icon icon="mdi:cash-plus" class="menu-icon"></iconify-icon>
                                     <span>Courirer Request</span>

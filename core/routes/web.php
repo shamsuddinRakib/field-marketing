@@ -192,7 +192,6 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('subcategories/{subcategory}', [SubCategoryController::class, 'show'])->name('subcategories.show');
         Route::put('subcategories/{subcategory}', [SubCategoryController::class, 'update'])->name('subcategories.update');
         Route::delete('subcategories/{subcategory}', [SubCategoryController::class, 'destroy'])->name('subcategories.destroy');
-
         Route::get('subcategories/select2/type', [SubCategoryController::class, 'select2'])->name('select2');
     });
 
@@ -238,17 +237,7 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('department/select2', [DepartmentController::class, 'select2'])->name('department.select2');
     });
 
-    // MR Designation Management
-    Route::prefix('mr-designation')->group(function () {
-        Route::get('mr-designation', [MrDesignationController::class, 'index'])->name('mr-designation.index');
-        Route::get('create-modal', [MrDesignationController::class, 'createModal'])->name('mr-designation.createModal');
-        Route::post('list', [MrDesignationController::class, 'listAjax'])->name('mr-designation.list.ajax');
-        Route::post('mr-designation', [MrDesignationController::class, 'store'])->name('mr-designation.store');
-        Route::get('edit-modal/{mrDesignation}', [MrDesignationController::class, 'editModal'])->whereNumber('mrDesignation')->name('mr-designation.editModal');
-        Route::put('{mrDesignation}', [MrDesignationController::class, 'update'])->name('mr-designation.update');
-        Route::delete('delete/{mrDesignation}', [MrDesignationController::class, 'destroy'])->name('mr-designation.destroy');
-        Route::get('mr-designation/select2', [MrDesignationController::class, 'select2'])->name('mr-designation.select2');
-    });
+
 
     // Marketing Representative Management (backend)
     Route::prefix('marketing-representative')->name('marketing-representative.')->group(function () {
@@ -265,10 +254,57 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::delete('marketing-representatives/{representative}', [MarketingRepresentativeController::class, 'destroy'])->whereNumber('representative')->name('marketing-representatives.destroy');
     });
 
+    // MR Designation Management
+    Route::prefix('mr-designation')->group(function () {
+        Route::get('mr-designation', [MrDesignationController::class, 'index'])->name('mr-designation.index');
+        Route::get('create-modal', [MrDesignationController::class, 'createModal'])->name('mr-designation.createModal');
+        Route::post('list', [MrDesignationController::class, 'listAjax'])->name('mr-designation.list.ajax');
+        Route::post('mr-designation', [MrDesignationController::class, 'store'])->name('mr-designation.store');
+        Route::get('edit-modal/{mrDesignation}', [MrDesignationController::class, 'editModal'])->whereNumber('mrDesignation')->name('mr-designation.editModal');
+        Route::put('{mrDesignation}', [MrDesignationController::class, 'update'])->name('mr-designation.update');
+        Route::delete('delete/{mrDesignation}', [MrDesignationController::class, 'destroy'])->name('mr-designation.destroy');
+        Route::get('mr-designation/select2', [MrDesignationController::class, 'select2'])->name('mr-designation.select2');
+    });
+
     //MR Maps
     Route::prefix('mr-location')->name('locations.')->group(function () {
         Route::get('map', [MrLocationController::class, 'map'])->name('map');
         Route::post('distance', [MrLocationController::class, 'updateDistance'])->name('distance.update');
+    });
+
+    // assign specimen
+    Route::prefix('assign-specimen')->name('assign-specimen.')->group(function () {
+        Route::get('/', [AssignSpecimenController::class, 'index'])->name('index');
+        Route::post('/list-ajax', [AssignSpecimenController::class, 'listAjax'])->name('listAjax');
+        Route::get('/create', [AssignSpecimenController::class, 'createModal'])->name('create');
+        Route::post('/store', [AssignSpecimenController::class, 'store'])->name('store');
+        Route::get('/upazilas-select2', [AssignSpecimenController::class, 'upazilasSelect2'])->name('upazilas.select2');
+        Route::get('/teachers-by-phone-select2', [AssignSpecimenController::class, 'teachersByPhoneSelect2'])->name('teachersByPhone.select2');
+        Route::get('/institutions-select2', [AssignSpecimenController::class, 'institutionsSelect2'])->name('institutions.select2');
+        Route::get('/status-modal/{assignSpecimen}', [AssignSpecimenController::class, 'statusModal'])->name('statusModal');
+        Route::get('/edit/{assignSpecimen}', [AssignSpecimenController::class, 'editModal'])->whereNumber('assignSpecimen')->name('edit');
+        Route::put('/update/{assignSpecimen}', [AssignSpecimenController::class, 'update'])->name('update');
+        Route::get('/{assignSpecimen}', [AssignSpecimenController::class, 'show'])->whereNumber('assignSpecimen')->name('show');
+        Route::post('/status-modal/{assignSpecimen}', [AssignSpecimenController::class, 'updateStatus'])->name('updateStatus');
+        Route::delete('/{assignSpecimen}', [AssignSpecimenController::class, 'destroy'])->name('destroy');
+    });
+
+    //Product-distributions
+    Route::prefix('product-distributions')->name('product-distribution.')->group(function () {
+        Route::get('/', [ProductDistributionController::class, 'index'])->name('index');
+        Route::post('/list-ajax', [ProductDistributionController::class, 'listAjax'])->name('listAjax');
+        Route::get('/create', [ProductDistributionController::class, 'create'])->name('create');
+        Route::get('/create-modal', [ProductDistributionController::class, 'createModal'])->name('createModal');
+        Route::post('/store', [ProductDistributionController::class, 'store'])->name('store');
+        Route::get('/products-select2', [ProductDistributionController::class, 'productsSelect2'])->name('products.select2');
+        Route::get('/distributions-select2', [ProductDistributionController::class, 'distributionsSelect2'])->name('distributions.select2');
+        Route::get('/edit/{productDistribution}', [ProductDistributionController::class, 'edit'])->whereNumber('productDistribution')->name('edit');
+        Route::get('/edit-modal/{productDistribution}', [ProductDistributionController::class, 'editModal'])->whereNumber('productDistribution')->name('editModal');
+        Route::put('/update/{productDistribution}', [ProductDistributionController::class, 'update'])->name('update');
+        Route::get('/{productDistribution}', [ProductDistributionController::class, 'show'])->whereNumber('productDistribution')->name('show');
+        Route::delete('/{productDistribution}', [ProductDistributionController::class, 'destroy'])->name('destroy');
+        Route::get('/status-modal/{productDistribution}', [ProductDistributionController::class, 'statusModal'])->name('statusModal');
+        Route::post('/status-modal/{productDistribution}', [ProductDistributionController::class, 'updateStatus'])->name('updateStatus');
     });
 
     // institution
@@ -327,23 +363,6 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::delete('libraries/{library}', [LibraryController::class, 'destroy'])->whereNumber('library')->name('libraries.destroy');
     });
 
-    Route::prefix('product-distributions')->name('product-distribution.')->group(function () {
-        Route::get('/', [ProductDistributionController::class, 'index'])->name('index');
-        Route::post('/list-ajax', [ProductDistributionController::class, 'listAjax'])->name('listAjax');
-        Route::get('/create', [ProductDistributionController::class, 'create'])->name('create');
-        Route::get('/create-modal', [ProductDistributionController::class, 'createModal'])->name('createModal');
-        Route::post('/store', [ProductDistributionController::class, 'store'])->name('store');
-        Route::get('/products-select2', [ProductDistributionController::class, 'productsSelect2'])->name('products.select2');
-        Route::get('/distributions-select2', [ProductDistributionController::class, 'distributionsSelect2'])->name('distributions.select2');
-        Route::get('/edit/{productDistribution}', [ProductDistributionController::class, 'edit'])->whereNumber('productDistribution')->name('edit');
-        Route::get('/edit-modal/{productDistribution}', [ProductDistributionController::class, 'editModal'])->whereNumber('productDistribution')->name('editModal');
-        Route::put('/update/{productDistribution}', [ProductDistributionController::class, 'update'])->name('update');
-        Route::get('/{productDistribution}', [ProductDistributionController::class, 'show'])->whereNumber('productDistribution')->name('show');
-        Route::delete('/{productDistribution}', [ProductDistributionController::class, 'destroy'])->name('destroy');
-        Route::get('/status-modal/{productDistribution}', [ProductDistributionController::class, 'statusModal'])->name('statusModal');
-        Route::post('/status-modal/{productDistribution}', [ProductDistributionController::class, 'updateStatus'])->name('updateStatus');
-    });
-
     // Representative Inventory (MR Stock)
     Route::prefix('representative-inventory')->name('representative-inventory.')->group(function () {
         Route::get('/', [RepresentativeInventoryController::class, 'index'])->name('index');
@@ -393,25 +412,6 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::post('/report/list', [DailyVisitController::class, 'reportListAjax'])->name('report.list');
         Route::get('/report/details/{user}', [DailyVisitController::class, 'reportDetailsModal'])->whereNumber('user')->name('report.details.show');
     });
-
-    // assign specimen
-    Route::prefix('assign-specimen')->name('assign-specimen.')->group(function () {
-        Route::get('/', [AssignSpecimenController::class, 'index'])->name('index');
-        Route::post('/list-ajax', [AssignSpecimenController::class, 'listAjax'])->name('listAjax');
-        Route::get('/create', [AssignSpecimenController::class, 'createModal'])->name('create');
-        Route::post('/store', [AssignSpecimenController::class, 'store'])->name('store');
-        Route::get('/upazilas-select2', [AssignSpecimenController::class, 'upazilasSelect2'])->name('upazilas.select2');
-        Route::get('/teachers-by-phone-select2', [AssignSpecimenController::class, 'teachersByPhoneSelect2'])->name('teachersByPhone.select2');
-        Route::get('/institutions-select2', [AssignSpecimenController::class, 'institutionsSelect2'])->name('institutions.select2');
-        Route::get('/status-modal/{assignSpecimen}', [AssignSpecimenController::class, 'statusModal'])->name('statusModal');
-        Route::get('/edit/{assignSpecimen}', [AssignSpecimenController::class, 'editModal'])->whereNumber('assignSpecimen')->name('edit');
-        Route::put('/update/{assignSpecimen}', [AssignSpecimenController::class, 'update'])->name('update');
-        Route::get('/{assignSpecimen}', [AssignSpecimenController::class, 'show'])->whereNumber('assignSpecimen')->name('show');
-        Route::post('/status-modal/{assignSpecimen}', [AssignSpecimenController::class, 'updateStatus'])->name('updateStatus');
-        Route::delete('/{assignSpecimen}', [AssignSpecimenController::class, 'destroy'])->name('destroy');
-    });
-
-
 
     // Book Request Management
     Route::prefix('book-request')->name('book-request.')->group(function () {
