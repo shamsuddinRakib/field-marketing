@@ -330,61 +330,84 @@ class ExpenseController extends Controller
             ? uploadFile($request->file('attachment'), 'uploads/expense/attachments')
             : $expense->attachment;
 
-        $expense = DB::transaction(function () use ($expense, $data, $userId, $expenseDate, $totalAmount, $attachmentPath) {
-            $categoryIds = collect($data['items'])->pluck('expense_category_id')->unique();
-            $categoriesMap = ExpenseCategory::whereIn('id', $categoryIds)->pluck('requires_location', 'id');
+        try {
+            $expense = DB::transaction(function () use ($expense, $data, $userId, $expenseDate, $totalAmount, $attachmentPath) {
+                $categoryIds = collect($data['items'])->pluck('expense_category_id')->unique();
+                $categoriesMap = ExpenseCategory::whereIn('id', $categoryIds)->pluck('requires_location', 'id');
 
-            $firstRouteItem = collect($data['items'])->first(fn($it) => !empty($categoriesMap[$it['expense_category_id']]));
-            $lastRouteItem = collect($data['items'])->reverse()->first(fn($it) => !empty($categoriesMap[$it['expense_category_id']]));
+                $firstRouteItem = collect($data['items'])->first(fn($it) => !empty($categoriesMap[$it['expense_category_id']]));
+                $lastRouteItem = collect($data['items'])->reverse()->first(fn($it) => !empty($categoriesMap[$it['expense_category_id']]));
 
-            $firstFrom = $firstRouteItem ? ($firstRouteItem['from_location'] ?? ($data['from_location'] ?? null)) : null;
-            $firstTo = $lastRouteItem ? ($lastRouteItem['to_location'] ?? ($data['to_location'] ?? null)) : null;
+                $firstFrom = $firstRouteItem ? ($firstRouteItem['from_location'] ?? ($data['from_location'] ?? null)) : null;
+                $firstTo = $lastRouteItem ? ($lastRouteItem['to_location'] ?? ($data['to_location'] ?? null)) : null;
 
-            $expense->update([
-                'name'          => $data['name'],
-                'expense_date'  => $expenseDate,
-                'from_location' => $firstFrom,
-                'to_location'   => $firstTo,
-                'reference'     => $data['reference'] ?? null,
-                'description'   => $data['description'] ?? null,
-                'attachment'    => $attachmentPath,
-                'total_amount'  => $totalAmount,
-                'status'        => $data['status'],
-                'posted_at'     => $data['status'] === 'posted' ? now() : null,
-            ]);
-
-            // Reset and recreate items
-            $expense->items()->delete();
-
-            foreach ($data['items'] as $item) {
-                $reqLoc = (bool) ($categoriesMap[$item['expense_category_id']] ?? false);
-                $expense->items()->create([
-                    'expense_category_id' => $item['expense_category_id'],
-                    'from_location'       => $reqLoc ? ($item['from_location'] ?? null) : null,
-                    'to_location'         => $reqLoc ? ($item['to_location'] ?? null) : null,
-                    'description'         => $item['description'] ?? null,
-                    'amount'              => $item['amount'],
+                $expense->update([
+                    'name'          => $data['name'],
+                    'expense_date'  => $expenseDate,
+                    'from_location' => $firstFrom,
+                    'to_location'   => $firstTo,
+                    'reference'     => $data['reference'] ?? null,
+                    'description'   => $data['description'] ?? null,
+                    'attachment'    => $attachmentPath,
+                    'total_amount'  => $totalAmount,
+                    'status'        => $data['status'],
+                    'posted_at'     => $data['status'] === 'posted' ? now() : null,
                 ]);
-            }
 
-            if ($data['status'] === 'posted') {
-                CurrentFund::updateOrCreate(
-                    ['user_id' => $userId],
-                    [
-                        'balance'    => DB::raw('balance - ' . $totalAmount),
-                        'updated_at' => now(),
-                    ]
-                );
-            }
+                // Reset and recreate items
+                $expense->items()->delete();
 
-            return $expense;
-        });
+                foreach ($data['items'] as $item) {
+                    $reqLoc = (bool) ($categoriesMap[$item['expense_category_id']] ?? false);
+                    $expense->items()->create([
+                        'expense_category_id' => $item['expense_category_id'],
+                        'from_location'       => $reqLoc ? ($item['from_location'] ?? null) : null,
+                        'to_location'         => $reqLoc ? ($item['to_location'] ?? null) : null,
+                        'description'         => $item['description'] ?? null,
+                        'amount'              => $item['amount'],
+                    ]);
+                }
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Expense updated successfully.',
-            'data'    => new ExpenseResource($expense->load('items.category')),
-        ]);
+                if ($data['status'] === 'posted') {
+                    $fundUserId = $expense->user_id ?: $userId;
+                    $currentFund = CurrentFund::where('user_id', $fundUserId)->lockForUpdate()->first();
+                    $available = $currentFund ? (float) $currentFund->balance : 0.0;
+                    if ($available < (float) $totalAmount) {
+                        throw new \Exception('Insufficient fund balance. Available: ' . number_format($available, 2) . ' BDT, Required: ' . number_format((float) $totalAmount, 2) . ' BDT');
+                    }
+
+                    if ($currentFund) {
+                        $currentFund->decrement('balance', $totalAmount);
+                    } else {
+                        CurrentFund::create([
+                            'user_id' => $fundUserId,
+                            'balance' => -$totalAmount,
+                        ]);
+                    }
+
+                    FundTransferLedger::create([
+                        'ref_type'  => 'Expense',
+                        'ref_id'    => $expense->id,
+                        'amount'    => (float) $totalAmount,
+                        'direction' => 'OUT',
+                        'note'      => 'Expense #' . $expense->id . ($data['name'] ? ': ' . $data['name'] : ''),
+                    ]);
+                }
+
+                return $expense;
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Expense updated successfully.',
+                'data'    => new ExpenseResource($expense->load('items.category')),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
     }
 
     /**

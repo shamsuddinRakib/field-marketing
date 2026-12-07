@@ -37,17 +37,31 @@
         <div class="invalid-feedback d-block note-error" style="display:none"></div>
       </div>
 
-
-      {{-- <div class="col-12 mb-8">
-        <label class="form-label text-sm mb-8">Active?</label>
-        <div class="form-switch switch-purple d-flex align-items-center gap-3">
-          <input type="hidden" name="is_active" value="0">
-          <input class="form-check-input" type="checkbox" name="is_active" value="1" id="branchIsActive" checked>
-          <label class="form-check-label" for="branchIsActive">Enable this color</label>
-        </div>
-        <div class="invalid-feedback d-block is_active-error" style="display:none"></div>
+      @php $collectionTypes = \App\Models\backend\FundDistribution::COLLECTION_TYPES; @endphp
+      <div class="col-md-6 mb-20">
+        <label class="form-label text-sm mb-8">Collection Source Type</label>
+        <select name="collection_type" id="fd_create_collection_type" class="form-select">
+          @foreach ($collectionTypes as $key => $label)
+            <option value="{{ $key }}" {{ $key === 'office' ? 'selected' : '' }}>{{ $label }}</option>
+          @endforeach
+        </select>
       </div>
-    </div>  --}}
+
+      <div class="col-md-6 mb-20" id="fdCreateLibraryWrap" style="display:none;">
+        <label class="form-label text-sm mb-8">Library <span class="text-danger">*</span></label>
+        <select class="form-control form-control-sm js-s2-ajax" name="library_id" id="fd_create_library_id"
+                data-url="{{ route('library.libraries.select2') }}" data-placeholder="Select Library">
+        </select>
+        <div class="invalid-feedback d-block library_id-error" style="display:none"></div>
+      </div>
+
+      <div class="col-12 mb-20">
+        <label class="form-label text-sm mb-8">Source Details / Instruction (Optional)</label>
+        <input type="text" name="collection_source" id="fd_create_collection_source" class="form-control radius-8"
+               placeholder="e.g., Head Office cash / bKash 017XXXXXXXX / Person name">
+        <div class="invalid-feedback d-block collection_source-error" style="display:none"></div>
+      </div>
+    </div>
 
     <div class="d-flex align-items-center justify-content-center gap-3 mt-16">
       <button type="button" class="btn border border-danger-600 text-danger-600 px-40 py-11 radius-8" data-bs-dismiss="modal">Cancel</button>
@@ -57,6 +71,29 @@
 </div>
 
 <script>
+  (function () {
+    window.S2 && window.S2.auto && window.S2.auto();
 
-  window.S2 && window.S2.auto && window.S2.auto();
+    const $type = document.getElementById('fd_create_collection_type');
+    const $libWrap = document.getElementById('fdCreateLibraryWrap');
+    const $libSelect = document.getElementById('fd_create_library_id');
+
+    function toggleLibrary() {
+      if (!$type || !$libWrap) return;
+      const isLibrary = $type.value === 'library';
+      $libWrap.style.display = isLibrary ? 'block' : 'none';
+      if (!isLibrary && $libSelect) {
+        if (window.jQuery && window.jQuery($libSelect).hasClass('select2-hidden-accessible')) {
+          window.jQuery($libSelect).val(null).trigger('change');
+        } else {
+          $libSelect.value = '';
+        }
+      } else if (isLibrary && window.S2 && window.S2.auto) {
+        window.S2.auto();
+      }
+    }
+
+    if ($type) $type.addEventListener('change', toggleLibrary);
+    toggleLibrary();
+  })();
 </script>

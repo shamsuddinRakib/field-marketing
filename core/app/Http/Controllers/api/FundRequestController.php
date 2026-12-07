@@ -7,7 +7,6 @@ use App\Http\Resources\FundRequestResource;
 use App\Models\backend\CurrentFund;
 use App\Models\backend\FundDistribution;
 use App\Models\backend\FundRequest;
-use App\Models\backend\FundTransferLedger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -22,7 +21,10 @@ class FundRequestController extends Controller
 
         $userId = auth('sanctum')->id() ?: auth()->id();
 
-        $query = FundRequest::with('fundDistribution')
+        $query = FundRequest::with([
+                'fundDistribution.library:id,library_name',
+                'library:id,library_name',
+            ])
             ->where('user_id', $userId);
 
         // Optional status filter
@@ -65,7 +67,7 @@ class FundRequestController extends Controller
         $fundRequest = FundRequest::create([
             'user_id' => auth()->id(),
             'amount' => $request->amount,
-            'note' => $request->note,
+            'note' => $request->note ?? '',
             'status' => 'pending',
         ]);
 
@@ -78,8 +80,12 @@ class FundRequestController extends Controller
 
     public function show($id)
     {
-        $fundRequest = FundRequest::where('id', $id)
-            ->where('user_id', auth()->id()) 
+        $fundRequest = FundRequest::with([
+                'fundDistribution.library:id,library_name',
+                'library:id,library_name',
+            ])
+            ->where('id', $id)
+            ->where('user_id', auth()->id())
             ->first();
 
         if (!$fundRequest) {
@@ -123,14 +129,14 @@ class FundRequestController extends Controller
 
         $fundRequest->update([
             'amount' => $request->amount,
-            'note' => $request->note,
+            'note' => $request->note ?? '',
         ]);
 
         return response()->json([
             'success' => true,
             'message' => 'Fund request updated successfully.',
             'data' => new FundRequestResource(
-                $fundRequest->fresh()
+                $fundRequest->fresh(['fundDistribution.library:id,library_name', 'library:id,library_name'])
             ),
         ]);
     }
@@ -165,106 +171,120 @@ class FundRequestController extends Controller
     }
 
     /**
-     * MR confirms receipt of requested funds (money) once received in hand/account.
-     * Transitions status to 'received', records received_at,
-     * credits the amount to CurrentFund balance, and logs FundTransferLedger.
+     * MR reports receipt of requested funds (money) once collected in hand/account.
+     * Records received_amount, received_at, and received_note for Admin verification.
+     * CurrentFund & FundTransferLedger are updated when Admin confirms status as Delivered.
      */
     public function confirmReceipt(Request $request, $id)
     {
+        $request->validate([
+            'received_amount' => ['nullable', 'numeric', 'min:0.01'],
+            'received_note'   => ['nullable', 'string', 'max:500'],
+            'note'            => ['nullable', 'string', 'max:500'],
+        ]);
+
         $userId = auth('sanctum')->id() ?: auth()->id();
-
-        $fundRequest = FundRequest::with('fundDistribution')
-            ->where('id', $id)
-            ->where('user_id', $userId)
-            ->first();
-
-        if (!$fundRequest) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Fund request not found.',
-            ], 404);
-        }
-
-        if ($fundRequest->status === 'received' || !is_null($fundRequest->received_at)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'This fund request has already been marked as received.',
-            ], 422);
-        }
-
-        if ($fundRequest->status === 'pending') {
-            return response()->json([
-                'success' => false,
-                'message' => 'This fund request is still pending admin approval or disbursement.',
-            ], 422);
-        }
-
-        if (in_array($fundRequest->status, ['rejected', 'cancelled', 'void'], true)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'This fund request has been ' . $fundRequest->status . ' and cannot be confirmed.',
-            ], 422);
-        }
 
         $receivedNote = $request->input('received_note', $request->input('note', null));
         $now = now();
 
         DB::beginTransaction();
         try {
-            // 1. Update fund request status
-            $fundRequest->status = 'received';
+            $fundRequest = FundRequest::with(['fundDistribution.library:id,library_name', 'library:id,library_name'])
+                ->where('id', $id)
+                ->where('user_id', $userId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$fundRequest) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Fund request not found.',
+                ], 404);
+            }
+
+            if ($fundRequest->status === 'received' || $fundRequest->fundDistribution?->status === 'delivered') {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This fund request has already been confirmed by admin.',
+                ], 422);
+            }
+
+            if ($fundRequest->status === 'pending') {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This fund request is still pending admin approval.',
+                ], 422);
+            }
+
+            if (in_array($fundRequest->status, ['rejected', 'cancelled', 'void'], true)) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This fund request has been ' . $fundRequest->status . ' and cannot be reported.',
+                ], 422);
+            }
+
+            if (!is_null($fundRequest->received_at) || !is_null($fundRequest->received_amount)) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You have already submitted the received amount. Waiting for admin confirmation.',
+                ], 422);
+            }
+
+            $requestedAmount = (float) $fundRequest->amount;
+            $actualAmount = $request->filled('received_amount')
+                ? round((float) $request->input('received_amount'), 2)
+                : $requestedAmount;
+            $shortAmount = max(0.0, round($requestedAmount - $actualAmount, 2));
+            $extraAmount = max(0.0, round($actualAmount - $requestedAmount, 2));
+
+            // 1. Record MR reported amount & timestamp; keep status as 'approved' until Admin confirms
+            $fundRequest->received_amount = $actualAmount;
             $fundRequest->received_at = $now;
             $fundRequest->received_note = $receivedNote;
             $fundRequest->save();
 
-            // 2. Check linked FundDistribution
+            // 2. Mirror reported amount on linked pending FundDistribution so Admin sees it immediately
             $distribution = $fundRequest->fundDistribution;
             if (!$distribution) {
-                $distribution = FundDistribution::where('fund_request_id', $fundRequest->id)->first();
+                $distribution = FundDistribution::with('library:id,library_name')
+                    ->where('fund_request_id', $fundRequest->id)
+                    ->lockForUpdate()
+                    ->first();
             }
 
-            if ($distribution) {
-                $distribution->status = 'delivered';
+            if ($distribution && $distribution->status !== 'delivered') {
+                $distribution->received_amount = $actualAmount;
                 $distribution->received_at = $now;
                 $distribution->save();
             }
 
-            // 3. Increment MR CurrentFund balance
-            $currentFund = CurrentFund::where('user_id', $userId)->lockForUpdate()->first();
-            if ($currentFund) {
-                $currentFund->increment('balance', $fundRequest->amount);
-            } else {
-                $currentFund = CurrentFund::create([
-                    'user_id' => $userId,
-                    'balance' => $fundRequest->amount,
-                ]);
-            }
-
-            // 4. Create FundTransferLedger audit log (IN)
-            $ledgerNote = 'MR confirmed receipt for Requisition #' . $fundRequest->id . ($receivedNote ? " ($receivedNote)" : '');
-            FundTransferLedger::create([
-                'ref_type'   => 'Distribution',
-                'ref_id'     => $distribution ? $distribution->id : $fundRequest->id,
-                'amount'     => (float) $fundRequest->amount,
-                'direction'  => 'IN',
-                'note'       => $ledgerNote,
-            ]);
-
             DB::commit();
 
-            $newBalance = (float) CurrentFund::where('user_id', $userId)->value('balance');
+            $currentBalance = (float) (CurrentFund::where('user_id', $userId)->value('balance') ?? 0.0);
 
             return response()->json([
-                'success'              => true,
-                'message'              => 'Fund receipt confirmed successfully. Balance added to your account.',
-                'current_fund_balance' => $newBalance,
-                'data'                 => new FundRequestResource($fundRequest->fresh(['fundDistribution'])),
+                'success'                    => true,
+                'message'                    => 'Received amount submitted successfully. Waiting for admin confirmation.',
+                'requested_amount'           => $requestedAmount,
+                'reported_amount'            => $actualAmount,
+                'received_amount'            => $actualAmount,
+                'short_amount'               => $shortAmount,
+                'extra_amount'               => $extraAmount,
+                'awaiting_admin_confirmation' => true,
+                'current_fund_balance'       => $currentBalance,
+                'data'                       => new FundRequestResource($fundRequest->fresh(['fundDistribution.library:id,library_name', 'library:id,library_name'])),
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to confirm fund receipt: ' . $e->getMessage(),
+                'message' => 'Failed to submit received amount: ' . $e->getMessage(),
             ], 500);
         }
     }

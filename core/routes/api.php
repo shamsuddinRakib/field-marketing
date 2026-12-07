@@ -165,6 +165,7 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         //Fund_distribution
         Route::get('/fund-distributions', [FundDistributionController::class, 'index'])->name('fund-distributions.index');
         Route::get('/fund-distributions/{id}', [FundDistributionController::class, 'show'])->name('fund-distributions.show');
+        Route::post('/fund-distributions/{id}/confirm-receipt', [FundDistributionController::class, 'confirmReceipt'])->name('fund-distributions.confirm-receipt');
 
         //spot sale
         Route::get('/spot-sales', [SpotSaleController::class, 'index'])->name('spot-sales.index');

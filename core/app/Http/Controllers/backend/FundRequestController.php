@@ -28,8 +28,24 @@ class FundRequestController extends Controller
         $searchVal = trim($request->input('search.value', ''));
 
         $base = FundRequest::query()
-            ->with('user:id,name')
-            ->select(['id', 'user_id', 'amount', 'note', 'status', 'received_at', 'received_note']);
+            ->with([
+                'user:id,name',
+                'library:id,library_name',
+                'fundDistribution.library:id,library_name',
+            ])
+            ->select([
+                'id',
+                'user_id',
+                'amount',
+                'received_amount',
+                'collection_type',
+                'library_id',
+                'collection_source',
+                'note',
+                'status',
+                'received_at',
+                'received_note',
+            ]);
 
         $total = (clone $base)->count();
 
@@ -38,7 +54,9 @@ class FundRequestController extends Controller
                 $q->where('note', 'like', "%{$searchVal}%")
                     ->orWhere('amount', 'like', "%{$searchVal}%")
                     ->orWhere('status', 'like', "%{$searchVal}%")
-                    ->orWhereHas('user', fn($u) => $u->where('name', 'like', "%{$searchVal}%"));
+                    ->orWhere('collection_source', 'like', "%{$searchVal}%")
+                    ->orWhereHas('user', fn($u) => $u->where('name', 'like', "%{$searchVal}%"))
+                    ->orWhereHas('library', fn($l) => $l->where('library_name', 'like', "%{$searchVal}%"));
             });
         }
 
@@ -77,12 +95,18 @@ class FundRequestController extends Controller
                 </a>
             </div>';
 
+            $isReported = $b->isReportedByMr();
+            $reportedAt = $b->received_at ?? $b->fundDistribution?->received_at;
+
             $statusLabel = match ($status) {
                 'received'  => '<span class="badge text-sm fw-semibold bg-success-600 px-20 py-9 radius-4 text-white d-inline-flex align-items-center gap-1"><iconify-icon icon="solar:check-circle-bold"></iconify-icon> Received</span>'
-                    . ($b->received_at ? '<div class="text-muted small mt-1" style="font-size:11px;">' . \Illuminate\Support\Carbon::parse($b->received_at)->format('d M, h:i A') . '</div>' : ''),
+                    . ($reportedAt ? '<div class="text-muted small mt-1" style="font-size:11px;">' . \Illuminate\Support\Carbon::parse($reportedAt)->format('d M, h:i A') . '</div>' : ''),
                 'pending'   => '<span class="badge text-sm fw-semibold bg-info-600 px-20 py-9 radius-4 text-white">Pending</span>',
                 'confirmed' => '<span class="badge text-sm fw-semibold bg-lilac-600 px-20 py-9 radius-4 text-white">Confirmed</span>',
-                'approved'  => '<span class="badge text-sm fw-semibold bg-primary-600 px-20 py-9 radius-4 text-white" title="Disbursed / Pending MR confirmation">Disbursed (Pending MR)</span>',
+                'approved'  => $isReported
+                    ? '<span class="badge text-sm fw-semibold bg-warning-600 px-20 py-9 radius-4 text-white" title="MR reported received amount. Confirm from Fund Distribution.">MR Reported (Pending Admin)</span>'
+                        . ($reportedAt ? '<div class="text-muted small mt-1" style="font-size:11px;">Reported: ' . \Illuminate\Support\Carbon::parse($reportedAt)->format('d M, h:i A') . '</div>' : '')
+                    : '<span class="badge text-sm fw-semibold bg-primary-600 px-20 py-9 radius-4 text-white" title="Approved / Waiting for MR receipt report">Approved (Pending MR)</span>',
                 'rejected'  => '<span class="badge text-sm fw-semibold bg-danger-600 px-20 py-9 radius-4 text-white">Rejected</span>',
                 'cancelled' => '<span class="badge text-sm fw-semibold bg-danger-600 px-20 py-9 radius-4 text-white">Cancelled</span>',
                 'returned'  => '<span class="badge text-sm fw-semibold bg-warning-600 px-20 py-9 radius-4 text-white">Returned</span>',
@@ -94,14 +118,40 @@ class FundRequestController extends Controller
             $statusBadge = '<a href="javascript:void(0)" class="AjaxModal" 
                             data-ajax-modal="' . route('fund-request.statusModal', $b->id) . '" 
                             data-onsuccess="BranchesIndex.onSaved"
-                            data-size="sm">' . $statusLabel . '</a>';
+                            data-size="lg">' . $statusLabel . '</a>';
 
+            $requestedAmount = (float) $b->amount;
+            $amountCol = '<strong>' . number_format($requestedAmount, 2) . '</strong>';
+            if ($status === 'received' || $isReported) {
+                $receivedAmount = (float) ($b->received_amount ?? $b->fundDistribution?->received_amount ?? $b->effectiveReceivedAmount());
+                $shortAmount = max(0.0, round($requestedAmount - $receivedAmount, 2));
+                $extraAmount = max(0.0, round($receivedAmount - $requestedAmount, 2));
+                if ($status === 'received') {
+                    $amountCol .= '<div class="small text-success fw-semibold mt-1">Received: ' . number_format($receivedAmount, 2) . '</div>';
+                } else {
+                    $amountCol .= '<div class="small text-warning-main fw-semibold mt-1">MR Claimed: ' . number_format($receivedAmount, 2) . '</div>';
+                }
+                if ($shortAmount > 0) {
+                    $amountCol .= '<div class="small text-danger fw-semibold">Short: ' . number_format($shortAmount, 2) . '</div>';
+                } elseif ($extraAmount > 0) {
+                    $amountCol .= '<div class="small text-primary fw-semibold">Extra: +' . number_format($extraAmount, 2) . '</div>';
+                }
+            }
+
+            $sourceDisplay = $b->resolvedSourceDisplay();
+            $noteCol = e($b->note ?: '—');
+            if ($sourceDisplay) {
+                $noteCol .= '<div class="mt-1"><span class="badge bg-info-focus text-info-main px-8 py-2 radius-4" style="font-size:11px;">Source: ' . e($sourceDisplay) . '</span></div>';
+            }
+            if (!empty($b->received_note)) {
+                $noteCol .= '<div class="small text-muted mt-1">MR Note: ' . e($b->received_note) . '</div>';
+            }
 
             $data[] = [
                 $b->id,
                 $nameCol,
-                $b->amount,
-                $b->note,
+                $amountCol,
+                $noteCol,
                 $statusBadge,
                 in_array($status, ['approved', 'received', 'rejected', 'cancelled', 'void'], true) ? 'N/A' : $actions,
             ];
@@ -129,6 +179,7 @@ class FundRequestController extends Controller
             'note'    => ['nullable', 'string', 'max:250'],
         ]);
 
+        $data['note'] = $data['note'] ?? '';
         $data['status'] = 'pending';
 
         $fnd = FundRequest::create($data);
@@ -156,6 +207,7 @@ class FundRequestController extends Controller
             'note'    => ['nullable', 'string', 'max:250'],
         ]);
 
+        $data['note'] = $data['note'] ?? '';
         if (empty($fundRequest->status)) {
             $data['status'] = 'pending';
         }
@@ -178,13 +230,17 @@ class FundRequestController extends Controller
 
     public function statusModal(FundRequest $fundRequest)
     {
+        $fundRequest->load(['user:id,name', 'library:id,library_name', 'fundDistribution.library:id,library_name']);
         return view('backend.modules.fund_request.statusModal', compact('fundRequest'));
     }
 
     public function updateStatus(FundRequest $fundRequest, Request $req)
     {
         $validated = $req->validate([
-            'status' => ['required', 'string', 'in:pending,approved,delivered,rejected,cancelled'],
+            'status'            => ['required', 'string', 'in:pending,approved,delivered,rejected,cancelled'],
+            'collection_type'   => ['nullable', 'string', 'in:' . implode(',', array_keys(FundRequest::COLLECTION_TYPES))],
+            'library_id'        => ['nullable', 'integer', 'exists:libraries,id'],
+            'collection_source' => ['nullable', 'string', 'max:250'],
         ]);
 
         $rawStatus = $validated['status'];
@@ -209,23 +265,47 @@ class FundRequestController extends Controller
             return response()->json(['success' => true, 'ok' => true, 'msg' => 'Fund request has been rejected.']);
         }
 
+        $collectionType = $validated['collection_type'] ?? 'office';
+        $libraryId = $collectionType === 'library' ? ($validated['library_id'] ?? null) : null;
+        $collectionSource = trim((string) ($validated['collection_source'] ?? ''));
+        $collectionSource = $collectionSource !== '' ? $collectionSource : null;
+
+        if ($collectionType === 'library' && empty($libraryId) && empty($collectionSource)) {
+            return response()->json([
+                'ok'  => false,
+                'msg' => 'Please select a library or enter the library details.',
+            ], 422);
+        }
+
         try {
-            DB::transaction(function () use ($fundRequest) {
-                // 1. Mark fund request as approved (requisition granted)
+            DB::transaction(function () use ($fundRequest, $collectionType, $libraryId, $collectionSource) {
+                // 1. Mark fund request as approved (requisition granted) & store collection source
                 $fundRequest->status = 'approved';
+                $fundRequest->collection_type = $collectionType;
+                $fundRequest->library_id = $libraryId;
+                $fundRequest->collection_source = $collectionSource;
                 $fundRequest->save();
 
                 // 2. Queue into Fund Distribution with 'pending' status (waiting for actual disbursement)
                 // Note: Money is NOT added to current_funds here! It will only be added once
-                // Admin delivers/disburses the fund from Fund Distribution.
+                // Admin delivers/disburses the fund or MR confirms receipt.
                 $existingDist = FundDistribution::where('fund_request_id', $fundRequest->id)->first();
                 if (!$existingDist) {
                     FundDistribution::create([
-                        'user_id'         => $fundRequest->user_id,
-                        'fund_request_id' => $fundRequest->id,
-                        'amount'          => $fundRequest->amount,
-                        'note'            => 'Requisition #' . $fundRequest->id . ($fundRequest->note ? ' (' . $fundRequest->note . ')' : ''),
-                        'status'          => 'pending',
+                        'user_id'           => $fundRequest->user_id,
+                        'fund_request_id'   => $fundRequest->id,
+                        'amount'            => $fundRequest->amount,
+                        'collection_type'   => $collectionType,
+                        'library_id'        => $libraryId,
+                        'collection_source' => $collectionSource,
+                        'note'              => 'Requisition #' . $fundRequest->id . ($fundRequest->note ? ' (' . $fundRequest->note . ')' : ''),
+                        'status'            => 'pending',
+                    ]);
+                } elseif ($existingDist->status === 'pending') {
+                    $existingDist->update([
+                        'collection_type'   => $collectionType,
+                        'library_id'        => $libraryId,
+                        'collection_source' => $collectionSource,
                     ]);
                 }
             });

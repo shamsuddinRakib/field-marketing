@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\backend;
 
 use App\Http\Controllers\Controller;
+use App\Models\backend\Category;
 use App\Models\backend\Product;
 use App\Models\backend\ProductSpecification;
+use App\Models\backend\Subcategory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -15,7 +17,45 @@ class ProductController extends Controller
 {
     public function index()
     {
-        return view('backend.modules.products.index');
+        $categories = Category::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        $subcategories = Subcategory::query()
+            ->orderBy('name')
+            ->get(['id', 'name', 'category_id']);
+
+        $publishYears = Product::query()
+            ->whereNull('parent_id')
+            ->whereNotNull('product_publish_year')
+            ->where('product_publish_year', '!=', '')
+            ->distinct()
+            ->orderByDesc('product_publish_year')
+            ->pluck('product_publish_year');
+
+        $examYears = Product::query()
+            ->whereNull('parent_id')
+            ->whereNotNull('product_exam_year')
+            ->where('product_exam_year', '!=', '')
+            ->distinct()
+            ->orderByDesc('product_exam_year')
+            ->pluck('product_exam_year');
+
+        $editions = Product::query()
+            ->whereNull('parent_id')
+            ->whereNotNull('edition')
+            ->where('edition', '!=', '')
+            ->distinct()
+            ->orderBy('edition')
+            ->pluck('edition');
+
+        return view('backend.modules.products.index', compact(
+            'categories',
+            'subcategories',
+            'publishYears',
+            'examYears',
+            'editions'
+        ));
     }
 
     public function productList()
@@ -222,13 +262,47 @@ class ProductController extends Controller
         $orderDir  = strtolower($request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
         $searchVal = trim($request->input('search.value', ''));
 
-        $base = Product::query()->select([
-            'id', 'price', 'is_active', 'has_variants', 'name', 
-            'category_id', 'subcategory_id', 'brand_id', 'thumbnail_image',
-            'product_code', 'product_publish_year', 'product_exam_year', 'edition'
-        ])->where('parent_id', null);
+        $base = Product::query()
+            ->with(['category:id,name', 'subcategory:id,name', 'brand:id,name'])
+            ->select([
+                'id', 'price', 'is_active', 'has_variants', 'name',
+                'category_id', 'subcategory_id', 'brand_id', 'thumbnail_image',
+                'product_code', 'product_publish_year', 'product_exam_year', 'edition',
+            ])
+            ->whereNull('parent_id');
 
         $total = (clone $base)->count();
+
+        $categoryId    = trim((string) $request->input('filter_category_id', $request->input('category_id', '')));
+        $subcategoryId = trim((string) $request->input('filter_subcategory_id', $request->input('subcategory_id', '')));
+        $publishYear   = trim((string) $request->input('filter_publish_year', $request->input('product_publish_year', '')));
+        $examYear      = trim((string) $request->input('filter_exam_year', $request->input('product_exam_year', '')));
+        $edition       = trim((string) $request->input('filter_edition', $request->input('edition', '')));
+        $statusFilter  = trim((string) $request->input('filter_status', ''));
+
+        if ($categoryId !== '') {
+            $base->where('category_id', (int) $categoryId);
+        }
+
+        if ($subcategoryId !== '') {
+            $base->where('subcategory_id', (int) $subcategoryId);
+        }
+
+        if ($publishYear !== '') {
+            $base->where('product_publish_year', $publishYear);
+        }
+
+        if ($examYear !== '') {
+            $base->where('product_exam_year', $examYear);
+        }
+
+        if ($edition !== '') {
+            $base->where('edition', $edition);
+        }
+
+        if ($statusFilter === '0' || $statusFilter === '1') {
+            $base->where('is_active', (int) $statusFilter);
+        }
 
         if ($searchVal !== '') {
             $base->where(function ($q) use ($searchVal) {
@@ -238,7 +312,9 @@ class ProductController extends Controller
                     ->orWhere('product_code', 'like', "%{$searchVal}%")
                     ->orWhere('edition', 'like', "%{$searchVal}%")
                     ->orWhere('product_publish_year', 'like', "%{$searchVal}%")
-                    ->orWhere('product_exam_year', 'like', "%{$searchVal}%");
+                    ->orWhere('product_exam_year', 'like', "%{$searchVal}%")
+                    ->orWhereHas('category', fn($c) => $c->where('name', 'like', "%{$searchVal}%"))
+                    ->orWhereHas('subcategory', fn($sc) => $sc->where('name', 'like', "%{$searchVal}%"));
             });
         }
 
@@ -258,6 +334,7 @@ class ProductController extends Controller
                 '</p>' .
                 (!empty($b->product_code) ? '<div><span class="badge bg-primary-subtle text-primary-600 px-8 py-2 radius-4 fw-medium">Code: ' . e($b->product_code) . '</span></div>' : '') .
                 '<span class="text-xs text-muted"><strong>Category:</strong> ' . e($b->category->name ?? 'N/A') .
+                (!empty($b->subcategory) ? ' | <strong>Subcategory:</strong> ' . e($b->subcategory->name) : '') .
                 ' | <strong>Brand:</strong> ' . e($b->brand->name ?? 'N/A') . '</span>' .
                 '</div>';
 
