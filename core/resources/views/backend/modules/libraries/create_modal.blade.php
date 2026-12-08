@@ -12,14 +12,18 @@
                 <div class="invalid-feedback d-block library_name-error" style="display:none"></div>
                 <div class="invalid-feedback d-block name-error" style="display:none"></div>
             </div>
-            <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Library Code</label><input name="code"
+            <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Owner Name</label><input
+                    name="owner_name" class="form-control radius-8" placeholder="Enter Owner Name">
+                <div class="invalid-feedback d-block owner_name-error" style="display:none"></div>
+            </div>
+            {{-- <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Library Code</label><input name="code"
                     class="form-control radius-8" placeholder="LIB-001">
                 <div class="invalid-feedback d-block code-error" style="display:none"></div>
             </div>
             <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Email</label><input type="email"
                     name="email" class="form-control radius-8" placeholder="info@library.com">
                 <div class="invalid-feedback d-block email-error" style="display:none"></div>
-            </div>
+            </div> --}}
             <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Phone <span
                         class="text-danger">*</span></label><input name="phone" class="form-control radius-8"
                     placeholder="01XXXXXXXXX" required>

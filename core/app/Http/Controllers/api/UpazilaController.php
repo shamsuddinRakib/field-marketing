@@ -33,7 +33,15 @@ class UpazilaController extends Controller
             $query->where('upazila_district_id', $request->district_id);
         }
 
-        // If authenticated as MR, filter by assigned territories unless all=1
+        // Filter by division
+        if ($request->filled('division_id')) {
+            $divisionId = $request->division_id;
+            $query->whereHas('upazila_district', function ($dq) use ($divisionId) {
+                $dq->where('district_division_id', $divisionId);
+            });
+        }
+
+        // If authenticated as MR, strictly filter by assigned territories unless all=1
         $user = auth('sanctum')->user() ?? auth()->user();
         if ($user && !$request->boolean('all')) {
             $mr = MarketingRepresentative::where('user_id', $user->id)->with('territories')->first();
@@ -45,22 +53,27 @@ class UpazilaController extends Controller
                 $assignedUpazilaIds = array_values(array_unique(array_filter($territoryIds)));
                 if (!empty($assignedUpazilaIds)) {
                     $query->whereIn('id', $assignedUpazilaIds);
+                } else {
+                    $query->whereRaw('1 = 0');
                 }
             }
         }
 
-        // Search
-        if ($request->filled('search')) {
-            $search = trim($request->search);
-
+        // Search (supports both search and q)
+        $search = trim((string) ($request->input('search') ?? $request->input('q', '')));
+        if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('upazila_name', 'like', "%{$search}%")
                     ->orWhere('upazila_bn_name', 'like', "%{$search}%");
             });
         }
 
-        // Pagination
-        $perPage = min(max((int) $request->input('per_page', 20), 1), 100);
+        // Pagination (default 100 for MR assigned territories so all assigned upazilas fit on page 1)
+        $defaultPerPage = $request->boolean('all') ? 20 : 100;
+        $rawPerPage     = $request->input('per_page', $defaultPerPage);
+        $perPage        = ($rawPerPage === 'all' || $request->input('paginate') === '0' || $request->input('paginate') === 'false')
+            ? 1000
+            : min(max((int) $rawPerPage, 1), 1000);
 
         $upazilas = $query
             ->orderBy('upazila_name', 'asc')

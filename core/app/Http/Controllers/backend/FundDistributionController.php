@@ -174,7 +174,7 @@ class FundDistributionController extends Controller
 
     protected function normalizeSourceFields(array $data): array
     {
-        $collectionType = $data['collection_type'] ?? 'office';
+        $collectionType = !empty($data['collection_type']) ? trim((string) $data['collection_type']) : null;
         $libraryId = $collectionType === 'library' ? ($data['library_id'] ?? null) : null;
         $collectionSource = trim((string) ($data['collection_source'] ?? ''));
 
@@ -294,9 +294,12 @@ class FundDistributionController extends Controller
     public function updateStatus(FundDistribution $fundDistribution, Request $req)
     {
         $data = $req->validate([
-            'status'          => ['required', 'string', 'in:pending,delivered'],
-            'received_amount' => ['nullable', 'numeric', 'min:0.01'],
-            'received_note'   => ['nullable', 'string', 'max:500'],
+            'status'            => ['required', 'string', 'in:pending,delivered'],
+            'received_amount'   => ['nullable', 'numeric', 'min:0.01'],
+            'received_note'     => ['nullable', 'string', 'max:500'],
+            'collection_type'   => ['nullable', 'string', 'in:' . implode(',', array_keys(FundDistribution::COLLECTION_TYPES))],
+            'library_id'        => ['nullable', 'integer', 'exists:libraries,id'],
+            'collection_source' => ['nullable', 'string', 'max:250'],
         ]);
 
         $currentStatus = $fundDistribution->status ?: 'pending';
@@ -313,6 +316,18 @@ class FundDistributionController extends Controller
             return response()->json(['ok' => false, 'msg' => 'Delivered record cannot be updated'], 422);
         }
 
+        $hasSourceInput = array_key_exists('collection_type', $data)
+            || array_key_exists('library_id', $data)
+            || array_key_exists('collection_source', $data);
+        $source = $hasSourceInput ? $this->normalizeSourceFields($data) : null;
+
+        if ($source !== null && $source['collection_type'] === 'library' && empty($source['library_id']) && empty($source['collection_source'])) {
+            return response()->json([
+                'ok'  => false,
+                'msg' => 'Please select a library or enter the library details.',
+            ], 422);
+        }
+
         $receivedNote = trim((string) ($data['received_note'] ?? ''));
 
         DB::beginTransaction();
@@ -325,6 +340,13 @@ class FundDistributionController extends Controller
             if (!$dist || $dist->status === 'delivered') {
                 DB::rollBack();
                 return response()->json(['ok' => false, 'msg' => 'Delivered record cannot be updated'], 422);
+            }
+
+            if ($source !== null) {
+                $dist->collection_type = $source['collection_type'];
+                $dist->library_id = $source['library_id'];
+                $dist->collection_source = $source['collection_source'];
+                $dist->load('library:id,library_name');
             }
 
             $targetAmount = (float) $dist->amount;
@@ -390,6 +412,11 @@ class FundDistributionController extends Controller
                     'received_amount' => $actualAmount,
                     'received_at'     => $now,
                 ];
+                if ($source !== null) {
+                    $reqUpdate['collection_type'] = $source['collection_type'];
+                    $reqUpdate['library_id'] = $source['library_id'];
+                    $reqUpdate['collection_source'] = $source['collection_source'];
+                }
                 if ($receivedNote !== '') {
                     $reqUpdate['received_note'] = $receivedNote;
                 }

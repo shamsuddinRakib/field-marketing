@@ -32,11 +32,12 @@
 
       @php
         $collectionTypes = \App\Models\backend\FundDistribution::COLLECTION_TYPES;
-        $currentCollectionType = $fundDistribution->collection_type ?: 'office';
+        $currentCollectionType = $fundDistribution->collection_type ?: '';
       @endphp
       <div class="col-md-6 mb-20">
         <label class="form-label text-sm mb-8">Collection Source Type</label>
         <select name="collection_type" id="fd_edit_collection_type" class="form-select">
+          <option value="">Select Source Type (Optional)</option>
           @foreach ($collectionTypes as $key => $label)
             <option value="{{ $key }}" {{ $currentCollectionType === $key ? 'selected' : '' }}>{{ $label }}</option>
           @endforeach
@@ -58,7 +59,7 @@
         <label class="form-label text-sm mb-8">Source Details / Instruction (Optional)</label>
         <input type="text" name="collection_source" id="fd_edit_collection_source" class="form-control radius-8"
                value="{{ $fundDistribution->collection_source }}"
-               placeholder="e.g., Head Office cash / bKash 017XXXXXXXX / Person name">
+               placeholder="e.g., Library note / bKash 017XXXXXXXX / Person name">
         <div class="invalid-feedback d-block collection_source-error" style="display:none"></div>
       </div>
     </div>

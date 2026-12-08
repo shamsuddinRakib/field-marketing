@@ -7,12 +7,14 @@ use App\Models\backend\AssignSpecimen;
 use App\Models\backend\AssignSpecimenItem;
 use App\Models\backend\CurrentStock;
 use App\Models\backend\Institution;
+use App\Models\backend\Library;
 use App\Models\backend\MarketingRepresentative;
 use App\Models\backend\StockLedger;
 use App\Models\backend\Teacher;
 use App\Models\backend\Upazila;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AssignSpecimenController extends Controller
 {
@@ -30,7 +32,7 @@ class AssignSpecimenController extends Controller
         $searchVal = trim($request->input('search.value', ''));
 
         $base = AssignSpecimen::query()
-            ->select(['id', 'user_id', 'teacher_id', 'library_id', 'assign_inst_type', 'upazila_id', 'district_id', 'division_id', 'address', 'visit_date', 'latitude', 'longitude', 'note', 'status', 'created_at'])
+            ->select(['id', 'user_id', 'teacher_id', 'library_id', 'assign_inst_type', 'upazila_id', 'district_id', 'division_id', 'address', 'visit_type', 'visit_date', 'latitude', 'longitude', 'note', 'status', 'created_at'])
             ->with([
                 'user:id,name,phone',
                 'upazila',
@@ -123,6 +125,9 @@ class AssignSpecimenController extends Controller
             }
 
             $qty = (float) ($b->items_qty ?? 0);
+            $qtyDisplay = $b->isVisitOnly()
+                ? '<span class="badge text-xs fw-semibold bg-warning-focus text-warning-main px-10 py-4 radius-4">Visit Only</span>'
+                : number_format((float) $qty);
 
             $type = $b->teacher_id ? 'teacher' : ($b->library_id ? 'library' : '—');
             $typeBadge = $type === 'teacher'
@@ -184,7 +189,7 @@ class AssignSpecimenController extends Controller
                 $typeBadge,
                 $visited,
                 $whenCol,
-                number_format((float) $qty),
+                $qtyDisplay,
                 e($b->note ?? '—'),
                 $statusBadge,
                 $actions,
@@ -211,7 +216,16 @@ class AssignSpecimenController extends Controller
 
     public function store(Request $req)
     {
+        $visitType = $req->input('visit_type') === AssignSpecimen::VISIT_TYPE_VISIT_ONLY
+            ? AssignSpecimen::VISIT_TYPE_VISIT_ONLY
+            : AssignSpecimen::VISIT_TYPE_SPECIMEN;
+
+        $itemsRules = $visitType === AssignSpecimen::VISIT_TYPE_SPECIMEN
+            ? ['required', 'array', 'min:1']
+            : ['nullable', 'array'];
+
         $data = $req->validate([
+            'visit_type'          => ['nullable', 'string', 'in:' . AssignSpecimen::VISIT_TYPE_SPECIMEN . ',' . AssignSpecimen::VISIT_TYPE_VISIT_ONLY],
             'user_id'             => ['required', 'integer', 'exists:users,id'],
             'customer_type'       => ['required', 'in:teacher,library'],
             'teacher_id'          => ['nullable', 'integer', 'exists:teachers,id', 'required_if:customer_type,teacher'],
@@ -225,31 +239,37 @@ class AssignSpecimenController extends Controller
             'latitude'            => ['nullable', 'numeric'],
             'longitude'           => ['nullable', 'numeric'],
             'note'                => ['nullable', 'string', 'max:255'],
-            'items'               => ['required', 'array', 'min:1'],
-            'items.*.product_id'  => ['required', 'integer', 'exists:products,id'],
-            'items.*.quantity'    => ['required', 'integer', 'min:1'],
+            'items'               => $itemsRules,
+            'items.*.product_id'  => ['required_with:items', 'integer', 'exists:products,id'],
+            'items.*.quantity'    => ['required_with:items', 'integer', 'min:1'],
         ]);
 
+        $data = $this->validateAndResolveLibraryLocation($data);
+
         $merged = [];
-        foreach ($data['items'] as $item) {
-            $pid = (int) $item['product_id'];
-            $merged[$pid] = ($merged[$pid] ?? 0) + (int) $item['quantity'];
+        if ($visitType === AssignSpecimen::VISIT_TYPE_SPECIMEN && !empty($data['items'])) {
+            foreach ($data['items'] as $item) {
+                $pid = (int) $item['product_id'];
+                $merged[$pid] = ($merged[$pid] ?? 0) + (int) $item['quantity'];
+            }
         }
 
         DB::beginTransaction();
         try {
-            // 1. Verify MR has sufficient specimen stock in hand before assigning
-            foreach ($merged as $productId => $qty) {
-                $stock = CurrentStock::where('user_id', $data['user_id'])
-                    ->where('product_id', $productId)
-                    ->lockForUpdate()
-                    ->first();
+            // 1. Verify MR has sufficient specimen stock in hand before assigning (when giving products)
+            if (!empty($merged)) {
+                foreach ($merged as $productId => $qty) {
+                    $stock = CurrentStock::where('user_id', $data['user_id'])
+                        ->where('product_id', $productId)
+                        ->lockForUpdate()
+                        ->first();
 
-                $available = $stock ? (int) $stock->specimen_stock : 0;
-                if ($available < $qty) {
-                    $prod = \App\Models\backend\Product::find($productId);
-                    $productName = $prod?->name ?? ("Product #" . $productId);
-                    throw new \Exception("Insufficient specimen stock for '{$productName}' (Available: {$available}, Requested: {$qty})");
+                    $available = $stock ? (int) $stock->specimen_stock : 0;
+                    if ($available < $qty) {
+                        $prod = \App\Models\backend\Product::find($productId);
+                        $productName = $prod?->name ?? ("Product #" . $productId);
+                        throw new \Exception("Insufficient specimen stock for '{$productName}' (Available: {$available}, Requested: {$qty})");
+                    }
                 }
             }
 
@@ -263,6 +283,7 @@ class AssignSpecimenController extends Controller
                 'district_id'      => $data['district_id'] ?? null,
                 'division_id'      => $data['division_id'] ?? null,
                 'address'          => $data['address'] ?? null,
+                'visit_type'       => $visitType,
                 'visit_date'       => !empty($data['visit_date']) ? $data['visit_date'] : now()->toDateString(),
                 'latitude'         => $data['latitude'] ?? null,
                 'longitude'        => $data['longitude'] ?? null,
@@ -270,47 +291,53 @@ class AssignSpecimenController extends Controller
                 'status'           => 'approved',
             ]);
 
-            // 3. Create items, decrement CurrentStock, and record StockLedger OUT
-            foreach ($merged as $productId => $qty) {
-                AssignSpecimenItem::create([
-                    'assign_specimen_id' => $specimen->id,
-                    'product_id'         => $productId,
-                    'quantity'           => $qty,
-                ]);
+            // 3. Create items, decrement CurrentStock, and record StockLedger OUT (when giving products)
+            if (!empty($merged)) {
+                foreach ($merged as $productId => $qty) {
+                    AssignSpecimenItem::create([
+                        'assign_specimen_id' => $specimen->id,
+                        'product_id'         => $productId,
+                        'quantity'           => $qty,
+                    ]);
 
-                $stock = CurrentStock::where('user_id', $data['user_id'])
-                    ->where('product_id', $productId)
-                    ->first();
+                    $stock = CurrentStock::where('user_id', $data['user_id'])
+                        ->where('product_id', $productId)
+                        ->first();
 
-                if ($stock) {
-                    $stock->decrement('specimen_stock', $qty);
-                    $stock->current_stock = (int) $stock->specimen_stock + (int) $stock->sale_stock;
-                    $stock->save();
+                    if ($stock) {
+                        $stock->decrement('specimen_stock', $qty);
+                        $stock->current_stock = (int) $stock->specimen_stock + (int) $stock->sale_stock;
+                        $stock->save();
+                    }
+
+                    StockLedger::create([
+                        'ref_type'   => 'Assign',
+                        'ref_id'     => $specimen->id,
+                        'product_id' => $productId,
+                        'stock_type' => 'specimen',
+                        'quantity'   => $qty,
+                        'direction'  => 'OUT',
+                        'note'       => $specimen->note ?? '',
+                    ]);
                 }
-
-                StockLedger::create([
-                    'ref_type'   => 'Assign',
-                    'ref_id'     => $specimen->id,
-                    'product_id' => $productId,
-                    'stock_type' => 'specimen',
-                    'quantity'   => $qty,
-                    'direction'  => 'OUT',
-                    'note'       => $specimen->note ?? '',
-                ]);
             }
 
             DB::commit();
 
+            $successMsg = $visitType === AssignSpecimen::VISIT_TYPE_VISIT_ONLY
+                ? 'Visit recorded successfully'
+                : 'Specimen assigned and approved successfully';
+
             if ($req->ajax() || $req->wantsJson()) {
                 return response()->json([
                     'ok'       => true,
-                    'msg'      => 'Specimen assigned and approved successfully',
+                    'msg'      => $successMsg,
                     'redirect' => route('assign-specimen.index'),
                     'data'     => ['id' => $specimen->id]
                 ]);
             }
 
-            return redirect()->route('assign-specimen.index')->with('success', 'Specimen assigned and approved successfully');
+            return redirect()->route('assign-specimen.index')->with('success', $successMsg);
         } catch (\Throwable $e) {
             DB::rollBack();
 
@@ -381,7 +408,16 @@ class AssignSpecimenController extends Controller
         //     return back()->with('error', 'Only pending records can be updated');
         // }
 
+        $visitType = $req->input('visit_type') === AssignSpecimen::VISIT_TYPE_VISIT_ONLY
+            ? AssignSpecimen::VISIT_TYPE_VISIT_ONLY
+            : AssignSpecimen::VISIT_TYPE_SPECIMEN;
+
+        $itemsRules = $visitType === AssignSpecimen::VISIT_TYPE_SPECIMEN
+            ? ['required', 'array', 'min:1']
+            : ['nullable', 'array'];
+
         $data = $req->validate([
+            'visit_type'          => ['nullable', 'string', 'in:' . AssignSpecimen::VISIT_TYPE_SPECIMEN . ',' . AssignSpecimen::VISIT_TYPE_VISIT_ONLY],
             'user_id'             => ['required', 'integer', 'exists:users,id'],
             'customer_type'       => ['required', 'in:teacher,library'],
             'teacher_id'          => ['nullable', 'integer', 'exists:teachers,id', 'required_if:customer_type,teacher'],
@@ -395,15 +431,19 @@ class AssignSpecimenController extends Controller
             'latitude'            => ['nullable', 'numeric'],
             'longitude'           => ['nullable', 'numeric'],
             'note'                => ['nullable', 'string', 'max:255'],
-            'items'               => ['required', 'array', 'min:1'],
-            'items.*.product_id'  => ['required', 'integer', 'exists:products,id'],
-            'items.*.quantity'    => ['required', 'integer', 'min:1'],
+            'items'               => $itemsRules,
+            'items.*.product_id'  => ['required_with:items', 'integer', 'exists:products,id'],
+            'items.*.quantity'    => ['required_with:items', 'integer', 'min:1'],
         ]);
 
+        $data = $this->validateAndResolveLibraryLocation($data);
+
         $merged = [];
-        foreach ($data['items'] as $item) {
-            $pid = (int) $item['product_id'];
-            $merged[$pid] = ($merged[$pid] ?? 0) + (int) $item['quantity'];
+        if ($visitType === AssignSpecimen::VISIT_TYPE_SPECIMEN && !empty($data['items'])) {
+            foreach ($data['items'] as $item) {
+                $pid = (int) $item['product_id'];
+                $merged[$pid] = ($merged[$pid] ?? 0) + (int) $item['quantity'];
+            }
         }
 
         DB::beginTransaction();
@@ -417,6 +457,7 @@ class AssignSpecimenController extends Controller
                 'district_id'      => $data['district_id'] ?? null,
                 'division_id'      => $data['division_id'] ?? null,
                 'address'          => $data['address'] ?? null,
+                'visit_type'       => $visitType,
                 'visit_date'       => !empty($data['visit_date']) ? $data['visit_date'] : now()->toDateString(),
                 'latitude'         => $data['latitude'] ?? null,
                 'longitude'        => $data['longitude'] ?? null,
@@ -425,11 +466,13 @@ class AssignSpecimenController extends Controller
 
             $assignSpecimen->items()->delete();
 
-            foreach ($merged as $productId => $qty) {
-                $assignSpecimen->items()->create([
-                    'product_id' => $productId,
-                    'quantity'   => $qty,
-                ]);
+            if (!empty($merged)) {
+                foreach ($merged as $productId => $qty) {
+                    $assignSpecimen->items()->create([
+                        'product_id' => $productId,
+                        'quantity'   => $qty,
+                    ]);
+                }
             }
 
             DB::commit();
@@ -457,30 +500,13 @@ class AssignSpecimenController extends Controller
     public function upazilasSelect2(Request $request)
     {
         $term   = trim($request->input('q', ''));
-        $userId = $request->input('user_id');
-        $repId  = $request->input('marketing_representative_id');
+        $userId = $request->filled('user_id') ? (int) $request->input('user_id') : null;
+        $repId  = $request->filled('marketing_representative_id') ? (int) $request->input('marketing_representative_id') : null;
 
         $query = Upazila::query()->with('upazila_district.district_division');
 
         if ($userId || $repId) {
-            $repQuery = MarketingRepresentative::with('territories');
-            if ($repId) {
-                $repQuery->where('id', $repId);
-            } elseif ($userId) {
-                $repQuery->where('user_id', $userId);
-            }
-
-            $reps = $repQuery->get();
-            $upazilaIds = [];
-            foreach ($reps as $rep) {
-                $territoryIds = $rep->territories->pluck('upazila_id')->filter()->all();
-                $upazilaIds = array_merge($upazilaIds, $territoryIds);
-                if ($rep->upazila_id) {
-                    $upazilaIds[] = $rep->upazila_id;
-                }
-            }
-            $upazilaIds = array_values(array_unique(array_filter($upazilaIds)));
-
+            $upazilaIds = $this->resolveMrUpazilaIds($userId, $repId);
             if (!empty($upazilaIds)) {
                 $query->whereIn('id', $upazilaIds);
             } else {
@@ -513,6 +539,128 @@ class AssignSpecimenController extends Controller
                 ];
             })->values(),
         ]);
+    }
+
+    /**
+     * Select2 endpoint for libraries scoped strictly to the selected MR's assigned upazilas.
+     */
+    public function librariesSelect2(Request $request)
+    {
+        $term      = trim($request->input('q', ''));
+        $userId    = $request->filled('user_id') ? (int) $request->input('user_id') : null;
+        $repId     = $request->filled('marketing_representative_id') ? (int) $request->input('marketing_representative_id') : null;
+        $upazilaId = $request->filled('upazila_id') ? (int) $request->input('upazila_id') : null;
+
+        $assignedUpazilaIds = $this->resolveMrUpazilaIds($userId, $repId);
+        if (empty($assignedUpazilaIds)) {
+            return response()->json(['results' => []]);
+        }
+
+        $targetUpazilaIds = $assignedUpazilaIds;
+        if ($upazilaId) {
+            if (!in_array($upazilaId, $assignedUpazilaIds, true)) {
+                return response()->json(['results' => []]);
+            }
+            $targetUpazilaIds = [$upazilaId];
+        }
+
+        $libraries = Library::query()
+            ->with(['upazila', 'district', 'division'])
+            ->where('status', 1)
+            ->whereIn('upazila_id', $targetUpazilaIds)
+            ->when($term !== '', function ($q) use ($term) {
+                $q->where(function ($b) use ($term) {
+                    $b->where('library_name', 'like', "%{$term}%")
+                        ->orWhere('code', 'like', "%{$term}%")
+                        ->orWhere('phone', 'like', "%{$term}%");
+                });
+            })
+            ->orderBy('library_name')
+            ->limit(50)
+            ->get();
+
+        return response()->json([
+            'results' => $libraries->map(function ($lib) {
+                $upzName = $lib->upazila?->upazila_name ?? '';
+                $text    = $lib->library_name;
+                if ($lib->code) {
+                    $text .= " ({$lib->code})";
+                }
+                if ($upzName) {
+                    $text .= " - {$upzName}";
+                }
+
+                return [
+                    'id'            => $lib->id,
+                    'text'          => $text,
+                    'library_name'  => $lib->library_name,
+                    'phone'         => $lib->phone ?? '',
+                    'upazila_id'    => $lib->upazila_id,
+                    'upazila_name'  => $upzName,
+                    'district_id'   => $lib->district_id,
+                    'district_name' => $lib->district?->district_name ?? '',
+                    'division_id'   => $lib->division_id,
+                    'division_name' => $lib->division?->name ?? ($lib->division?->bn_name ?? ''),
+                    'address'       => $lib->address ?? '',
+                ];
+            })->values(),
+        ]);
+    }
+
+    /**
+     * Collect all unique upazila IDs assigned to the representative via territories and primary upazila.
+     *
+     * @return int[]
+     */
+    private function resolveMrUpazilaIds(?int $userId, ?int $repId = null): array
+    {
+        if (!$userId && !$repId) {
+            return [];
+        }
+
+        $repQuery = MarketingRepresentative::with('territories');
+        if ($repId) {
+            $repQuery->where('id', $repId);
+        } else {
+            $repQuery->where('user_id', $userId);
+        }
+
+        $upazilaIds = [];
+        foreach ($repQuery->get() as $rep) {
+            $territoryIds = $rep->territories->pluck('upazila_id')->filter()->all();
+            $upazilaIds   = array_merge($upazilaIds, $territoryIds);
+            if ($rep->upazila_id) {
+                $upazilaIds[] = $rep->upazila_id;
+            }
+        }
+
+        return array_values(array_unique(array_map('intval', array_filter($upazilaIds))));
+    }
+
+    /**
+     * Ensure selected library belongs to the MR's assigned upazilas and auto-fill missing location fields.
+     */
+    private function validateAndResolveLibraryLocation(array $data): array
+    {
+        if (($data['customer_type'] ?? null) !== 'library' || empty($data['library_id'])) {
+            return $data;
+        }
+
+        $library            = Library::find($data['library_id']);
+        $assignedUpazilaIds = $this->resolveMrUpazilaIds((int) $data['user_id']);
+
+        if (!$library || empty($assignedUpazilaIds) || !in_array((int) $library->upazila_id, $assignedUpazilaIds, true)) {
+            throw ValidationException::withMessages([
+                'library_id' => ['Selected library does not belong to this representative\'s assigned upazilas.'],
+            ]);
+        }
+
+        $data['upazila_id']  = $data['upazila_id'] ?? $library->upazila_id;
+        $data['district_id'] = $data['district_id'] ?? $library->district_id;
+        $data['division_id'] = $data['division_id'] ?? $library->division_id;
+        $data['address']     = $data['address'] ?? $library->address;
+
+        return $data;
     }
 
     public function teachersByPhoneSelect2(Request $request)
@@ -678,7 +826,7 @@ class AssignSpecimenController extends Controller
 
         $assignSpecimen->load('items.product');
 
-        if ($assignSpecimen->items->isEmpty()) {
+        if ($assignSpecimen->items->isEmpty() && !$assignSpecimen->isVisitOnly()) {
             return response()->json(['ok' => false, 'msg' => 'No items to approve'], 422);
         }
 

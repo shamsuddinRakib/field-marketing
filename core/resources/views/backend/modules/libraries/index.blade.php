@@ -35,6 +35,11 @@
                         auth()->user()->canDo('institution.institutions.store') ||
                         auth()->user()->isSuper())
                     <button type="button"
+                        class="btn btn-outline-success btn-sm px-12 py-8 radius-8 d-flex align-items-center gap-2 AjaxModal"
+                        data-ajax-modal="{{ route('library.libraries.importModal') }}" data-size="lg">
+                        <iconify-icon icon="lucide:file-spreadsheet" class="text-xl"></iconify-icon>Import Excel
+                    </button>
+                    <button type="button"
                         class="btn btn-primary btn-sm px-12 py-8 radius-8 d-flex align-items-center gap-2 AjaxModal"
                         data-ajax-modal="{{ Route::has('library.libraries.createModal') ? route('library.libraries.createModal') : '#' }}"
                         data-size="lg" data-onload="LibrariesIndex.onLoad" data-onsuccess="LibrariesIndex.onSaved">
@@ -54,12 +59,13 @@
                             </div>
                         </th>
                         <th>Library Name <span class="text-danger">*</span></th>
-                        <th>Library Code</th>
-                        <th>Email</th>
+                        <th>Owner Name</th>
+                        {{-- <th>Library Code</th>
+                        <th>Email</th> --}}
                         <th>Phone <span class="text-danger">*</span></th>
-                        <th>Division</th>
-                        <th>District</th>
                         <th>Upazila</th>
+                        <th>District</th>
+                        <th>Division</th>
                         <th>Address</th>
                         <th>Status</th>
                         <th>Actions</th>

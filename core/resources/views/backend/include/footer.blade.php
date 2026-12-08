@@ -148,6 +148,14 @@
     overflow: hidden !important;
 }
 
+.modal-dialog-scrollable .modal-content > form {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+}
+
 .modal-dialog-scrollable .modal-header {
     flex-shrink: 0 !important;
 }
@@ -159,6 +167,7 @@
 .modal-dialog-scrollable .modal-body {
     overflow-y: auto !important;
     flex: 1 1 auto !important;
+    min-height: 0 !important;
     -webkit-overflow-scrolling: touch !important;
     overscroll-behavior: contain !important;
 }

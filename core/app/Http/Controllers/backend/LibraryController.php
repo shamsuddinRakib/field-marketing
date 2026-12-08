@@ -28,6 +28,254 @@ class LibraryController extends Controller
         return view('backend.modules.libraries.edit_modal', compact('library'));
     }
 
+    public function importModal()
+    {
+        return view('backend.modules.libraries.import_modal');
+    }
+
+    public function importChunk(Request $request)
+    {
+        if (!Schema::hasTable('libraries')) {
+            return response()->json(['ok' => false, 'msg' => 'Libraries table not found.'], 422);
+        }
+
+        $rows = $request->input('rows', []);
+        if (!is_array($rows) || empty($rows)) {
+            return response()->json([
+                'ok'             => true,
+                'inserted'       => 0,
+                'skipped'        => 0,
+                'inserted_items' => [],
+                'skipped_items'  => [],
+                'errors'         => [],
+            ]);
+        }
+
+        $inserted      = 0;
+        $skipped       = 0;
+        $insertedItems = [];
+        $skippedItems  = [];
+        $errors        = [];
+
+        foreach ($rows as $index => $row) {
+            $rowNum      = $row['row_num'] ?? ($index + 1);
+            $libraryName = trim((string) ($row['library_name'] ?? ''));
+            $ownerName   = trim((string) ($row['owner_name'] ?? ''));
+            $rawPhone    = trim((string) ($row['phone'] ?? ''));
+            $phone       = $this->normalizePhone($rawPhone);
+
+            $districtName = trim((string) ($row['district'] ?? ''));
+            $upazilaName  = trim((string) ($row['upazila'] ?? $row['upazilla'] ?? ''));
+            $divisionName = trim((string) ($row['division'] ?? ''));
+            $address      = trim((string) ($row['address'] ?? ''));
+            $statusRaw    = trim((string) ($row['status'] ?? 'Active'));
+            $status       = in_array(strtolower($statusRaw), ['1', 'active', 'true', 'সক্রিয়'], true) ? 1 : 0;
+
+            if ($libraryName === '' && $rawPhone === '') {
+                continue;
+            }
+
+            if ($libraryName === '') {
+                $skipped++;
+                $skippedItems[] = [
+                    'row'          => $rowNum,
+                    'library_name' => '-',
+                    'owner_name'   => $ownerName ?: '-',
+                    'phone'        => $phone ?: ($rawPhone ?: '-'),
+                    'upazila'      => $upazilaName ?: '-',
+                    'district'     => $districtName ?: '-',
+                    'address'      => $address ?: '-',
+                    'reason'       => 'Library name is required',
+                ];
+                continue;
+            }
+
+            if ($phone === '') {
+                $skipped++;
+                $skippedItems[] = [
+                    'row'          => $rowNum,
+                    'library_name' => $libraryName,
+                    'owner_name'   => $ownerName ?: '-',
+                    'phone'        => '-',
+                    'upazila'      => $upazilaName ?: '-',
+                    'district'     => $districtName ?: '-',
+                    'address'      => $address ?: '-',
+                    'reason'       => 'Valid phone number is required',
+                ];
+                continue;
+            }
+
+            // 1. Resolve District
+            $district   = $districtName !== '' && function_exists('resolve_district_by_name')
+                ? resolve_district_by_name($districtName)
+                : null;
+            $districtId = $district ? $district->district_id : null;
+            $divisionId = $district ? $district->district_division_id : null;
+
+            if ($districtName !== '' && !$districtId) {
+                $skipped++;
+                $skippedItems[] = [
+                    'row'          => $rowNum,
+                    'library_name' => $libraryName,
+                    'owner_name'   => $ownerName ?: '-',
+                    'phone'        => $phone,
+                    'upazila'      => $upazilaName ?: '-',
+                    'district'     => $districtName,
+                    'address'      => $address ?: '-',
+                    'reason'       => "District '{$districtName}' not recognized in database. Please check spelling.",
+                ];
+                continue;
+            }
+
+            // 2. Resolve Upazila (strictly scoped by districtId when district is known)
+            $upazila   = $upazilaName !== '' && function_exists('resolve_upazila_by_name')
+                ? resolve_upazila_by_name($upazilaName, $districtId)
+                : null;
+            $upazilaId = $upazila ? $upazila->id : null;
+
+            if ($upazilaName !== '') {
+                $locText = $district ? ($district->district_bn_name ?: $district->district_name) : $districtName;
+
+                if ($districtId && !$upazilaId) {
+                    $skipped++;
+                    $skippedItems[] = [
+                        'row'          => $rowNum,
+                        'library_name' => $libraryName,
+                        'owner_name'   => $ownerName ?: '-',
+                        'phone'        => $phone,
+                        'upazila'      => $upazilaName,
+                        'district'     => $locText ?: '-',
+                        'address'      => $address ?: '-',
+                        'reason'       => "Upazila '{$upazilaName}' not found under District '{$locText}'.",
+                    ];
+                    continue;
+                }
+
+                if (!$districtId && !$upazilaId) {
+                    $skipped++;
+                    $skippedItems[] = [
+                        'row'          => $rowNum,
+                        'library_name' => $libraryName,
+                        'owner_name'   => $ownerName ?: '-',
+                        'phone'        => $phone,
+                        'upazila'      => $upazilaName,
+                        'district'     => $districtName ?: '-',
+                        'address'      => $address ?: '-',
+                        'reason'       => "Upazila '{$upazilaName}' exists in multiple districts. District name is required.",
+                    ];
+                    continue;
+                }
+            }
+
+            if (!$districtId && $upazila && $upazila->upazila_district) {
+                $districtId = $upazila->upazila_district->district_id;
+                $divisionId = $upazila->upazila_district->district_division_id;
+            }
+
+            if (!$divisionId && $divisionName !== '') {
+                $div = \App\Models\backend\Division::where('name', 'like', "%{$divisionName}%")
+                    ->orWhere('bn_name', 'like', "%{$divisionName}%")
+                    ->first();
+                if ($div) {
+                    $divisionId = $div->id;
+                }
+            }
+
+            try {
+                // 3. Duplicate check by unique phone number
+                $existing = Library::where('phone', $phone)->first();
+
+                if ($existing) {
+                    $updateData = [];
+                    if (empty($existing->owner_name) && $ownerName !== '') {
+                        $updateData['owner_name'] = $ownerName;
+                    }
+                    if (empty($existing->upazila_id) && $upazilaId) {
+                        $updateData['upazila_id'] = $upazilaId;
+                    }
+                    if (empty($existing->district_id) && $districtId) {
+                        $updateData['district_id'] = $districtId;
+                    }
+                    if (empty($existing->division_id) && $divisionId) {
+                        $updateData['division_id'] = $divisionId;
+                    }
+                    if (empty($existing->address) && $address !== '') {
+                        $updateData['address'] = $address;
+                    }
+
+                    if (!empty($updateData)) {
+                        $existing->update($updateData);
+                        $inserted++;
+                        $insertedItems[] = [
+                            'row'          => $rowNum,
+                            'library_name' => $existing->library_name,
+                            'owner_name'   => $existing->owner_name ?: ($ownerName ?: '-'),
+                            'phone'        => $phone,
+                            'upazila'      => $upazila ? $upazila->upazila_name : ($upazilaName ?: '-'),
+                            'district'     => $district ? $district->district_name : ($districtName ?: '-'),
+                            'action'       => 'updated',
+                        ];
+                    } else {
+                        $skipped++;
+                        $skippedItems[] = [
+                            'row'          => $rowNum,
+                            'library_name' => $libraryName,
+                            'owner_name'   => $ownerName ?: '-',
+                            'phone'        => $phone,
+                            'upazila'      => $upazila ? $upazila->upazila_name : ($upazilaName ?: '-'),
+                            'district'     => $district ? $district->district_name : ($districtName ?: '-'),
+                            'address'      => $address ?: '-',
+                            'reason'       => "Phone '{$phone}' already exists for Library '{$existing->library_name}'",
+                        ];
+                    }
+                    continue;
+                }
+
+                Library::create([
+                    'library_name' => $libraryName,
+                    'owner_name'   => $ownerName !== '' ? $ownerName : null,
+                    'phone'        => $phone,
+                    'upazila_id'   => $upazilaId,
+                    'district_id'  => $districtId,
+                    'division_id'  => $divisionId,
+                    'address'      => $address !== '' ? $address : null,
+                    'status'       => $status,
+                ]);
+
+                $inserted++;
+                $insertedItems[] = [
+                    'row'          => $rowNum,
+                    'library_name' => $libraryName,
+                    'owner_name'   => $ownerName ?: '-',
+                    'phone'        => $phone,
+                    'upazila'      => $upazila ? $upazila->upazila_name : ($upazilaName ?: '-'),
+                    'district'     => $district ? $district->district_name : ($districtName ?: '-'),
+                    'action'       => 'inserted',
+                ];
+            } catch (\Throwable $e) {
+                $errors[] = [
+                    'row'          => $rowNum,
+                    'library_name' => $libraryName,
+                    'owner_name'   => $ownerName ?: '-',
+                    'phone'        => $phone,
+                    'upazila'      => $upazilaName ?: '-',
+                    'district'     => $districtName ?: '-',
+                    'address'      => $address ?: '-',
+                    'message'      => $e->getMessage(),
+                ];
+            }
+        }
+
+        return response()->json([
+            'ok'             => true,
+            'inserted'       => $inserted,
+            'skipped'        => $skipped,
+            'inserted_items' => $insertedItems,
+            'skipped_items'  => $skippedItems,
+            'errors'         => $errors,
+        ]);
+    }
+
     public function listAjax(Request $request)
     {
         if (!Schema::hasTable('libraries')) {
@@ -39,7 +287,7 @@ class LibraryController extends Controller
             ]);
         }
 
-        $columns = ['id', 'library_name', 'code', 'email', 'phone', 'division_name', 'district_name', 'upazila_name', 'address', 'status'];
+        $columns = ['id', 'library_name', 'owner_name', /* 'code', 'email', */ 'phone', 'upazila_name', 'district_name', 'division_name', 'address', 'status'];
         $draw = (int) $request->input('draw');
         $start = (int) $request->input('start', 0);
         $length = (int) $request->input('length', 10);
@@ -58,8 +306,9 @@ class LibraryController extends Controller
         if ($search !== '') {
             $query->where(function ($builder) use ($search) {
                 $builder->where('libraries.library_name', 'like', "%{$search}%")
-                    ->orWhere('libraries.code', 'like', "%{$search}%")
-                    ->orWhere('libraries.email', 'like', "%{$search}%")
+                    ->orWhere('libraries.owner_name', 'like', "%{$search}%")
+                    // ->orWhere('libraries.code', 'like', "%{$search}%")
+                    // ->orWhere('libraries.email', 'like', "%{$search}%")
                     ->orWhere('libraries.phone', 'like', "%{$search}%")
                     ->orWhere('libraries.address', 'like', "%{$search}%")
                     ->orWhere('u.upazila_name', 'like', "%{$search}%")
@@ -71,10 +320,11 @@ class LibraryController extends Controller
         $filtered = (clone $query)->count('libraries.id');
         $orderColumn = $columns[$orderIndex] ?? 'id';
         $orderMap = [
-            'upazila_name' => 'u.upazila_name',
+            'upazila_name'  => 'u.upazila_name',
             'district_name' => 'd.district_name',
             'division_name' => 'div.name',
-            'library_name' => 'libraries.library_name',
+            'library_name'  => 'libraries.library_name',
+            'owner_name'    => 'libraries.owner_name',
         ];
         $orderBy = $orderMap[$orderColumn] ?? 'libraries.' . $orderColumn;
         if ($orderColumn === 'library_name') $orderBy = 'libraries.library_name';
@@ -102,12 +352,13 @@ class LibraryController extends Controller
             return [
                 (int) $library->id,
                 e($libraryName ?: '-'),
-                e($library->code ?: '-'),
-                e($library->email ?: '-'),
+                e($library->owner_name ?: '-'),
+                // e($library->code ?: '-'),
+                // e($library->email ?: '-'),
                 e($library->phone ?: '-'),
-                e($library->division_name ?: '-'),
-                e($library->district_name ?: '-'),
                 e($library->upazila_name ?: '-'),
+                e($library->district_name ?: '-'),
+                e($library->division_name ?: '-'),
                 e($library->address ? \Illuminate\Support\Str::limit($library->address, 25) : '-'),
                 $status,
                 $actions,
@@ -217,18 +468,48 @@ class LibraryController extends Controller
 
     private function validated(Request $request, ?Library $library = null): array
     {
+        if ($request->filled('phone')) {
+            $normalizedPhone = $this->normalizePhone((string) $request->input('phone'));
+            if ($normalizedPhone !== '') {
+                $request->merge(['phone' => $normalizedPhone]);
+            }
+        }
+
         $data = $request->validate([
             'library_name' => ['required', 'string', 'max:191'],
-            'code' => ['nullable', 'string', 'max:100', Rule::unique('libraries', 'code')->ignore($library?->id)],
-            'email' => ['nullable', 'email', 'max:191'],
-            'phone' => ['required', 'string', 'max:50'],
-            'upazila_id' => ['nullable', 'integer', 'exists:upazilas,id'],
-            'district_id' => ['nullable', 'integer', 'exists:districts,district_id'],
-            'division_id' => ['nullable', 'integer', 'exists:divisions,id'],
-            'address' => ['nullable', 'string', 'max:1000'],
-            'status' => ['required', 'boolean'],
+            'owner_name'   => ['nullable', 'string', 'max:191'],
+            // 'code'         => ['nullable', 'string', 'max:100', Rule::unique('libraries', 'code')->ignore($library?->id)],
+            // 'email'        => ['nullable', 'email', 'max:191'],
+            'phone'        => ['required', 'string', 'max:50', Rule::unique('libraries', 'phone')->whereNull('deleted_at')->ignore($library?->id)],
+            'upazila_id'   => ['nullable', 'integer', 'exists:upazilas,id'],
+            'district_id'  => ['nullable', 'integer', 'exists:districts,district_id'],
+            'division_id'  => ['nullable', 'integer', 'exists:divisions,id'],
+            'address'      => ['nullable', 'string', 'max:1000'],
+            'status'       => ['required', 'boolean'],
+        ], [
+            'phone.unique' => 'This phone number already exists for another library.',
         ]);
 
         return $data;
+    }
+
+    private function normalizePhone(?string $rawPhone): string
+    {
+        $digits = preg_replace('/[^\d]/', '', trim((string) $rawPhone));
+        if ($digits === '') {
+            return '';
+        }
+
+        if (str_starts_with($digits, '880') && strlen($digits) === 13) {
+            return '0' . substr($digits, 3);
+        }
+        if (str_starts_with($digits, '00880') && strlen($digits) === 15) {
+            return '0' . substr($digits, 5);
+        }
+        if (strlen($digits) === 10 && str_starts_with($digits, '1')) {
+            return '0' . $digits;
+        }
+
+        return $digits;
     }
 }

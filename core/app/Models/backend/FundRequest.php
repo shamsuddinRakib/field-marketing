@@ -14,7 +14,6 @@ class FundRequest extends Model
     ];
 
     public const COLLECTION_TYPES = [
-        'office'   => 'Office / Direct Cash',
         'library'  => 'Library',
         'bank_mfs' => 'Bank / Mobile Banking (bKash / Nagad)',
         'other'    => 'Other / Custom Source',
@@ -77,7 +76,9 @@ class FundRequest extends Model
     public function resolvedSourceDisplay(): ?string
     {
         $type = $this->collection_type;
-        $typeLabel = $type ? (self::COLLECTION_TYPES[$type] ?? ucfirst(str_replace('_', ' ', $type))) : null;
+        $typeLabel = $type
+            ? (self::COLLECTION_TYPES[$type] ?? ($type === 'office' ? 'Office / Direct Cash' : ucfirst(str_replace('_', ' ', $type))))
+            : null;
         $libName = $this->library?->library_name;
         $detail = trim((string) ($this->collection_source ?? ''));
 

@@ -42,6 +42,10 @@ class FundRequestController extends Controller
             'success'              => true,
             'message'              => 'Fund requests fetched successfully.',
             'current_fund_balance' => $currentBalance,
+            'collection_types'     => collect(FundRequest::COLLECTION_TYPES)->map(fn ($label, $key) => [
+                'key'   => $key,
+                'label' => $label,
+            ])->values(),
             'data'                 => FundRequestResource::collection(
                 $fundRequests->items()
             ),
@@ -172,16 +176,33 @@ class FundRequestController extends Controller
 
     /**
      * MR reports receipt of requested funds (money) once collected in hand/account.
-     * Records received_amount, received_at, and received_note for Admin verification.
-     * CurrentFund & FundTransferLedger are updated when Admin confirms status as Delivered.
+     * Records collection_type, library_id, collection_source, received_amount, received_at, and received_note
+     * for Admin verification. CurrentFund & FundTransferLedger are updated when Admin confirms Delivered.
      */
     public function confirmReceipt(Request $request, $id)
     {
         $request->validate([
-            'received_amount' => ['nullable', 'numeric', 'min:0.01'],
-            'received_note'   => ['nullable', 'string', 'max:500'],
-            'note'            => ['nullable', 'string', 'max:500'],
+            'received_amount'   => ['nullable', 'numeric', 'min:0.01'],
+            'collection_type'   => ['nullable', 'string', 'in:' . implode(',', array_keys(FundRequest::COLLECTION_TYPES))],
+            'library_id'        => ['nullable', 'integer', 'exists:libraries,id'],
+            'collection_source' => ['nullable', 'string', 'max:250'],
+            'received_note'     => ['nullable', 'string', 'max:500'],
+            'note'              => ['nullable', 'string', 'max:500'],
         ]);
+
+        $collectionType = $request->filled('collection_type') ? trim((string) $request->input('collection_type')) : null;
+        $libraryId = $collectionType === 'library' && $request->filled('library_id')
+            ? (int) $request->input('library_id')
+            : null;
+        $collectionSource = trim((string) $request->input('collection_source', ''));
+        $collectionSource = $collectionSource !== '' ? $collectionSource : null;
+
+        if ($collectionType === 'library' && empty($libraryId) && empty($collectionSource)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please select a library or enter the library details.',
+            ], 422);
+        }
 
         $userId = auth('sanctum')->id() ?: auth()->id();
 
@@ -228,7 +249,12 @@ class FundRequestController extends Controller
                 ], 422);
             }
 
-            if (!is_null($fundRequest->received_at) || !is_null($fundRequest->received_amount)) {
+            if (
+                !is_null($fundRequest->received_at)
+                || !is_null($fundRequest->received_amount)
+                || !is_null($fundRequest->fundDistribution?->received_at)
+                || !is_null($fundRequest->fundDistribution?->received_amount)
+            ) {
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
@@ -243,13 +269,20 @@ class FundRequestController extends Controller
             $shortAmount = max(0.0, round($requestedAmount - $actualAmount, 2));
             $extraAmount = max(0.0, round($actualAmount - $requestedAmount, 2));
 
-            // 1. Record MR reported amount & timestamp; keep status as 'approved' until Admin confirms
+            // 1. Record MR reported source, amount & timestamp; keep status as 'approved' until Admin confirms
+            if ($collectionType !== null) {
+                $fundRequest->collection_type = $collectionType;
+                $fundRequest->library_id = $libraryId;
+                $fundRequest->collection_source = $collectionSource;
+            } elseif ($collectionSource !== null) {
+                $fundRequest->collection_source = $collectionSource;
+            }
             $fundRequest->received_amount = $actualAmount;
             $fundRequest->received_at = $now;
             $fundRequest->received_note = $receivedNote;
             $fundRequest->save();
 
-            // 2. Mirror reported amount on linked pending FundDistribution so Admin sees it immediately
+            // 2. Mirror reported source & amount on linked pending FundDistribution so Admin sees it immediately
             $distribution = $fundRequest->fundDistribution;
             if (!$distribution) {
                 $distribution = FundDistribution::with('library:id,library_name')
@@ -259,6 +292,13 @@ class FundRequestController extends Controller
             }
 
             if ($distribution && $distribution->status !== 'delivered') {
+                if ($collectionType !== null) {
+                    $distribution->collection_type = $collectionType;
+                    $distribution->library_id = $libraryId;
+                    $distribution->collection_source = $collectionSource;
+                } elseif ($collectionSource !== null) {
+                    $distribution->collection_source = $collectionSource;
+                }
                 $distribution->received_amount = $actualAmount;
                 $distribution->received_at = $now;
                 $distribution->save();

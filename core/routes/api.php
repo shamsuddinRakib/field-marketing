@@ -34,6 +34,7 @@ use App\Http\Controllers\api\MrAuthController;
 use App\Http\Controllers\api\MrLocationController;
 use App\Http\Controllers\api\SpotSaleController;
 use App\Http\Controllers\api\SubjectController;
+use App\Http\Controllers\api\TerritoryLookupController;
 use App\Http\Controllers\api\UpazilaController;
 use Illuminate\Http\Request;
 
@@ -163,6 +164,7 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::post('/fund-requests/{id}/confirm-receipt', [FundRequestController::class, 'confirmReceipt'])->name('fund-requests.confirm-receipt');
 
         //Fund_distribution
+        Route::get('/fund-collection-types', [FundDistributionController::class, 'collectionTypes'])->name('fund-collection-types');
         Route::get('/fund-distributions', [FundDistributionController::class, 'index'])->name('fund-distributions.index');
         Route::get('/fund-distributions/{id}', [FundDistributionController::class, 'show'])->name('fund-distributions.show');
         Route::post('/fund-distributions/{id}/confirm-receipt', [FundDistributionController::class, 'confirmReceipt'])->name('fund-distributions.confirm-receipt');
@@ -202,5 +204,13 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         //Division
         Route::get('/divisions', [DivisionController::class, 'index'])->name('divisions.index');
         Route::get('/divisions/{id}', [DivisionController::class, 'show'])->name('divisions.show');
+
+        // Territory-scoped lookup APIs (MR assigned upazilas -> institutions -> teachers / libraries)
+        Route::prefix('territory')->name('territory.')->group(function () {
+            Route::get('/upazilas', [TerritoryLookupController::class, 'upazilas'])->name('upazilas');
+            Route::get('/institutions', [TerritoryLookupController::class, 'institutions'])->name('institutions');
+            Route::get('/teachers', [TerritoryLookupController::class, 'teachers'])->name('teachers');
+            Route::get('/libraries', [TerritoryLookupController::class, 'libraries'])->name('libraries');
+        });
     });
 });

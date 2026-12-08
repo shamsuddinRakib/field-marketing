@@ -912,6 +912,11 @@
             const $parentForm = $root.closest('form');
             if ($parentForm.length > 0) {
                 $parentForm.off('submit.posPickerValidate').on('submit.posPickerValidate', function(e) {
+                    const allowEmpty = $root.attr('data-allow-empty') === 'true'
+                        || $parentForm.attr('data-allow-empty-items') === 'true';
+                    if (allowEmpty) {
+                        return true;
+                    }
                     const count = $cartBody.find('.pos-cart-row').length;
                     if (count === 0) {
                         e.preventDefault();

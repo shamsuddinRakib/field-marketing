@@ -41,8 +41,9 @@
       <div class="col-md-6 mb-20">
         <label class="form-label text-sm mb-8">Collection Source Type</label>
         <select name="collection_type" id="fd_create_collection_type" class="form-select">
+          <option value="">Select Source Type (Optional)</option>
           @foreach ($collectionTypes as $key => $label)
-            <option value="{{ $key }}" {{ $key === 'office' ? 'selected' : '' }}>{{ $label }}</option>
+            <option value="{{ $key }}">{{ $label }}</option>
           @endforeach
         </select>
       </div>
@@ -58,7 +59,7 @@
       <div class="col-12 mb-20">
         <label class="form-label text-sm mb-8">Source Details / Instruction (Optional)</label>
         <input type="text" name="collection_source" id="fd_create_collection_source" class="form-control radius-8"
-               placeholder="e.g., Head Office cash / bKash 017XXXXXXXX / Person name">
+               placeholder="e.g., Library note / bKash 017XXXXXXXX / Person name">
         <div class="invalid-feedback d-block collection_source-error" style="display:none"></div>
       </div>
     </div>

@@ -47,6 +47,14 @@
                     <strong class="text-capitalize">{{ $customerType }}</strong>
                 </div>
                 <div class="col-md-6">
+                    <small class="text-muted d-block">Visit Type</small>
+                    @if ($assignSpecimen->isVisitOnly())
+                        <span class="badge text-sm fw-semibold bg-warning-focus text-warning-main px-12 py-6 radius-4">Visit Only (No Product)</span>
+                    @else
+                        <span class="badge text-sm fw-semibold bg-primary-50 text-primary-600 px-12 py-6 radius-4">With Specimen Product</span>
+                    @endif
+                </div>
+                <div class="col-md-6">
                     <small class="text-muted d-block">Recipient</small>
                     {{-- <strong>{{ $recipientName }}</strong> --}}
                     <div>
@@ -117,35 +125,41 @@
     </div>
 
     {{-- ================= ITEMS ================= --}}
-    <h6 class="mb-12 fw-semibold">Specimen Products ({{ $assignSpecimen->items->count() }})</h6>
-    <table class="table table-sm align-middle">
-        <thead class="table-light">
-            <tr>
-                <th>#</th>
-                <th>Product</th>
-                <th class="text-end">Qty</th>
-            </tr>
-        </thead>
-        <tbody>
-            @forelse ($assignSpecimen->items as $idx => $item)
+    @if ($assignSpecimen->isVisitOnly() && $assignSpecimen->items->isEmpty())
+        <div class="alert alert-light border text-muted text-sm mb-0">
+            <strong>Visit Only (No Product):</strong> Representative visited for meeting / discussion without assigning any specimen products.
+        </div>
+    @else
+        <h6 class="mb-12 fw-semibold">Specimen Products ({{ $assignSpecimen->items->count() }})</h6>
+        <table class="table table-sm align-middle">
+            <thead class="table-light">
                 <tr>
-                    <td>{{ $idx + 1 }}</td>
-                    <td>{{ optional($item->product)->name ?? '#' . $item->product_id }}</td>
-                    <td class="text-end">{{ number_format((int) $item->quantity) }}</td>
+                    <th>#</th>
+                    <th>Product</th>
+                    <th class="text-end">Qty</th>
                 </tr>
-            @empty
+            </thead>
+            <tbody>
+                @forelse ($assignSpecimen->items as $idx => $item)
+                    <tr>
+                        <td>{{ $idx + 1 }}</td>
+                        <td>{{ optional($item->product)->name ?? '#' . $item->product_id }}</td>
+                        <td class="text-end">{{ number_format((int) $item->quantity) }}</td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="3" class="text-center text-muted">No items found</td>
+                    </tr>
+                @endforelse
+            </tbody>
+            <tfoot>
                 <tr>
-                    <td colspan="3" class="text-center text-muted">No items found</td>
+                    <th colspan="2" class="text-end">Total Quantity</th>
+                    <th class="text-end">{{ number_format((int) $assignSpecimen->items->sum('quantity')) }}</th>
                 </tr>
-            @endforelse
-        </tbody>
-        <tfoot>
-            <tr>
-                <th colspan="2" class="text-end">Total Quantity</th>
-                <th class="text-end">{{ number_format((int) $assignSpecimen->items->sum('quantity')) }}</th>
-            </tr>
-        </tfoot>
-    </table>
+            </tfoot>
+        </table>
+    @endif
 
     <div class="d-flex justify-content-end gap-2 mt-16">
         <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>

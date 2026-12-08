@@ -1,6 +1,6 @@
 <script>
     (function() {
-        const LIBRARY_UPAZILA_URL = "{{ Route::has('library.libraries.upazilas.select2') ? route('library.libraries.upazilas.select2') : (Route::has('institution.institutions.upazilas.select2') ? route('institution.institutions.upazilas.select2') : url('library/libraries/upazilas-select2')) }}";
+        const LIBRARY_UPAZILA_URL = "{{ Route::has('assign-specimen.upazilas.select2') ? route('assign-specimen.upazilas.select2') : (Route::has('library.libraries.upazilas.select2') ? route('library.libraries.upazilas.select2') : url('library/libraries/upazilas-select2')) }}";
         const INSTITUTION_UPAZILA_URL = "{{ Route::has('institution.institutions.upazilas.select2') ? route('institution.institutions.upazilas.select2') : (Route::has('marketing-representative.marketing-representatives.upazilas.select2') ? route('marketing-representative.marketing-representatives.upazilas.select2') : url('marketing-representative/marketing-representatives/upazilas-select2')) }}";
         const TEACHER_INSTITUTION_URL = "{{ Route::has('teacher.teachers.institutions.select2') ? route('teacher.teachers.institutions.select2') : (Route::has('institution.institutions.select2') ? route('institution.institutions.select2') : url('institution/institutions/select2')) }}";
         const DEPARTMENT_SELECT2_URL = "{{ Route::has('department.select2') ? route('department.select2') : url('department/department/select2') }}";
@@ -44,7 +44,7 @@
             }
         }
 
-        function initModalUpazilaSelect($modal, ajaxUrl) {
+        function initModalUpazilaSelect($modal, ajaxUrl, passRepUser) {
             $modal.find('.js-upazila-select').each(function() {
                 const $select = $(this);
                 const $form = $select.closest('form');
@@ -59,7 +59,13 @@
                         url: ajaxUrl,
                         dataType: 'json',
                         delay: 200,
-                        data: params => ({ q: params.term || '' }),
+                        data: params => {
+                            const payload = { q: params.term || '' };
+                            if (passRepUser) {
+                                payload.user_id = $('#specimenRepSelect').val() || '';
+                            }
+                            return payload;
+                        },
                         processResults: data => data
                     }
                 }).on('select2:select', function(e) {
@@ -76,7 +82,7 @@
 
         window.AssignSpecimenQuickAdd = {
             onLoadLibrary: function($modal) {
-                initModalUpazilaSelect($modal, LIBRARY_UPAZILA_URL);
+                initModalUpazilaSelect($modal, LIBRARY_UPAZILA_URL, true);
             },
 
             onLibraryCreated: function(res) {

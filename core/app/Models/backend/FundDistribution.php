@@ -65,7 +65,9 @@ class FundDistribution extends Model
     public function resolvedSourceDisplay(): ?string
     {
         $type = $this->collection_type;
-        $typeLabel = $type ? (self::COLLECTION_TYPES[$type] ?? ucfirst(str_replace('_', ' ', $type))) : null;
+        $typeLabel = $type
+            ? (self::COLLECTION_TYPES[$type] ?? ($type === 'office' ? 'Office / Direct Cash' : ucfirst(str_replace('_', ' ', $type))))
+            : null;
         $libName = $this->library?->library_name;
         $detail = trim((string) ($this->collection_source ?? ''));
 

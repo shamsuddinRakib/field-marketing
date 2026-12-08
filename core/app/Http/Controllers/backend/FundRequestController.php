@@ -118,7 +118,7 @@ class FundRequestController extends Controller
             $statusBadge = '<a href="javascript:void(0)" class="AjaxModal" 
                             data-ajax-modal="' . route('fund-request.statusModal', $b->id) . '" 
                             data-onsuccess="BranchesIndex.onSaved"
-                            data-size="lg">' . $statusLabel . '</a>';
+                            data-size="md">' . $statusLabel . '</a>';
 
             $requestedAmount = (float) $b->amount;
             $amountCol = '<strong>' . number_format($requestedAmount, 2) . '</strong>';
@@ -237,10 +237,7 @@ class FundRequestController extends Controller
     public function updateStatus(FundRequest $fundRequest, Request $req)
     {
         $validated = $req->validate([
-            'status'            => ['required', 'string', 'in:pending,approved,delivered,rejected,cancelled'],
-            'collection_type'   => ['nullable', 'string', 'in:' . implode(',', array_keys(FundRequest::COLLECTION_TYPES))],
-            'library_id'        => ['nullable', 'integer', 'exists:libraries,id'],
-            'collection_source' => ['nullable', 'string', 'max:250'],
+            'status' => ['required', 'string', 'in:pending,approved,delivered,rejected,cancelled'],
         ]);
 
         $rawStatus = $validated['status'];
@@ -265,47 +262,22 @@ class FundRequestController extends Controller
             return response()->json(['success' => true, 'ok' => true, 'msg' => 'Fund request has been rejected.']);
         }
 
-        $collectionType = $validated['collection_type'] ?? 'office';
-        $libraryId = $collectionType === 'library' ? ($validated['library_id'] ?? null) : null;
-        $collectionSource = trim((string) ($validated['collection_source'] ?? ''));
-        $collectionSource = $collectionSource !== '' ? $collectionSource : null;
-
-        if ($collectionType === 'library' && empty($libraryId) && empty($collectionSource)) {
-            return response()->json([
-                'ok'  => false,
-                'msg' => 'Please select a library or enter the library details.',
-            ], 422);
-        }
-
         try {
-            DB::transaction(function () use ($fundRequest, $collectionType, $libraryId, $collectionSource) {
-                // 1. Mark fund request as approved (requisition granted) & store collection source
+            DB::transaction(function () use ($fundRequest) {
+                // 1. Mark fund request as approved (requisition granted)
+                // Collection source & actual received amount will be submitted by MR after collecting the fund.
                 $fundRequest->status = 'approved';
-                $fundRequest->collection_type = $collectionType;
-                $fundRequest->library_id = $libraryId;
-                $fundRequest->collection_source = $collectionSource;
                 $fundRequest->save();
 
-                // 2. Queue into Fund Distribution with 'pending' status (waiting for actual disbursement)
-                // Note: Money is NOT added to current_funds here! It will only be added once
-                // Admin delivers/disburses the fund or MR confirms receipt.
+                // 2. Queue into Fund Distribution with 'pending' status (waiting for MR report & Admin confirmation)
                 $existingDist = FundDistribution::where('fund_request_id', $fundRequest->id)->first();
                 if (!$existingDist) {
                     FundDistribution::create([
-                        'user_id'           => $fundRequest->user_id,
-                        'fund_request_id'   => $fundRequest->id,
-                        'amount'            => $fundRequest->amount,
-                        'collection_type'   => $collectionType,
-                        'library_id'        => $libraryId,
-                        'collection_source' => $collectionSource,
-                        'note'              => 'Requisition #' . $fundRequest->id . ($fundRequest->note ? ' (' . $fundRequest->note . ')' : ''),
-                        'status'            => 'pending',
-                    ]);
-                } elseif ($existingDist->status === 'pending') {
-                    $existingDist->update([
-                        'collection_type'   => $collectionType,
-                        'library_id'        => $libraryId,
-                        'collection_source' => $collectionSource,
+                        'user_id'         => $fundRequest->user_id,
+                        'fund_request_id' => $fundRequest->id,
+                        'amount'          => $fundRequest->amount,
+                        'note'            => 'Requisition #' . $fundRequest->id . ($fundRequest->note ? ' (' . $fundRequest->note . ')' : ''),
+                        'status'          => 'pending',
                     ]);
                 }
             });
@@ -313,7 +285,7 @@ class FundRequestController extends Controller
             return response()->json([
                 'success' => true,
                 'ok'      => true,
-                'msg'     => 'Fund request approved and queued in Fund Distribution for disbursement.',
+                'msg'     => 'Fund request approved and queued in Fund Distribution.',
             ]);
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'msg' => 'Something went wrong: ' . $e->getMessage()], 500);

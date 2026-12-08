@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\backend\AssignSpecimen;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -15,16 +16,27 @@ class AssignSpecimenResource extends JsonResource
     public function toArray(Request $request): array
     {
         $recipientType = $this->recipientType();
+        $visitType     = method_exists($this->resource, 'resolvedVisitType')
+            ? $this->resolvedVisitType()
+            : ($this->visit_type ?: AssignSpecimen::VISIT_TYPE_SPECIMEN);
 
         $totalQuantity = $this->relationLoaded('items')
             ? (int) $this->items->sum('quantity')
             : ($this->quantity !== null ? (int) $this->quantity : 0);
+
+        $hasItems = $this->relationLoaded('items')
+            ? $this->items->isNotEmpty()
+            : ($totalQuantity > 0);
 
         $firstItemProduct = $this->relationLoaded('items') ? $this->items->first()?->product : null;
 
         return [
             'id'               => $this->id,
             'user_id'          => $this->user_id ? (int) $this->user_id : null,
+            'visit_type'       => $visitType,
+            'visit_type_label' => AssignSpecimen::VISIT_TYPES[$visitType] ?? 'With Specimen Product',
+            'is_visit_only'    => $visitType === AssignSpecimen::VISIT_TYPE_VISIT_ONLY,
+            'has_items'        => $hasItems,
             'customer_type'    => $recipientType,
             'recipient_type'   => $recipientType,
             'teacher_id'       => $this->teacher_id ? (int) $this->teacher_id : null,

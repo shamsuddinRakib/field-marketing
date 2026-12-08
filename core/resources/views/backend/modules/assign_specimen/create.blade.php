@@ -49,7 +49,7 @@
                 <input type="hidden" name="division_id" id="specimenHiddenDivisionId">
 
                 <div class="row g-3">
-                    <div class="col-md-6 mb-12">
+                    <div class="col-md-4 mb-12">
                         <label class="form-label text-sm mb-8">Marketing Representative <span class="text-danger">*</span></label>
                         @php
                             $userRep = auth()->user()->representative ?? \App\Models\backend\MarketingRepresentative::where('user_id', auth()->id())->first();
@@ -63,7 +63,16 @@
                         </select>
                     </div>
 
-                    <div class="col-md-6 mb-12">
+                    <div class="col-md-4 mb-12">
+                        <label class="form-label text-sm mb-8">Visit Type <span class="text-danger">*</span></label>
+                        <select class="form-control form-control-sm" name="visit_type" id="specimenVisitType" required>
+                            <option value="" selected disabled>Select Visit Type</option>
+                            <option value="specimen">With Specimen Product</option>
+                            <option value="visit_only">Visit Only (No Product)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4 mb-12">
                         <label class="form-label text-sm mb-8">Recipient Type <span class="text-danger">*</span></label>
                         <select class="form-control form-control-sm" name="customer_type" id="specimenCustomerType" required>
                             <option value="">Select Type</option>
@@ -88,8 +97,8 @@
                                 </button>
                             @endif
                         </div>
-                        <select class="form-control form-control-sm js-s2-ajax" name="library_id"
-                            id="specimenLibrarySelect" data-url="{{ route('library.libraries.select2') }}"
+                        <select class="form-control form-control-sm" name="library_id"
+                            id="specimenLibrarySelect"
                             data-placeholder="Select Library">
                         </select>
                     </div>
@@ -196,19 +205,28 @@
                         <label class="form-label text-sm mb-8">Note</label>
                         <input type="text" name="note" class="form-control form-control-sm radius-8" placeholder="Optional note">
                     </div>
+
+                    <div class="col-12" id="specimenVisitOnlyNotice" style="display:none;">
+                        <div class="alert alert-info py-10 px-14 mb-0 text-sm d-flex align-items-center gap-2">
+                            <iconify-icon icon="solar:info-circle-outline" class="text-lg flex-shrink-0"></iconify-icon>
+                            <span><strong>Visit Only Mode:</strong> No specimen books/products will be deducted from MR stock. This visit will still be recorded and counted in Quarterly Unique Visits.</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
 
         {{-- 2. REUSABLE POS PRODUCT PICKER COMPONENT --}}
-        @include('backend.modules.products.partial.product_item_picker', [
-            'copy_type'     => 'specimen', 'user_selector' => '#specimenRepSelect',
-        ])
+        <div id="specimenProductPickerWrap">
+            @include('backend.modules.products.partial.product_item_picker', [
+                'copy_type'     => 'specimen', 'user_selector' => '#specimenRepSelect',
+            ])
+        </div>
 
         {{-- 3. ACTIONS --}}
         <div class="d-flex justify-content-end gap-2 mt-24 mb-32">
             <a href="{{ route('assign-specimen.index') }}" class="btn btn-sm btn-outline-secondary">Cancel</a>
-            <button type="submit" class="btn btn-sm btn-primary" id="btnSubmitSpecimen">Save as Pending</button>
+            <button type="submit" class="btn btn-sm btn-primary" id="btnSubmitSpecimen">Save Specimen Assignment</button>
         </div>
     </form>
 @endsection
@@ -216,6 +234,19 @@
 @section('script')
 <script>
     (function() {
+        // Visit Type Toggle (With Product vs Visit Only)
+        function toggleVisitType() {
+            const isVisitOnly = $('#specimenVisitType').val() === 'visit_only';
+            $('#specimenProductPickerWrap').toggle(!isVisitOnly);
+            $('#specimenProductPickerWrap .pos-cart-row :input').prop('disabled', isVisitOnly);
+            $('#specimenVisitOnlyNotice').toggle(isVisitOnly);
+            $('#assignSpecimenCreateForm').attr('data-allow-empty-items', isVisitOnly ? 'true' : 'false');
+            $('#btnSubmitSpecimen').text(isVisitOnly ? 'Save Visit Record' : 'Save Specimen Assignment');
+        }
+
+        $('#specimenVisitType').on('change', toggleVisitType);
+        toggleVisitType();
+
         // Recipient Selection Cascade Logic
         function toggleRecipient() {
             const type = $('#specimenCustomerType').val();
@@ -317,6 +348,7 @@
             $('#specimenTeacherName').val('');
             $('#specimenInstitutionName').val('');
             $('#specimenAddress').val('');
+            $('#specimenLibrarySelect').empty().val(null).trigger('change');
         });
 
         // Institution Select2
@@ -418,8 +450,25 @@
             }
         });
 
-        // Library Select2
-        $('#specimenLibrarySelect').on('select2:select', function(e) {
+        // Library Select2 (scoped strictly to selected MR's assigned upazilas)
+        $('#specimenLibrarySelect').select2({
+            width: '100%',
+            placeholder: 'Select Library',
+            allowClear: true,
+            ajax: {
+                url: "{{ route('assign-specimen.libraries.select2') }}",
+                dataType: 'json',
+                delay: 200,
+                cache: false,
+                data: function(params) {
+                    return {
+                        q: params.term || '',
+                        user_id: $('#specimenRepSelect').val() || ''
+                    };
+                },
+                processResults: data => data
+            }
+        }).on('select2:select', function(e) {
             const data = e.params.data || {};
             if (data.upazila_id) $('#specimenHiddenUpazilaId').val(data.upazila_id);
             if (data.district_id) $('#specimenHiddenDistrictId').val(data.district_id);

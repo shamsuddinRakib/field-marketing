@@ -42,6 +42,10 @@ class FundDistributionController extends Controller
             'success'              => true,
             'message'              => 'Fund distributions fetched successfully.',
             'current_fund_balance' => $currentBalance,
+            'collection_types'     => collect(FundRequest::COLLECTION_TYPES)->map(fn ($label, $key) => [
+                'key'   => $key,
+                'label' => $label,
+            ])->values(),
             'data'                 => FundDistributionResource::collection(
                 $fundDistributions->items()
             ),
@@ -86,16 +90,51 @@ class FundDistributionController extends Controller
     }
 
     /**
+     * Collection source types for MR app dropdowns.
+     * Route: GET /api/mr/fund-collection-types
+     */
+    public function collectionTypes()
+    {
+        $items = collect(FundRequest::COLLECTION_TYPES)->map(fn ($label, $key) => [
+            'key'   => $key,
+            'label' => $label,
+        ])->values();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Fund collection types fetched successfully.',
+            'data'    => $items,
+        ]);
+    }
+
+    /**
      * MR reports receipt of distributed funds (direct or requisition-based).
-     * Records received_amount & received_at for Admin verification; Admin confirms Delivered.
+     * Records collection_type, library_id, collection_source, received_amount & received_at for Admin verification.
      */
     public function confirmReceipt(Request $request, $id)
     {
         $request->validate([
-            'received_amount' => ['nullable', 'numeric', 'min:0.01'],
-            'received_note'   => ['nullable', 'string', 'max:500'],
-            'note'            => ['nullable', 'string', 'max:500'],
+            'received_amount'   => ['nullable', 'numeric', 'min:0.01'],
+            'collection_type'   => ['nullable', 'string', 'in:' . implode(',', array_keys(FundRequest::COLLECTION_TYPES))],
+            'library_id'        => ['nullable', 'integer', 'exists:libraries,id'],
+            'collection_source' => ['nullable', 'string', 'max:250'],
+            'received_note'     => ['nullable', 'string', 'max:500'],
+            'note'              => ['nullable', 'string', 'max:500'],
         ]);
+
+        $collectionType = $request->filled('collection_type') ? trim((string) $request->input('collection_type')) : null;
+        $libraryId = $collectionType === 'library' && $request->filled('library_id')
+            ? (int) $request->input('library_id')
+            : null;
+        $collectionSource = trim((string) $request->input('collection_source', ''));
+        $collectionSource = $collectionSource !== '' ? $collectionSource : null;
+
+        if ($collectionType === 'library' && empty($libraryId) && empty($collectionSource)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please select a library or enter the library details.',
+            ], 422);
+        }
 
         $userId = auth('sanctum')->id() ?: auth()->id();
         $receivedNote = $request->input('received_note', $request->input('note', null));
@@ -143,6 +182,13 @@ class FundDistributionController extends Controller
             $shortAmount = max(0.0, round($targetAmount - $actualAmount, 2));
             $extraAmount = max(0.0, round($actualAmount - $targetAmount, 2));
 
+            if ($collectionType !== null) {
+                $distribution->collection_type = $collectionType;
+                $distribution->library_id = $libraryId;
+                $distribution->collection_source = $collectionSource;
+            } elseif ($collectionSource !== null) {
+                $distribution->collection_source = $collectionSource;
+            }
             $distribution->received_amount = $actualAmount;
             $distribution->received_at = $now;
             if (empty($distribution->fund_request_id) && $receivedNote !== null && trim($receivedNote) !== '') {
@@ -156,6 +202,13 @@ class FundDistributionController extends Controller
                     'received_amount' => $actualAmount,
                     'received_at'     => $now,
                 ];
+                if ($collectionType !== null) {
+                    $reqUpdate['collection_type'] = $collectionType;
+                    $reqUpdate['library_id'] = $libraryId;
+                    $reqUpdate['collection_source'] = $collectionSource;
+                } elseif ($collectionSource !== null) {
+                    $reqUpdate['collection_source'] = $collectionSource;
+                }
                 if ($receivedNote !== null) {
                     $reqUpdate['received_note'] = $receivedNote;
                 }

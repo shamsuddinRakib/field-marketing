@@ -14,6 +14,11 @@
         $shortAmt = max(0.0, round($targetAmt - $receivedAmt, 2));
         $extraAmt = max(0.0, round($receivedAmt - $targetAmt, 2));
         $selectedStatus = $isReported ? 'delivered' : $distStatus;
+        $collectionTypes = \App\Models\backend\FundDistribution::COLLECTION_TYPES;
+        $currentCollectionType = $fundDistribution->collection_type ?: ($fundDistribution->fundRequest?->collection_type ?: '');
+        $currentLibraryId = $fundDistribution->library_id ?: $fundDistribution->fundRequest?->library_id;
+        $currentLibrary = $fundDistribution->library ?: $fundDistribution->fundRequest?->library;
+        $currentSourceDetail = $fundDistribution->collection_source ?: $fundDistribution->fundRequest?->collection_source;
     @endphp
     <div class="modal-body">
         <div class="p-3 mb-3 rounded bg-light border text-sm">
@@ -37,6 +42,9 @@
                     <span class="text-danger fw-semibold ms-1">(Short: ৳{{ number_format($shortAmt, 2) }})</span>
                 @elseif ($extraAmt > 0)
                     <span class="text-primary fw-semibold ms-1">(Extra: +৳{{ number_format($extraAmt, 2) }})</span>
+                @endif
+                @if ($fundDistribution->resolvedSourceDisplay())
+                    <div><small><strong>Reported Source:</strong> {{ $fundDistribution->resolvedSourceDisplay() }}</small></div>
                 @endif
                 @if ($fundDistribution->received_at)
                     <div><small>Reported At: {{ \Illuminate\Support\Carbon::parse($fundDistribution->received_at)->format('d M Y, h:i A') }}</small></div>
@@ -69,6 +77,40 @@
 
                 <div id="fdShortfallAlert" class="alert alert-warning py-2 px-3 mb-3 text-xs" style="display:none;"></div>
 
+                <div class="border rounded p-3 mb-3 bg-white">
+                    <p class="fw-semibold text-sm mb-2">Collection Source (Where MR collected / received the fund)</p>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="fd_status_collection_type" class="form-label text-sm mb-1">Source Type</label>
+                            <select name="collection_type" id="fd_status_collection_type" class="form-select">
+                                <option value="">Select Source Type (Optional)</option>
+                                @foreach ($collectionTypes as $key => $label)
+                                    <option value="{{ $key }}" {{ $currentCollectionType === $key ? 'selected' : '' }}>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="col-md-6" id="fdStatusLibraryWrap" style="display: {{ $currentCollectionType === 'library' ? 'block' : 'none' }};">
+                            <label for="fd_status_library_id" class="form-label text-sm mb-1">Select Library <span class="text-danger">*</span></label>
+                            <select class="form-control form-control-sm js-s2-ajax" name="library_id" id="fd_status_library_id"
+                                    data-url="{{ route('library.libraries.select2') }}" data-placeholder="Select Library">
+                                @if ($currentLibraryId && $currentLibrary)
+                                    <option value="{{ $currentLibraryId }}" selected>{{ $currentLibrary->library_name }}</option>
+                                @endif
+                            </select>
+                            <div class="invalid-feedback d-block library_id-error" style="display:none"></div>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="fd_status_collection_source" class="form-label text-sm mb-1">Source Details (Optional)</label>
+                            <input type="text" name="collection_source" id="fd_status_collection_source" class="form-control radius-8"
+                                   value="{{ $currentSourceDetail }}"
+                                   placeholder="e.g., Library note / bKash 017XXXXXXXX / Person name">
+                            <div class="invalid-feedback d-block collection_source-error" style="display:none"></div>
+                        </div>
+                    </div>
+                </div>
+
                 <div>
                     <label for="fd_received_note" class="form-label text-sm fw-semibold">Admin Verification / Settlement Note (Optional)</label>
                     <input type="text" name="received_note" id="fd_received_note" class="form-control radius-8" maxlength="500"
@@ -90,6 +132,9 @@
                 @elseif ($extraAmt > 0)
                     <span class="text-primary fw-semibold ms-2">(Extra: +৳{{ number_format($extraAmt, 2) }})</span>
                 @endif
+                @if ($fundDistribution->resolvedSourceDisplay())
+                    <div><small>Source: {{ $fundDistribution->resolvedSourceDisplay() }}</small></div>
+                @endif
                 @if ($fundDistribution->received_at)
                     <div><small>Settled At: {{ \Illuminate\Support\Carbon::parse($fundDistribution->received_at)->format('d M Y, h:i A') }}</small></div>
                 @endif
@@ -110,11 +155,43 @@
 @if (!$isDelivered)
 <script>
     (function () {
+        if (window.S2 && window.S2.auto) {
+            window.S2.auto();
+        }
+
         const targetAmt = {{ json_encode($targetAmt) }};
         const $status = document.getElementById('fd_status_select');
         const $deliveryFields = document.getElementById('fdDeliveryFields');
         const $receivedInput = document.getElementById('fd_received_amount');
         const $shortAlert = document.getElementById('fdShortfallAlert');
+        const $typeSelect = document.getElementById('fd_status_collection_type');
+        const $libWrap = document.getElementById('fdStatusLibraryWrap');
+        const $libSelect = document.getElementById('fd_status_library_id');
+        const $sourceInput = document.getElementById('fd_status_collection_source');
+
+        const placeholders = {
+            library: 'e.g., Ask Manager / Invoice ref (optional)',
+            bank_mfs: 'e.g., bKash 017XXXXXXXX / Bank A/C & Txn note',
+            other: 'e.g., Courier / Person name & contact'
+        };
+
+        function syncSourceFields() {
+            if (!$typeSelect || !$libWrap) return;
+            const isLibrary = $typeSelect.value === 'library';
+            $libWrap.style.display = isLibrary ? 'block' : 'none';
+            if (!isLibrary && $libSelect) {
+                if (window.jQuery && window.jQuery($libSelect).hasClass('select2-hidden-accessible')) {
+                    window.jQuery($libSelect).val(null).trigger('change');
+                } else {
+                    $libSelect.value = '';
+                }
+            } else if (isLibrary && $status && $status.value === 'delivered' && window.S2 && window.S2.auto) {
+                window.S2.auto();
+            }
+            if ($sourceInput) {
+                $sourceInput.placeholder = placeholders[$typeSelect.value] || 'e.g., Library note / bKash 017XXXXXXXX / Person name';
+            }
+        }
 
         function syncDeliveryFields() {
             if (!$status || !$deliveryFields) return;
@@ -123,6 +200,10 @@
             if ($receivedInput) {
                 $receivedInput.disabled = !isDelivered;
             }
+            if ($typeSelect) $typeSelect.disabled = !isDelivered;
+            if ($libSelect) $libSelect.disabled = !isDelivered;
+            if ($sourceInput) $sourceInput.disabled = !isDelivered;
+            syncSourceFields();
             syncShortfall();
         }
 
@@ -146,6 +227,7 @@
         }
 
         if ($status) $status.addEventListener('change', syncDeliveryFields);
+        if ($typeSelect) $typeSelect.addEventListener('change', syncSourceFields);
         if ($receivedInput) $receivedInput.addEventListener('input', syncShortfall);
         syncDeliveryFields();
     })();

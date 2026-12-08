@@ -40,10 +40,8 @@ class MrAuthController extends Controller
         }
 
         // MR profile check
-        // $mr = $user->marketingRepresentative;
-
         $mr = $user->marketingRepresentative()
-            ->with(['branch', 'upazila', 'district', 'division'])
+            ->with($this->mrRelations())
             ->first();
 
         if (!$mr) {
@@ -88,35 +86,7 @@ class MrAuthController extends Controller
                 'username' => $user->username,
             ],
 
-            'marketing_representative' => [
-                'id' => $mr->id,
-                'employee_id' => $mr->employee_id,
-                'organization' => $mr->organization,
-
-                'branch' => $mr->branch ? [
-                    'id' => $mr->branch->id,
-                    'name' => $mr->branch->name,
-                ] : null,
-
-                'upazila' => $mr->upazila ? [
-                    'id' => $mr->upazila_id,
-                    'name' => $mr->upazila?->upazila_name,
-                ] : null,
-
-                'district' => $mr->district ? [
-                    'id' => $mr->district_id,
-                    'name' => $mr->district?->district_name,
-                ] : null,
-
-                'division' => $mr->division ? [
-                    'id' => $mr->division_id,
-                    'name' => $mr->division?->name,
-                ] : null,
-
-                //'territory' => $mr->territory,
-                'status' => (bool) $mr->status,
-                'location_distance_meters' => mr_location_distance(),
-            ],
+            'marketing_representative' => $this->formatMrPayload($mr),
         ], 200);
     }
 
@@ -131,12 +101,9 @@ class MrAuthController extends Controller
             ], 401);
         }
 
-        $representative = MarketingRepresentative::with([
-            'branch',
-            'upazila',
-            'district',
-            'division',
-        ])->where('user_id', $user->id)->first();
+        $representative = MarketingRepresentative::with($this->mrRelations())
+            ->where('user_id', $user->id)
+            ->first();
 
         if (!$representative) {
             return response()->json([
@@ -144,6 +111,8 @@ class MrAuthController extends Controller
                 'message' => 'Marketing representative profile not found.',
             ], 404);
         }
+
+        $mrPayload = $this->formatMrPayload($representative);
 
         return response()->json([
             'success' => true,
@@ -155,29 +124,13 @@ class MrAuthController extends Controller
                 'phone' => $user->phone,
                 'employee_id' => $representative->employee_id,
                 'organization' => $representative->organization,
-
-                'branch' => $representative->branch ? [
-                    'id' => $representative->branch->id,
-                    'name' => $representative->branch->name,
-                ] : null,
-
-                'upazila' => $representative->upazila ? [
-                    'id' => $representative->upazila_id,
-                    'name' => $representative->upazila?->upazila_name,
-                ] : null,
-
-                'district' => $representative->district ? [
-                    'id' => $representative->district_id,
-                    'name' => $representative->district?->district_name,
-                ] : null,
-
-                'division' => $representative->division ? [
-                    'id' => $representative->division_id,
-                    'name' => $representative->division?->name,
-                ] : null,
-
+                'branch' => $mrPayload['branch'],
+                'upazila' => $mrPayload['upazila'],
+                'district' => $mrPayload['district'],
+                'division' => $mrPayload['division'],
+                'assigned_upazila_ids' => $mrPayload['assigned_upazila_ids'],
+                'territories' => $mrPayload['territories'],
                 'address' => $representative->address,
-                //'territory' => $representative->territory,
                 'status' => $representative->status,
                 'location_distance_meters' => mr_location_distance(),
             ],
@@ -264,9 +217,8 @@ class MrAuthController extends Controller
     {
         $user = $request->user();
 
-        // $mr = $user->marketingRepresentative;
         $mr = $user->marketingRepresentative()
-            ->with(['branch', 'upazila', 'district', 'division'])
+            ->with($this->mrRelations())
             ->first();
 
         return response()->json([
@@ -280,36 +232,93 @@ class MrAuthController extends Controller
                 'username' => $user->username,
             ],
 
-            'marketing_representative' => [
-                'id' => $mr->id,
-                'employee_id' => $mr->employee_id,
-                'organization' => $mr->organization,
-
-                'branch' => $mr->branch ? [
-                    'id' => $mr->branch->id,
-                    'name' => $mr->branch->name,
-                ] : null,
-
-                'upazila' => $mr->upazila ? [
-                    'id' => $mr->upazila_id,
-                    'name' => $mr->upazila?->upazila_name,
-                ] : null,
-
-                'district' => $mr->district ? [
-                    'id' => $mr->district_id,
-                    'name' => $mr->district?->district_name,
-                ] : null,
-
-                'division' => $mr->division ? [
-                    'id' => $mr->division_id,
-                    'name' => $mr->division?->name,
-                ] : null,
-
-                //'territory' => $mr->territory,
-                'status' => (bool) $mr->status,
-                'location_distance_meters' => mr_location_distance(),
-            ],
+            'marketing_representative' => $mr ? $this->formatMrPayload($mr) : null,
         ], 200);
+    }
+
+    private function mrRelations(): array
+    {
+        return [
+            'branch',
+            'upazila.upazila_district.district_division',
+            'district.district_division',
+            'division',
+            'territories.upazila.upazila_district.district_division',
+            'territories.district.district_division',
+            'territories.division',
+        ];
+    }
+
+    private function formatMrPayload(MarketingRepresentative $mr): array
+    {
+        $territories = $mr->territories->map(function ($t) {
+            $upazila  = $t->upazila;
+            $district = $t->district ?? $upazila?->upazila_district;
+            $division = $t->division ?? $district?->district_division;
+
+            return [
+                'upazila_id'      => $t->upazila_id ? (int) $t->upazila_id : null,
+                'upazila_name'    => $upazila?->upazila_name ?? '',
+                'upazila_bn_name' => $upazila?->upazila_bn_name ?? '',
+                'district_id'     => $district?->district_id ? (int) $district->district_id : ($t->district_id ? (int) $t->district_id : null),
+                'district_name'   => $district?->district_name ?? '',
+                'division_id'     => $division?->id ? (int) $division->id : ($t->division_id ? (int) $t->division_id : null),
+                'division_name'   => $division?->name ?? ($division?->bn_name ?? ''),
+            ];
+        })->values();
+
+        if ($mr->upazila_id && !$territories->contains('upazila_id', (int) $mr->upazila_id)) {
+            $upazila  = $mr->upazila;
+            $district = $mr->district ?? $upazila?->upazila_district;
+            $division = $mr->division ?? $district?->district_division;
+
+            $territories->prepend([
+                'upazila_id'      => (int) $mr->upazila_id,
+                'upazila_name'    => $upazila?->upazila_name ?? '',
+                'upazila_bn_name' => $upazila?->upazila_bn_name ?? '',
+                'district_id'     => $district?->district_id ? (int) $district->district_id : ($mr->district_id ? (int) $mr->district_id : null),
+                'district_name'   => $district?->district_name ?? '',
+                'division_id'     => $division?->id ? (int) $division->id : ($mr->division_id ? (int) $mr->division_id : null),
+                'division_name'   => $division?->name ?? ($division?->bn_name ?? ''),
+            ]);
+        }
+
+        $territories = $territories
+            ->filter(fn ($t) => !empty($t['upazila_id']))
+            ->unique('upazila_id')
+            ->sortBy('upazila_name')
+            ->values();
+
+        return [
+            'id' => $mr->id,
+            'employee_id' => $mr->employee_id,
+            'organization' => $mr->organization,
+
+            'branch' => $mr->branch ? [
+                'id' => $mr->branch->id,
+                'name' => $mr->branch->name,
+            ] : null,
+
+            'upazila' => $mr->upazila ? [
+                'id' => $mr->upazila_id,
+                'name' => $mr->upazila?->upazila_name,
+            ] : null,
+
+            'district' => $mr->district ? [
+                'id' => $mr->district_id,
+                'name' => $mr->district?->district_name,
+            ] : null,
+
+            'division' => $mr->division ? [
+                'id' => $mr->division_id,
+                'name' => $mr->division?->name,
+            ] : null,
+
+            'assigned_upazila_ids' => $territories->pluck('upazila_id')->values()->all(),
+            'territories' => $territories->all(),
+            'status' => (bool) $mr->status,
+            'location_distance_meters' => mr_location_distance(),
+        ];
     }
 
     public function logout(Request $request)

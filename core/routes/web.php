@@ -281,6 +281,7 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('/upazilas-select2', [AssignSpecimenController::class, 'upazilasSelect2'])->name('upazilas.select2');
         Route::get('/teachers-by-phone-select2', [AssignSpecimenController::class, 'teachersByPhoneSelect2'])->name('teachersByPhone.select2');
         Route::get('/institutions-select2', [AssignSpecimenController::class, 'institutionsSelect2'])->name('institutions.select2');
+        Route::get('/libraries-select2', [AssignSpecimenController::class, 'librariesSelect2'])->name('libraries.select2');
         Route::get('/status-modal/{assignSpecimen}', [AssignSpecimenController::class, 'statusModal'])->name('statusModal');
         Route::get('/edit/{assignSpecimen}', [AssignSpecimenController::class, 'editModal'])->whereNumber('assignSpecimen')->name('edit');
         Route::put('/update/{assignSpecimen}', [AssignSpecimenController::class, 'update'])->name('update');
@@ -355,6 +356,8 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('libraries', [LibraryController::class, 'index'])->name('libraries.index');
         Route::post('libraries/list', [LibraryController::class, 'listAjax'])->name('libraries.list.ajax');
         Route::get('libraries/create-modal', [LibraryController::class, 'createModal'])->name('libraries.createModal');
+        Route::get('libraries/import-modal', [LibraryController::class, 'importModal'])->name('libraries.importModal');
+        Route::post('libraries/import-chunk', [LibraryController::class, 'importChunk'])->name('libraries.importChunk');
         Route::get('libraries/upazilas-select2', [LibraryController::class, 'upazilasSelect2'])->name('libraries.upazilas.select2');
         Route::get('libraries/select2', [LibraryController::class, 'librariesSelect2'])->name('libraries.select2');
         Route::post('libraries', [LibraryController::class, 'store'])->name('libraries.store');
