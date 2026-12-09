@@ -134,6 +134,13 @@
                         </a>
                     </li>
 
+                    <li class="{{ Route::is('report.expenses.*') ? 'active' : '' }}">
+                        <a href="{{ route('report.expenses.index') }}">
+                            <iconify-icon icon="solar:bill-list-outline" class="menu-icon"></iconify-icon>
+                            <span>Expense &amp; Fund Report</span>
+                        </a>
+                    </li>
+
                     @perm('representative-inventory.index')
                         <li class="{{ Route::is('representative-inventory.*') ? 'active' : '' }}">
                             <a href="{{ route('representative-inventory.index') }}">

@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\backend;
 
 use App\Http\Controllers\Controller;
+use App\Models\backend\District;
+use App\Models\backend\Division;
 use App\Models\backend\Library;
 use App\Models\backend\Upazila;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
@@ -13,7 +16,15 @@ class LibraryController extends Controller
 {
     public function index()
     {
-        return view('backend.modules.libraries.index');
+        $districts = District::when(Schema::hasColumn('districts', 'is_trash'), fn($q) => $q->where('is_trash', 0))
+            ->orderBy('district_name')
+            ->get(['district_id', 'district_name', 'district_division_id']);
+        $divisions = Division::orderBy('name')->get(['id', 'name', 'bn_name']);
+        $upazilas  = Upazila::with(['upazila_district:district_id,district_name,district_division_id'])
+            ->orderBy('upazila_name')
+            ->get(['id', 'upazila_name', 'upazila_district_id']);
+
+        return view('backend.modules.libraries.index', compact('districts', 'divisions', 'upazilas'));
     }
 
     public function createModal()
@@ -299,7 +310,14 @@ class LibraryController extends Controller
             ->leftJoin('upazilas as u', 'u.id', '=', 'libraries.upazila_id')
             ->leftJoin('districts as d', 'd.district_id', '=', 'libraries.district_id')
             ->leftJoin('divisions as div', 'div.id', '=', 'libraries.division_id')
-            ->select('libraries.*', 'u.upazila_name', 'd.district_name', 'div.name as division_name');
+            ->leftJoin('districts as ud', 'ud.district_id', '=', 'u.upazila_district_id')
+            ->leftJoin('divisions as ddiv', 'ddiv.id', '=', DB::raw('COALESCE(d.district_division_id, ud.district_division_id)'))
+            ->select(
+                'libraries.*',
+                'u.upazila_name',
+                DB::raw('COALESCE(d.district_name, ud.district_name) as district_name'),
+                DB::raw('COALESCE(div.name, div.bn_name, ddiv.name, ddiv.bn_name) as division_name')
+            );
 
         $total = (clone $query)->count('libraries.id');
 
@@ -312,17 +330,53 @@ class LibraryController extends Controller
                     ->orWhere('libraries.phone', 'like', "%{$search}%")
                     ->orWhere('libraries.address', 'like', "%{$search}%")
                     ->orWhere('u.upazila_name', 'like', "%{$search}%")
-                    ->orWhere('d.district_name', 'like', "%{$search}%")
-                    ->orWhere('div.name', 'like', "%{$search}%");
+                    ->orWhere(DB::raw('COALESCE(d.district_name, ud.district_name)'), 'like', "%{$search}%")
+                    ->orWhere(DB::raw('COALESCE(div.name, ddiv.name)'), 'like', "%{$search}%")
+                    ->orWhere(DB::raw('COALESCE(div.bn_name, ddiv.bn_name)'), 'like', "%{$search}%");
             });
+        }
+
+        // Column-wise filters (Upazila, District, Division, Status)
+        $filterUpazila    = trim((string) ($request->input('filter_upazila') ?: $request->input('columns.4.search.value', '')));
+        $filterUpazilaId  = $request->input('filter_upazila_id');
+        $filterDistrict   = trim((string) ($request->input('filter_district') ?: $request->input('columns.5.search.value', '')));
+        $filterDistrictId = $request->input('filter_district_id');
+        $filterDivision   = trim((string) ($request->input('filter_division') ?: $request->input('columns.6.search.value', '')));
+        $filterDivisionId = $request->input('filter_division_id');
+        $filterStatus     = $request->input('filter_status');
+
+        if (!empty($filterUpazilaId)) {
+            $query->where('libraries.upazila_id', $filterUpazilaId);
+        } elseif ($filterUpazila !== '') {
+            $query->where('u.upazila_name', 'like', "%{$filterUpazila}%");
+        } elseif (!empty($filterDistrictId)) {
+            $query->where(function ($q) use ($filterDistrictId, $filterDistrict) {
+                $q->whereRaw('COALESCE(d.district_id, ud.district_id) = ?', [$filterDistrictId]);
+                if ($filterDistrict !== '') {
+                    $q->orWhereRaw('COALESCE(d.district_name, ud.district_name) = ?', [$filterDistrict]);
+                }
+            });
+        } elseif ($filterDistrict !== '') {
+            $query->where(DB::raw('COALESCE(d.district_name, ud.district_name)'), 'like', "%{$filterDistrict}%");
+        } elseif (!empty($filterDivisionId)) {
+            $query->whereRaw('COALESCE(div.id, d.district_division_id, ud.district_division_id) = ?', [$filterDivisionId]);
+        } elseif ($filterDivision !== '') {
+            $query->where(function ($q) use ($filterDivision) {
+                $q->where(DB::raw('COALESCE(div.name, ddiv.name)'), 'like', "%{$filterDivision}%")
+                    ->orWhere(DB::raw('COALESCE(div.bn_name, ddiv.bn_name)'), 'like', "%{$filterDivision}%");
+            });
+        }
+
+        if ($filterStatus !== null && $filterStatus !== '' && in_array((string) $filterStatus, ['0', '1'], true)) {
+            $query->where('libraries.status', (int) $filterStatus);
         }
 
         $filtered = (clone $query)->count('libraries.id');
         $orderColumn = $columns[$orderIndex] ?? 'id';
         $orderMap = [
             'upazila_name'  => 'u.upazila_name',
-            'district_name' => 'd.district_name',
-            'division_name' => 'div.name',
+            'district_name' => 'district_name',
+            'division_name' => 'division_name',
             'library_name'  => 'libraries.library_name',
             'owner_name'    => 'libraries.owner_name',
         ];

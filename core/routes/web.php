@@ -660,6 +660,11 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('sale-amounts', [SaleAmountReportController::class, 'index'])->name('sale-amounts.index');
         Route::post('sale-amounts/list-ajax', [SaleAmountReportController::class, 'listAjax'])->name('sale-amounts.list');
         Route::get('sale-amounts/details/{user}', [SaleAmountReportController::class, 'detailsModal'])->whereNumber('user')->name('sale-amounts.details');
+
+        // Expense & Fund Report
+        Route::get('expenses', [ExpenseReportController::class, 'index'])->name('expenses.index');
+        Route::post('expenses/list-ajax', [ExpenseReportController::class, 'listAjax'])->name('expenses.list');
+        Route::get('expenses/details/{user}', [ExpenseReportController::class, 'detailsModal'])->whereNumber('user')->name('expenses.details');
     });
 });
 

@@ -114,11 +114,18 @@
                     </div>
 
                     <div class="col-xl-2 col-lg-3 col-md-4">
+                        <label class="form-label fw-medium mb-1">Visit Mode</label>
+                        <select id="filterVisitType" name="visit_type" class="form-select">
+                            <option value="all" selected>All Visits</option>
+                            <option value="specimen">With Specimen Product</option>
+                            <option value="visit_only">Visit Only (No Product)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-xl-2 col-lg-3 col-md-4 d-none">
                         <label class="form-label fw-medium mb-1">Status</label>
                         <select id="filterStatus" name="status" class="form-select">
                             <option value="approved" selected>Approved Only</option>
-                            {{-- <option value="all">All Status</option> --}}
-                            {{-- <option value="pending">Pending Only</option> --}}
                         </select>
                     </div>
 
@@ -213,7 +220,7 @@
                         </div>
                     </div>
                     <p class="fw-medium text-xs text-primary-light mt-12 mb-0">
-                        Across <span id="kpiTotalMrs">0</span> Marketing Representatives
+                        Across <span id="kpiTotalMrs">0</span> MRs (<span id="kpiSpecimenRaw">0</span> Prod / <span id="kpiVisitOnlyRaw">0</span> Visit Only)
                     </p>
                 </div>
             </div>
@@ -372,6 +379,8 @@
                         $('#kpiTotalBooks').text(Number(res.summary.total_books_given || 0)
                             .toLocaleString());
                         $('#kpiTotalMrs').text(Number(res.summary.total_mrs || 0).toLocaleString());
+                        $('#kpiSpecimenRaw').text(Number(res.summary.total_specimen_raw || 0).toLocaleString());
+                        $('#kpiVisitOnlyRaw').text(Number(res.summary.total_visit_only_raw || 0).toLocaleString());
 
                         // Header badges
                         $('#activePeriodBadge').text(res.filters.period_label || 'Report');
@@ -449,7 +458,10 @@
                             <td class="text-center">
                                 <span class="badge bg-success-focus text-success-main px-14 py-6 radius-4 fw-bold text-sm">${r.total_unique_visits}</span>
                             </td>
-                            <td class="text-center fw-semibold">${r.total_raw_visits}</td>
+                            <td class="text-center">
+                                <span class="fw-semibold">${r.total_raw_visits}</span>
+                                <div class="text-xs text-secondary-light mt-1">Prod: ${r.specimen_raw_visits || 0} | Visit: ${r.visit_only_raw_visits || 0}</div>
+                            </td>
                             <td class="text-end d-print-none">
                                 <button type="button"
                                     class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 AjaxModal"
@@ -496,7 +508,7 @@
                 }
             });
 
-            $('#filterYear, #filterType, #filterStatus, #filterUserId').on('change', function() {
+            $('#filterYear, #filterType, #filterVisitType, #filterStatus, #filterUserId').on('change', function() {
                 loadReportData();
             });
 
@@ -519,7 +531,7 @@
                 }
 
                 let csv =
-                    'Marketing Representative,Phone,Employee ID,Unique Teacher Visits,Unique Library Visits,Total Unique Visits,Total Actual Visits (Raw),Total Books Given\n';
+                    'Marketing Representative,Phone,Employee ID,Unique Teacher Visits,Unique Library Visits,Total Unique Visits,With Specimen Visits,Visit Only Visits,Total Actual Visits (Raw),Total Books Given\n';
                 currentRows.forEach(function(r) {
                     csv += `"${(r.mr_name || '').replace(/"/g, '""')}",` +
                         `"${(r.mr_phone || '').replace(/"/g, '""')}",` +
@@ -527,6 +539,8 @@
                         `${r.unique_teacher_visits || 0},` +
                         `${r.unique_library_visits || 0},` +
                         `${r.total_unique_visits || 0},` +
+                        `${r.specimen_raw_visits || 0},` +
+                        `${r.visit_only_raw_visits || 0},` +
                         `${r.total_raw_visits || 0},` +
                         `${r.total_books_given || 0}\n`;
                 });

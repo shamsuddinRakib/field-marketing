@@ -362,7 +362,7 @@ class SpotSaleController extends Controller
             'customer.institution:id,institution_name',
             'customer.courseClass:id,name',
             'teacher:id,teacher_name',
-            'library:id,name,library_name',
+            'library:id,library_name,owner_name',
             'student.courseClass:id,name',
             'student.institution:id,institution_name',
         ]);
@@ -387,7 +387,7 @@ class SpotSaleController extends Controller
             'customer.institution:id,institution_name',
             'customer.courseClass:id,name',
             'teacher:id,teacher_name',
-            'library:id,name,library_name',
+            'library:id,library_name,owner_name',
             'student.courseClass:id,name',
             'student.institution:id,institution_name',
         ]);

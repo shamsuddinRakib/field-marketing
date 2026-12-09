@@ -87,7 +87,9 @@
             white-space: nowrap !important;
             border: 0 !important;
         }
-        .select2-container--default .select2-selection--multiple {
+        .select2-container--default.select2-container .select2-selection--multiple,
+        .select2-container--default.select2-container--focus .select2-selection--multiple,
+        .select2-container--default.select2-container--open .select2-selection--multiple {
             display: flex !important;
             flex-wrap: wrap !important;
             align-items: center !important;

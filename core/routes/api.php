@@ -20,6 +20,7 @@ use App\Http\Controllers\api\OrderController;
 use App\Http\Controllers\api\ProductController;
 use App\Http\Controllers\api\AssignSpecimenController;
 use App\Http\Controllers\api\AssignSpecimenReportController;
+use App\Http\Controllers\api\ExpenseReportController;
 use App\Http\Controllers\api\SaleAmountReportController;
 use App\Http\Controllers\api\CourierMarketingController;
 use App\Http\Controllers\api\CourseClassController;
@@ -133,6 +134,7 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::delete('/assign-specimens/{id}', [AssignSpecimenController::class, 'destroy'])->name('assign-specimens.destroy');
         Route::get('/reports/specimen-visits', [AssignSpecimenReportController::class, 'report'])->name('reports.specimen-visits');
         Route::get('/reports/sale-amounts', [SaleAmountReportController::class, 'report'])->name('reports.sale-amounts');
+        Route::get('/reports/expenses', [ExpenseReportController::class, 'report'])->name('reports.expenses');
 
         //Courier Marketing
         Route::get('/courier-marketings', [CourierMarketingController::class, 'index'])->name('courier-marketings.index');

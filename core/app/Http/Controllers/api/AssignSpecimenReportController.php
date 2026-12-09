@@ -16,6 +16,21 @@ class AssignSpecimenReportController extends Controller
      */
     public function report(Request $request)
     {
+        $request->validate([
+            /** Reporting period preset (defaults to current_quarter). */
+            'period'     => ['nullable', 'string', 'in:current_quarter,last_quarter,q1,q2,q3,q4,all_quarters,custom'],
+            /** Year filter for q1-q4 or all_quarters (e.g. 2026). */
+            'year'       => ['nullable', 'integer', 'min:2020', 'max:2030'],
+            /** Custom range start date (YYYY-MM-DD, used when period=custom). */
+            'start_date' => ['nullable', 'date'],
+            /** Custom range end date (YYYY-MM-DD, used when period=custom). */
+            'end_date'   => ['nullable', 'date'],
+            /** Filter by target type. */
+            'type'       => ['nullable', 'string', 'in:all,teacher,library'],
+            /** Filter by visit mode (with specimen product or visit only). */
+            'visit_type' => ['nullable', 'string', 'in:all,specimen,visit_only'],
+        ]);
+
         $userId = auth()->id();
         $mr = MarketingRepresentative::where('user_id', $userId)->first();
 
@@ -47,6 +62,8 @@ class AssignSpecimenReportController extends Controller
                 {$uniqueLibraryExpr},
                 {$rawTeacherExpr},
                 {$rawLibraryExpr},
+                SUM(CASE WHEN asp.visit_type = 'visit_only' THEN 0 ELSE 1 END) AS specimen_raw_q,
+                SUM(CASE WHEN asp.visit_type = 'visit_only' THEN 1 ELSE 0 END) AS visit_only_raw_q,
                 COUNT(*) AS raw_total_q,
                 COALESCE(SUM(asi_sum.total_qty), 0) AS total_books_q
             ")
@@ -63,6 +80,8 @@ class AssignSpecimenReportController extends Controller
                 SUM(q.unique_teacher_q + q.unique_library_q) AS total_unique_visits,
                 SUM(q.raw_teacher_q) AS raw_teacher_visits,
                 SUM(q.raw_library_q) AS raw_library_visits,
+                SUM(q.specimen_raw_q) AS specimen_raw_visits,
+                SUM(q.visit_only_raw_q) AS visit_only_raw_visits,
                 SUM(q.raw_total_q) AS total_raw_visits,
                 SUM(q.total_books_q) AS total_books_given,
                 COUNT(*) AS active_quarters
@@ -75,6 +94,8 @@ class AssignSpecimenReportController extends Controller
             'total_unique_visits'   => (int) ($rollup?->total_unique_visits ?? 0),
             'raw_teacher_visits'    => (int) ($rollup?->raw_teacher_visits ?? 0),
             'raw_library_visits'    => (int) ($rollup?->raw_library_visits ?? 0),
+            'specimen_raw_visits'   => (int) ($rollup?->specimen_raw_visits ?? 0),
+            'visit_only_raw_visits' => (int) ($rollup?->visit_only_raw_visits ?? 0),
             'total_raw_visits'      => (int) ($rollup?->total_raw_visits ?? 0),
             'total_books_given'     => (int) ($rollup?->total_books_given ?? 0),
             'active_quarters'       => (int) ($rollup?->active_quarters ?? 0),
@@ -104,6 +125,7 @@ class AssignSpecimenReportController extends Controller
                 'start_date'   => $filters['start_date'],
                 'end_date'     => $filters['end_date'],
                 'type'         => $filters['type'],
+                'visit_type'   => $filters['visit_type'],
                 'status'       => $filters['status'],
             ],
             'mr'      => [
@@ -172,7 +194,8 @@ class AssignSpecimenReportController extends Controller
             }
         }
 
-        $type   = in_array($request->input('type'), ['teacher', 'library'], true) ? $request->input('type') : 'all';
+        $type      = in_array($request->input('type'), ['teacher', 'library'], true) ? $request->input('type') : 'all';
+        $visitType = in_array($request->input('visit_type'), ['specimen', 'visit_only'], true) ? $request->input('visit_type') : 'all';
         // Specimen assignments are directly auto-approved upon creation; pending/cancel statuses are no longer used.
         // $status = in_array($request->input('status'), ['pending', 'approved', 'cancel', 'all'], true) ? $request->input('status') : 'approved';
         $status = 'approved';
@@ -184,6 +207,7 @@ class AssignSpecimenReportController extends Controller
             'end_date'     => $end->toDateString(),
             'period_label' => $periodLabel,
             'type'         => $type,
+            'visit_type'   => $visitType,
             'status'       => $status,
         ];
     }
@@ -215,6 +239,15 @@ class AssignSpecimenReportController extends Controller
             });
         }
 
+        if (($filters['visit_type'] ?? 'all') === AssignSpecimen::VISIT_TYPE_VISIT_ONLY) {
+            $query->where('asp.visit_type', AssignSpecimen::VISIT_TYPE_VISIT_ONLY);
+        } elseif (($filters['visit_type'] ?? 'all') === AssignSpecimen::VISIT_TYPE_SPECIMEN) {
+            $query->where(function ($vq) {
+                $vq->where('asp.visit_type', AssignSpecimen::VISIT_TYPE_SPECIMEN)
+                    ->orWhereNull('asp.visit_type');
+            });
+        }
+
         // Filter exclusively by approved (pending and cancel status filters commented out)
         // if ($filters['status'] === 'all') {
         //     // all
@@ -239,6 +272,8 @@ class AssignSpecimenReportController extends Controller
         $aggCols = "
             COUNT(*) AS raw_visits,
             COUNT(DISTINCT CONCAT(YEAR(COALESCE(asp.visit_date, DATE(asp.created_at))), '-Q', QUARTER(COALESCE(asp.visit_date, DATE(asp.created_at))))) AS unique_visits,
+            SUM(CASE WHEN asp.visit_type = 'visit_only' THEN 0 ELSE 1 END) AS specimen_raw_visits,
+            SUM(CASE WHEN asp.visit_type = 'visit_only' THEN 1 ELSE 0 END) AS visit_only_raw_visits,
             SUM(CASE WHEN asp.status = 'approved' THEN 1 ELSE 0 END) AS approved_raw_visits,
             0 AS pending_raw_visits,
             COALESCE(SUM(asi_sum.total_qty), 0) AS books_given,
@@ -257,6 +292,7 @@ class AssignSpecimenReportController extends Controller
                     'teacher' AS target_type,
                     asp.teacher_id AS target_id,
                     COALESCE(t.teacher_name, CONCAT('Teacher #', asp.teacher_id)) AS target_name,
+                    NULL AS owner_name,
                     inst.institution_name AS extra_info,
                     t.phone AS phone,
                     {$aggCols}
@@ -270,11 +306,12 @@ class AssignSpecimenReportController extends Controller
                 'library' AS target_type,
                 asp.library_id AS target_id,
                 COALESCE(l.library_name, CONCAT('Library #', asp.library_id)) AS target_name,
+                l.owner_name AS owner_name,
                 l.address AS extra_info,
                 l.phone AS phone,
                 {$aggCols}
             ")
-            ->groupBy('asp.library_id', 'l.library_name', 'l.phone', 'l.address')
+            ->groupBy('asp.library_id', 'l.library_name', 'l.owner_name', 'l.phone', 'l.address')
             ->get();
     }
 }

@@ -20,6 +20,12 @@ class SaleAmountReportController extends Controller
      */
     public function report(Request $request)
     {
+        $request->validate([
+            'from_date' => ['nullable', 'date'],
+            'to_date'   => ['nullable', 'date'],
+            'type'      => ['nullable', 'string', 'in:all,teacher,library,student'],
+        ]);
+
         $userId = auth('sanctum')->id() ?: auth()->id();
         $mr = MarketingRepresentative::where('user_id', $userId)->first();
 
@@ -31,7 +37,7 @@ class SaleAmountReportController extends Controller
             'customer.institution:id,institution_name',
             'customer.courseClass:id,name',
             'teacher:id,teacher_name',
-            'library:id,name,library_name',
+            'library:id,library_name,owner_name',
             'student.courseClass:id,name',
             'student.institution:id,institution_name',
         ])

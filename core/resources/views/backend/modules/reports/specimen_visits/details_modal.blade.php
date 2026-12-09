@@ -37,6 +37,7 @@
             <span>Period: <strong>{{ $filters['period_label'] }}</strong> ({{ $filters['start_date'] }} to
                 {{ $filters['end_date'] }})</span>
             <span>Target: <strong>{{ ucfirst($filters['type']) }}</strong></span>
+            <span>Mode: <strong>{{ ($filters['visit_type'] ?? 'all') === 'visit_only' ? 'Visit Only' : (($filters['visit_type'] ?? 'all') === 'specimen' ? 'With Product' : 'All') }}</strong></span>
             <span>Status: <strong>{{ ucfirst($filters['status']) }}</strong></span>
         </div>
     </div>
@@ -114,6 +115,9 @@
                             </td>
                             <td>
                                 <div class="fw-semibold text-primary-light">{{ $item->target_name }}</div>
+                                @if (!empty($item->owner_name))
+                                    <div class="text-xs text-primary-600">Owner: {{ $item->owner_name }}</div>
+                                @endif
                                 @if (!empty($item->extra_info) || !empty($item->phone))
                                     <div class="text-xs text-secondary-light">
                                         {{ $item->extra_info ?: '' }}{{ !empty($item->extra_info) && !empty($item->phone) ? ' • ' : '' }}{{ $item->phone ?: '' }}
@@ -131,8 +135,8 @@
                             <td class="text-center">
                                 <span class="fw-semibold">{{ (int) $item->raw_visits }}</span>
                                 <div class="text-xs text-secondary-light">
-                                    App: {{ (int) $item->approved_raw_visits }} | Pen:
-                                    {{ (int) $item->pending_raw_visits }}
+                                    Prod: {{ (int) ($item->specimen_raw_visits ?? 0) }} | Visit:
+                                    {{ (int) ($item->visit_only_raw_visits ?? 0) }}
                                 </div>
                             </td>
                             <td class="text-center">
