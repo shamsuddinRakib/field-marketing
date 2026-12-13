@@ -17,6 +17,25 @@
                     <strong>{{ $bookRequest->representative?->employee_id ?? 'N/A' }}</strong>
                 </div>
                 <div class="col-md-6">
+                    <small class="text-muted d-block">Phone</small>
+                    <span>{{ $bookRequest->phone ?: ($bookRequest->representative?->user?->phone ?: ($bookRequest->representative?->mobile ?: '—')) }}</span>
+                </div>
+                <div class="col-md-6">
+                    <small class="text-muted d-block">Courier Service</small>
+                    <strong>{{ $bookRequest->courier_service ?: '—' }}</strong>
+                </div>
+                <div class="col-md-12">
+                    <small class="text-muted d-block">Territory (Upazila / District / Division)</small>
+                    @php
+                        $locParts = array_filter([
+                            $bookRequest->upazila?->upazila_name,
+                            $bookRequest->district?->district_name,
+                            $bookRequest->division?->name ?? $bookRequest->division?->bn_name,
+                        ]);
+                    @endphp
+                    <span>{{ !empty($locParts) ? implode(', ', $locParts) : '—' }}</span>
+                </div>
+                <div class="col-md-6">
                     <small class="text-muted d-block">Request Type</small>
                     @if ($bookRequest->request_type === 'sale')
                         <span class="badge text-sm fw-semibold bg-success-600 px-12 py-4 radius-4 text-white">Sale Copy</span>
@@ -92,12 +111,20 @@
     </table>
 
     <div class="d-flex justify-content-between align-items-center gap-2 mt-16">
-        <div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
             @if ($bookRequest->status === 'pending')
-                <a href="{{ route('product-distribution.create', ['book_request_id' => $bookRequest->id]) }}" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
+                <button type="button"
+                    class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1 btn-book-request-distribute"
+                    data-url="{{ route('book-request.book-requests.distribute', $bookRequest->id) }}">
                     <iconify-icon icon="solar:box-delivery-bold" class="text-base"></iconify-icon>
-                    Create Distribution / Distribute Books
-                </a>
+                    Distribute Books
+                </button>
+                <button type="button"
+                    class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 btn-book-request-reject"
+                    data-url="{{ route('book-request.book-requests.reject', $bookRequest->id) }}">
+                    <iconify-icon icon="solar:close-circle-bold" class="text-base"></iconify-icon>
+                    Cancel Request
+                </button>
             @elseif ($bookRequest->product_distribution_id)
                 <span class="badge bg-success-focus text-success-600 border border-success px-12 py-6 radius-4">
                     Linked to Distribution #{{ $bookRequest->product_distribution_id }}

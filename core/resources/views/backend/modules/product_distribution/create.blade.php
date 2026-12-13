@@ -99,7 +99,7 @@
         {{-- 3. ACTIONS --}}
         <div class="d-flex justify-content-end gap-2 mt-24 mb-32">
             <a href="{{ route('product-distribution.index') }}" class="btn btn-sm btn-outline-secondary">Cancel</a>
-            <button type="submit" class="btn btn-sm btn-primary" id="btnSubmitDist">Save as Pending</button>
+            <button type="submit" class="btn btn-sm btn-primary" id="btnSubmitDist">{{ !empty($fromBookRequest) ? 'Distribute & Deliver Books' : 'Save as Pending' }}</button>
         </div>
     </form>
 @endsection

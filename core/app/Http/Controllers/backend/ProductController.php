@@ -1230,7 +1230,10 @@ class ProductController extends Controller
     public function select2(Request $r)
     {
         $q    = trim($r->input('q', ''));
-        $base = Product::query()->where('products.has_variants', 0)->where('products.is_active', 1);
+        $base = Product::query()
+            ->with(['category:id,name', 'subcategory:id,name'])
+            ->where('products.has_variants', 0)
+            ->where('products.is_active', 1);
 
         if ($r->filled('category_id')) {
             $base->where('products.category_id', $r->input('category_id'));
@@ -1266,7 +1269,7 @@ class ProductController extends Controller
                      ->where('current_stocks.user_id', '=', $resolvedUserId);
             })
             ->where("current_stocks.{$stockCol}", '>', 0)
-            ->select('products.id', 'products.name', 'products.thumbnail_image', 'products.price', "current_stocks.{$stockCol} as available_stock")
+            ->select('products.id', 'products.name', 'products.category_id', 'products.subcategory_id', 'products.thumbnail_image', 'products.price', "current_stocks.{$stockCol} as available_stock")
             ->orderByDesc("current_stocks.{$stockCol}")
             ->orderBy('products.name');
         } elseif ($showStock && $userId) {
@@ -1282,11 +1285,11 @@ class ProductController extends Controller
                 $join->on('current_stocks.product_id', '=', 'products.id')
                      ->where('current_stocks.user_id', '=', $resolvedUserId);
             })
-            ->select('products.id', 'products.name', 'products.thumbnail_image', 'products.price', DB::raw("COALESCE(current_stocks.{$stockCol}, 0) as available_stock"))
+            ->select('products.id', 'products.name', 'products.category_id', 'products.subcategory_id', 'products.thumbnail_image', 'products.price', DB::raw("COALESCE(current_stocks.{$stockCol}, 0) as available_stock"))
             ->orderByDesc(DB::raw("COALESCE(current_stocks.{$stockCol}, 0)"))
             ->orderBy('products.name');
         } else {
-            $base->select('products.id', 'products.name', 'products.thumbnail_image', 'products.price')
+            $base->select('products.id', 'products.name', 'products.category_id', 'products.subcategory_id', 'products.thumbnail_image', 'products.price')
                 ->orderBy('products.id', 'desc')
                 ->orderBy('products.name');
         }
@@ -1297,13 +1300,15 @@ class ProductController extends Controller
 
         return response()->json([
             'results' => $items->map(fn($t) => [
-                'id'              => $t->id,
-                'text'            => $t->name . (isset($t->available_stock) ? ' (Stock: ' . (int) $t->available_stock . ')' : ''),
-                'image'           => image($t->thumbnail_image),
-                'price'           => (float) ($t->price ?? 0),
-                'available_stock' => isset($t->available_stock) ? (int) $t->available_stock : null,
-                'is_low_stock'    => isset($t->available_stock) ? ((int) $t->available_stock <= 5) : false,
-                'stock_alert'     => (isset($t->available_stock) && (int) $t->available_stock <= 5) ? 'red' : 'normal',
+                'id'               => $t->id,
+                'text'             => $t->name . (isset($t->available_stock) ? ' (Stock: ' . (int) $t->available_stock . ')' : ''),
+                'category_name'    => $t->category?->name ?? '',
+                'subcategory_name' => $t->subcategory?->name ?? '',
+                'image'            => image($t->thumbnail_image),
+                'price'            => (float) ($t->price ?? 0),
+                'available_stock'  => isset($t->available_stock) ? (int) $t->available_stock : null,
+                'is_low_stock'     => isset($t->available_stock) ? ((int) $t->available_stock <= 5) : false,
+                'stock_alert'      => (isset($t->available_stock) && (int) $t->available_stock <= 5) ? 'red' : 'normal',
             ]),
         ]);
     }

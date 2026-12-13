@@ -7,8 +7,12 @@ use App\Models\backend\CurrentFund;
 use App\Models\backend\FundDistribution;
 use App\Models\backend\FundRequest;
 use App\Models\backend\FundTransferLedger;
+use App\Models\backend\MarketingRepresentative;
+use App\Models\backend\Upazila;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class FundRequestController extends Controller
 {
@@ -29,13 +33,20 @@ class FundRequestController extends Controller
 
         $base = FundRequest::query()
             ->with([
-                'user:id,name',
+                'user:id,name,phone',
+                'upazila:id,upazila_name',
+                'district:district_id,district_name',
+                'division:id,name,bn_name',
                 'library:id,library_name',
                 'fundDistribution.library:id,library_name',
             ])
             ->select([
                 'id',
                 'user_id',
+                'phone',
+                'upazila_id',
+                'district_id',
+                'division_id',
                 'amount',
                 'received_amount',
                 'collection_type',
@@ -49,13 +60,16 @@ class FundRequestController extends Controller
 
         $total = (clone $base)->count();
 
-        if ($searchVal !== '') {
+            if ($searchVal !== '') {
             $base->where(function ($q) use ($searchVal) {
                 $q->where('note', 'like', "%{$searchVal}%")
+                    ->orWhere('phone', 'like', "%{$searchVal}%")
                     ->orWhere('amount', 'like', "%{$searchVal}%")
                     ->orWhere('status', 'like', "%{$searchVal}%")
                     ->orWhere('collection_source', 'like', "%{$searchVal}%")
                     ->orWhereHas('user', fn($u) => $u->where('name', 'like', "%{$searchVal}%"))
+                    ->orWhereHas('upazila', fn($up) => $up->where('upazila_name', 'like', "%{$searchVal}%"))
+                    ->orWhereHas('district', fn($d) => $d->where('district_name', 'like', "%{$searchVal}%"))
                     ->orWhereHas('library', fn($l) => $l->where('library_name', 'like', "%{$searchVal}%"));
             });
         }
@@ -70,7 +84,14 @@ class FundRequestController extends Controller
         $data = [];
         foreach ($rows as $b) {
 
+            $repSubParts = array_filter([
+                $b->phone ?: ($b->user?->phone ?: null),
+                implode(', ', array_filter([$b->upazila?->upazila_name ?? null, $b->district?->district_name ?? null])),
+            ]);
             $nameCol = '<strong>' . e(optional($b->user)->name ?? '—') . '</strong>';
+            if (!empty($repSubParts)) {
+                $nameCol .= '<div class="text-xs text-secondary-light">' . e(implode(' • ', $repSubParts)) . '</div>';
+            }
             $status  = trim((string) ($b->status ?? ''));
             $status  = $status !== '' ? strtolower($status) : 'pending';
 
@@ -103,10 +124,12 @@ class FundRequestController extends Controller
                     . ($reportedAt ? '<div class="text-muted small mt-1" style="font-size:11px;">' . \Illuminate\Support\Carbon::parse($reportedAt)->format('d M, h:i A') . '</div>' : ''),
                 'pending'   => '<span class="badge text-sm fw-semibold bg-info-600 px-20 py-9 radius-4 text-white">Pending</span>',
                 'confirmed' => '<span class="badge text-sm fw-semibold bg-lilac-600 px-20 py-9 radius-4 text-white">Confirmed</span>',
-                'approved'  => $isReported
-                    ? '<span class="badge text-sm fw-semibold bg-warning-600 px-20 py-9 radius-4 text-white" title="MR reported received amount. Confirm from Fund Distribution.">MR Reported (Pending Admin)</span>'
-                        . ($reportedAt ? '<div class="text-muted small mt-1" style="font-size:11px;">Reported: ' . \Illuminate\Support\Carbon::parse($reportedAt)->format('d M, h:i A') . '</div>' : '')
-                    : '<span class="badge text-sm fw-semibold bg-primary-600 px-20 py-9 radius-4 text-white" title="Approved / Waiting for MR receipt report">Approved (Pending MR)</span>',
+                'approved'  => ($b->fundDistribution?->status === 'delivered')
+                    ? '<span class="badge text-sm fw-semibold bg-primary-600 px-20 py-9 radius-4 text-white" title="Approved & Delivered to MR balance (Waiting MR confirmation)">Approved (Waiting MR)</span>'
+                    : ($isReported
+                        ? '<span class="badge text-sm fw-semibold bg-warning-600 px-20 py-9 radius-4 text-white" title="MR reported received amount. Confirm from Fund Distribution.">MR Reported (Pending Admin)</span>'
+                            . ($reportedAt ? '<div class="text-muted small mt-1" style="font-size:11px;">Reported: ' . \Illuminate\Support\Carbon::parse($reportedAt)->format('d M, h:i A') . '</div>' : '')
+                        : '<span class="badge text-sm fw-semibold bg-primary-600 px-20 py-9 radius-4 text-white" title="Approved / Waiting for MR receipt report">Approved (Pending MR)</span>'),
                 'rejected'  => '<span class="badge text-sm fw-semibold bg-danger-600 px-20 py-9 radius-4 text-white">Rejected</span>',
                 'cancelled' => '<span class="badge text-sm fw-semibold bg-danger-600 px-20 py-9 radius-4 text-white">Cancelled</span>',
                 'returned'  => '<span class="badge text-sm fw-semibold bg-warning-600 px-20 py-9 radius-4 text-white">Returned</span>',
@@ -167,19 +190,17 @@ class FundRequestController extends Controller
 
     public function createModal()
     {
-        // @perm গার্ড চাইলে দিন
-        return view('backend.modules.fund_request.create'); // partial only
+        $userRep = auth()->user()?->representative
+            ?? MarketingRepresentative::where('user_id', auth()->id())->first();
+
+        $repDefaults = $userRep ? $this->resolveMrDefaults($userRep) : null;
+
+        return view('backend.modules.fund_request.create', compact('userRep', 'repDefaults'));
     }
 
     public function store(Request $req)
     {
-        $data = $req->validate([
-            'user_id' => ['required', 'integer', 'exists:users,id'],
-            'amount'  => ['required', 'numeric', 'min:1'],
-            'note'    => ['nullable', 'string', 'max:250'],
-        ]);
-
-        $data['note'] = $data['note'] ?? '';
+        $data = $this->validatedFundRequest($req);
         $data['status'] = 'pending';
 
         $fnd = FundRequest::create($data);
@@ -192,6 +213,7 @@ class FundRequestController extends Controller
 
     public function editModal(Request $req, FundRequest $fundRequest)
     {
+        $fundRequest->load(['user:id,name,phone', 'upazila', 'district', 'division']);
         return view('backend.modules.fund_request.edit', compact('fundRequest'));
     }
 
@@ -201,13 +223,7 @@ class FundRequestController extends Controller
             return response()->json(['ok' => false, 'msg' => 'Only pending fund request can be updated.'], 422);
         }
 
-        $data = $req->validate([
-            'user_id' => ['required', 'integer', 'exists:users,id'],
-            'amount'  => ['required', 'numeric', 'min:1'],
-            'note'    => ['nullable', 'string', 'max:250'],
-        ]);
-
-        $data['note'] = $data['note'] ?? '';
+        $data = $this->validatedFundRequest($req);
         if (empty($fundRequest->status)) {
             $data['status'] = 'pending';
         }
@@ -215,6 +231,187 @@ class FundRequestController extends Controller
         $fundRequest->update($data);
 
         return response()->json(['ok' => true, 'msg' => 'Updated Successfully']);
+    }
+
+    public function representativesSelect2(Request $request)
+    {
+        $term = trim($request->input('q', ''));
+
+        $representatives = MarketingRepresentative::with([
+            'user:id,name,phone',
+            'upazila.upazila_district.district_division',
+            'district.district_division',
+            'division',
+            'territories.upazila.upazila_district.district_division',
+            'territories.district.district_division',
+            'territories.division',
+        ])
+            ->whereNotNull('user_id')
+            ->when($term !== '', function ($query) use ($term) {
+                $query->where('employee_id', 'like', "%{$term}%")
+                    ->orWhereHas('user', function ($q) use ($term) {
+                        $q->where('name', 'like', "%{$term}%")
+                            ->orWhere('phone', 'like', "%{$term}%");
+                    });
+            })
+            ->orderBy('id', 'desc')
+            ->limit(30)
+            ->get();
+
+        return response()->json([
+            'results' => $representatives->map(function ($representative) {
+                $name = $representative->user?->name ?? 'Representative';
+                $label = $name . ($representative->employee_id ? " ({$representative->employee_id})" : '');
+                $defaults = $this->resolveMrDefaults($representative);
+
+                return array_merge([
+                    'id'   => $representative->user_id,
+                    'text' => $label,
+                ], $defaults);
+            })->values(),
+        ]);
+    }
+
+    public function upazilasSelect2(Request $request)
+    {
+        $userId = (int) $request->input('user_id');
+        $term = trim((string) $request->input('q', ''));
+
+        if ($userId <= 0) {
+            return response()->json(['results' => []]);
+        }
+
+        $mr = MarketingRepresentative::with([
+            'upazila.upazila_district.district_division',
+            'territories.upazila.upazila_district.district_division',
+        ])->where('user_id', $userId)->first();
+
+        if (!$mr) {
+            return response()->json(['results' => []]);
+        }
+
+        $assignedIds = $this->resolveMrAssignedUpazilaIds($mr);
+        if (empty($assignedIds)) {
+            return response()->json(['results' => []]);
+        }
+
+        $upazilas = Upazila::with('upazila_district.district_division')
+            ->whereIn('id', $assignedIds)
+            ->when($term !== '', fn ($q) => $q->where('upazila_name', 'like', "%{$term}%"))
+            ->orderBy('upazila_name')
+            ->limit(50)
+            ->get();
+
+        return response()->json([
+            'results' => $upazilas->map(function (Upazila $upz) {
+                $district = $upz->upazila_district;
+                $division = $district?->district_division;
+                return [
+                    'id'            => $upz->id,
+                    'text'          => $upz->upazila_name . ($district ? ' (' . $district->district_name . ')' : ''),
+                    'upazila_name'  => $upz->upazila_name,
+                    'district_id'   => $district?->district_id,
+                    'district_name' => $district?->district_name ?? '',
+                    'division_id'   => $division?->id,
+                    'division_name' => $division?->name ?? ($division?->bn_name ?? ''),
+                ];
+            })->values(),
+        ]);
+    }
+
+    private function resolveMrAssignedUpazilaIds(MarketingRepresentative $mr): array
+    {
+        $upazilaIds = $mr->territories->pluck('upazila_id')->filter()->all();
+        if ($mr->upazila_id) {
+            $upazilaIds[] = $mr->upazila_id;
+        }
+
+        return array_values(array_unique(array_map('intval', array_filter($upazilaIds))));
+    }
+
+    private function resolveMrDefaults(MarketingRepresentative $mr): array
+    {
+        $mr->loadMissing([
+            'user:id,phone',
+            'upazila.upazila_district.district_division',
+            'district.district_division',
+            'division',
+            'territories.upazila.upazila_district.district_division',
+            'territories.district.district_division',
+            'territories.division',
+        ]);
+
+        $assignedUpazilaIds = $this->resolveMrAssignedUpazilaIds($mr);
+        $assignedCount = count($assignedUpazilaIds);
+
+        // Auto-select location only when the MR has a single assigned upazila;
+        // when multiple upazilas are assigned, let the user pick from the scoped dropdown.
+        $singleUpazilaId = $assignedCount === 1 ? $assignedUpazilaIds[0] : null;
+        $upazila = null;
+        $district = null;
+        $division = null;
+
+        if ($singleUpazilaId) {
+            $upazila = ($mr->upazila && (int) $mr->upazila->id === $singleUpazilaId)
+                ? $mr->upazila
+                : ($mr->territories->firstWhere('upazila_id', $singleUpazilaId)?->upazila ?? Upazila::with('upazila_district.district_division')->find($singleUpazilaId));
+            $district = $upazila?->upazila_district ?? $mr->district;
+            $division = $district?->district_division ?? $mr->division;
+        }
+
+        return [
+            'phone'                  => $mr->user?->phone ?: ($mr->mobile ?: ''),
+            'assigned_upazila_count' => $assignedCount,
+            'upazila_id'             => $upazila?->id,
+            'upazila_name'           => $upazila?->upazila_name ?? '',
+            'district_id'            => $district?->district_id,
+            'district_name'          => $district?->district_name ?? '',
+            'division_id'            => $division?->id,
+            'division_name'          => $division?->name ?? ($division?->bn_name ?? ''),
+        ];
+    }
+
+    private function validatedFundRequest(Request $req): array
+    {
+        $data = $req->validate([
+            'user_id'     => ['required', 'integer', 'exists:users,id'],
+            'phone'       => ['nullable', 'string', 'max:50'],
+            'upazila_id'  => ['nullable', 'integer', Rule::exists('upazilas', 'id')],
+            'district_id' => ['nullable', 'integer', Rule::exists('districts', 'district_id')],
+            'division_id' => ['nullable', 'integer', Rule::exists('divisions', 'id')],
+            'amount'      => ['required', 'numeric', 'min:1'],
+            'note'        => ['nullable', 'string', 'max:250'],
+        ]);
+
+        if (!empty($data['upazila_id']) && (empty($data['district_id']) || empty($data['division_id']))) {
+            $upz = Upazila::with('upazila_district.district_division')->find((int) $data['upazila_id']);
+            if ($upz) {
+                $data['district_id'] = $data['district_id'] ?? $upz->upazila_district?->district_id;
+                $data['division_id'] = $data['division_id'] ?? $upz->upazila_district?->district_division_id;
+            }
+        }
+
+        $mr = MarketingRepresentative::where('user_id', (int) $data['user_id'])->first();
+        if ($mr) {
+            $assignedUpazilaIds = $this->resolveMrAssignedUpazilaIds($mr);
+            if (!empty($data['upazila_id']) && !in_array((int) $data['upazila_id'], $assignedUpazilaIds, true)) {
+                throw ValidationException::withMessages([
+                    'upazila_id' => ['Selected upazila does not belong to this representative\'s assigned territories.'],
+                ]);
+            }
+
+            $defaults = $this->resolveMrDefaults($mr);
+            $data['phone']       = !empty(trim((string) ($data['phone'] ?? ''))) ? trim((string) $data['phone']) : ($defaults['phone'] ?: null);
+            $data['upazila_id']  = $data['upazila_id'] ?? $defaults['upazila_id'];
+            $data['district_id'] = $data['district_id'] ?? $defaults['district_id'];
+            $data['division_id'] = $data['division_id'] ?? $defaults['division_id'];
+        } else {
+            $data['phone'] = !empty(trim((string) ($data['phone'] ?? ''))) ? trim((string) $data['phone']) : null;
+        }
+
+        $data['note'] = $data['note'] ?? '';
+
+        return $data;
     }
 
 
@@ -264,20 +461,42 @@ class FundRequestController extends Controller
 
         try {
             DB::transaction(function () use ($fundRequest) {
-                // 1. Mark fund request as approved (requisition granted)
-                // Collection source & actual received amount will be submitted by MR after collecting the fund.
+                $now = now();
+                $requestedAmount = round((float) $fundRequest->amount, 2);
+
+                // 1. Mark fund request as approved (waiting for MR receipt confirmation)
                 $fundRequest->status = 'approved';
                 $fundRequest->save();
 
-                // 2. Queue into Fund Distribution with 'pending' status (waiting for MR report & Admin confirmation)
-                $existingDist = FundDistribution::where('fund_request_id', $fundRequest->id)->first();
+                // 2. Immediately create delivered FundDistribution & credit CurrentFund + Ledger
+                $existingDist = FundDistribution::where('fund_request_id', $fundRequest->id)->lockForUpdate()->first();
                 if (!$existingDist) {
-                    FundDistribution::create([
+                    $dist = FundDistribution::create([
                         'user_id'         => $fundRequest->user_id,
                         'fund_request_id' => $fundRequest->id,
-                        'amount'          => $fundRequest->amount,
+                        'amount'          => $requestedAmount,
+                        'received_amount' => $requestedAmount,
+                        'received_at'     => $now,
                         'note'            => 'Requisition #' . $fundRequest->id . ($fundRequest->note ? ' (' . $fundRequest->note . ')' : ''),
-                        'status'          => 'pending',
+                        'status'          => 'delivered',
+                    ]);
+
+                    $stock = CurrentFund::where('user_id', $fundRequest->user_id)->lockForUpdate()->first();
+                    if ($stock) {
+                        $stock->increment('balance', $requestedAmount);
+                    } else {
+                        CurrentFund::create([
+                            'user_id' => $fundRequest->user_id,
+                            'balance' => $requestedAmount,
+                        ]);
+                    }
+
+                    FundTransferLedger::create([
+                        'ref_type'  => 'Distribution',
+                        'ref_id'    => $dist->id,
+                        'amount'    => $requestedAmount,
+                        'direction' => 'IN',
+                        'note'      => 'Requisition #' . $fundRequest->id . ($fundRequest->note ? ': ' . $fundRequest->note : ''),
                     ]);
                 }
             });
@@ -285,7 +504,7 @@ class FundRequestController extends Controller
             return response()->json([
                 'success' => true,
                 'ok'      => true,
-                'msg'     => 'Fund request approved and queued in Fund Distribution.',
+                'msg'     => 'Fund request approved & delivered to MR balance.',
             ]);
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'msg' => 'Something went wrong: ' . $e->getMessage()], 500);

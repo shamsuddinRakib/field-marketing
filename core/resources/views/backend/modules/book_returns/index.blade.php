@@ -35,7 +35,7 @@
                     <button type="button"
                         class="btn btn-primary btn-sm px-12 py-8 radius-8 d-flex align-items-center gap-2 AjaxModal"
                         data-ajax-modal="{{ route('book-return.book-returns.createModal') }}"
-                        data-size="lg" data-onload="BookReturnsIndex.onLoad"
+                        data-size="xl" data-onload="BookReturnsIndex.onLoad"
                         data-onsuccess="BookReturnsIndex.onSaved">
                         <iconify-icon icon="ic:baseline-plus" class="text-xl"></iconify-icon>Add book return
                     </button>
@@ -96,62 +96,160 @@
                     });
                 });
 
-                function initProductSelect2() {
-                    $modal.find('.js-product-select').each(function() {
-                        const $select = $(this);
-                        if ($select.hasClass('select2-hidden-accessible')) $select.select2('destroy');
-                        $select.select2({
-                            dropdownParent: $modal,
-                            width: '100%',
-                            placeholder: 'Select product from MR stock',
-                            allowClear: true,
-                            ajax: {
-                                url: "{{ route('product.select2') }}",
-                                dataType: 'json',
-                                delay: 200,
-                                data: function(params) {
-                                    return {
-                                        q: params.term || '',
-                                        user_id: $modal.find('.js-representative-select').val() || '',
-                                        copy_type: $modal.find('.js-return-type-select').val() || 'specimen'
-                                    };
-                                },
-                                processResults: function(data) {
-                                    return {
-                                        results: Array.isArray(data?.results) ? data.results : []
-                                    };
-                                }
+                function updateSummary() {
+                    const $rows = $modal.find('.js-return-item-row');
+                    if (!$rows.length) return;
+                    let totalQty = 0;
+                    $rows.each(function() {
+                        const val = parseInt($(this).find('.js-return-qty-input').val(), 10);
+                        if (!isNaN(val) && val > 0) totalQty += val;
+                    });
+                    $modal.find('#bookReturnTotalItems').text($rows.length);
+                    $modal.find('#bookReturnTotalQty').text(totalQty);
+                }
+
+                function reindexRows() {
+                    $modal.find('.js-return-item-row').each(function(idx) {
+                        $(this).attr('data-index', idx);
+                        $(this).find('.js-return-type-select').attr('name', `items[${idx}][return_type]`);
+                        $(this).find('.js-product-select').attr('name', `items[${idx}][product_id]`);
+                        $(this).find('.js-return-qty-input').attr('name', `items[${idx}][returned_quantity]`);
+                    });
+                    updateSummary();
+                }
+
+                function initProductSelect2For($select) {
+                    if ($select.hasClass('select2-hidden-accessible')) $select.select2('destroy');
+                    $select.select2({
+                        dropdownParent: $modal,
+                        width: '100%',
+                        placeholder: 'Select product from MR stock',
+                        allowClear: true,
+                        ajax: {
+                            url: "{{ route('product.select2') }}",
+                            dataType: 'json',
+                            delay: 200,
+                            data: function(params) {
+                                const $row = $select.closest('.js-return-item-row');
+                                const $scope = $row.length ? $row : $modal;
+                                return {
+                                    q: params.term || '',
+                                    user_id: $modal.find('.js-representative-select').val() || '',
+                                    copy_type: $scope.find('.js-return-type-select').val() || 'specimen'
+                                };
+                            },
+                            processResults: function(data) {
+                                return {
+                                    results: Array.isArray(data?.results) ? data.results : []
+                                };
                             }
-                        });
+                        }
                     });
                 }
-                initProductSelect2();
 
-                // When Representative or Return Type changes, reset selected product & stock info
-                $modal.off('change.bookReturn').on('change.bookReturn', '.js-representative-select, .js-return-type-select', function() {
-                    const $prod = $modal.find('.js-product-select');
-                    $prod.val(null).trigger('change');
+                $modal.find('.js-product-select').each(function() {
+                    initProductSelect2For($(this));
+                });
+                updateSummary();
+
+                // Add Item button (multi-row create modal)
+                $modal.off('click.bookReturnAdd', '#btnAddBookReturnRow').on('click.bookReturnAdd', '#btnAddBookReturnRow', function() {
+                    const $tbody = $modal.find('#bookReturnItemsBody');
+                    const idx = $tbody.find('.js-return-item-row').length;
+                    const rowHtml = `
+                        <tr class="js-return-item-row" data-index="${idx}">
+                            <td>
+                                <select name="items[${idx}][return_type]" class="form-select form-select-sm radius-8 js-return-type-select" required>
+                                    <option value="specimen" selected>Specimen Copy</option>
+                                    <option value="sale">Sale Copy</option>
+                                </select>
+                            </td>
+                            <td>
+                                <select name="items[${idx}][product_id]" class="form-control form-control-sm radius-8 js-product-select" required></select>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-info-subtle text-info-700 border border-info-subtle text-xs px-8 py-4 js-stock-indicator" style="display:none;">
+                                    <strong class="js-stock-val">0</strong>
+                                </span>
+                            </td>
+                            <td>
+                                <input type="number" name="items[${idx}][returned_quantity]"
+                                    class="form-control form-control-sm radius-8 js-return-qty-input"
+                                    value="1" min="1" required placeholder="Qty">
+                            </td>
+                            <td class="text-center">
+                                <button type="button" class="btn btn-sm btn-outline-danger px-8 py-4 js-remove-return-row" title="Remove">&times;</button>
+                            </td>
+                        </tr>`;
+                    const $newRow = $(rowHtml);
+                    $tbody.append($newRow);
+                    initProductSelect2For($newRow.find('.js-product-select'));
+                    updateSummary();
+
+                    const $scrollBox = $modal.find('.book-return-items-scroll');
+                    if ($scrollBox.length) {
+                        $scrollBox.scrollTop($scrollBox[0].scrollHeight);
+                    }
+                });
+
+                // Remove Item button
+                $modal.off('click.bookReturnRemove', '.js-remove-return-row').on('click.bookReturnRemove', '.js-remove-return-row', function() {
+                    const $rows = $modal.find('.js-return-item-row');
+                    const $row = $(this).closest('.js-return-item-row');
+                    if ($rows.length <= 1) {
+                        $row.find('.js-product-select').val(null).trigger('change');
+                        $row.find('.js-stock-indicator').hide();
+                        $row.find('.js-return-qty-input').val(1).removeAttr('max');
+                        updateSummary();
+                        return;
+                    }
+                    const $sel = $row.find('.js-product-select');
+                    if ($sel.hasClass('select2-hidden-accessible')) $sel.select2('destroy');
+                    $row.remove();
+                    reindexRows();
+                });
+
+                // When Representative changes, reset all product selections & stock indicators
+                $modal.off('change.bookReturnRep', '.js-representative-select').on('change.bookReturnRep', '.js-representative-select', function() {
+                    $modal.find('.js-product-select').val(null).trigger('change');
                     $modal.find('.js-stock-indicator').hide();
                     $modal.find('.js-return-qty-input').removeAttr('max');
+                });
+
+                // When Return Type changes, reset only that row's product (or modal's product in edit)
+                $modal.off('change.bookReturnType', '.js-return-type-select').on('change.bookReturnType', '.js-return-type-select', function() {
+                    const $row = $(this).closest('.js-return-item-row');
+                    const $scope = $row.length ? $row : $modal;
+                    $scope.find('.js-product-select').val(null).trigger('change');
+                    $scope.find('.js-stock-indicator').hide();
+                    $scope.find('.js-return-qty-input').removeAttr('max');
                 });
 
                 // When product is selected, display available stock and cap max return quantity
                 $modal.off('select2:select.bookReturn').on('select2:select.bookReturn', '.js-product-select', function(e) {
+                    const $row = $(this).closest('.js-return-item-row');
+                    const $scope = $row.length ? $row : $modal;
                     const data = e.params?.data;
                     if (data && data.available_stock !== undefined && data.available_stock !== null) {
                         const stock = parseInt(data.available_stock, 10);
-                        $modal.find('.js-stock-val').text(stock);
-                        $modal.find('.js-stock-indicator').show();
-                        $modal.find('.js-return-qty-input').attr('max', stock);
+                        $scope.find('.js-stock-val').text(stock);
+                        $scope.find('.js-stock-indicator').show();
+                        $scope.find('.js-return-qty-input').attr('max', stock);
                     } else {
-                        $modal.find('.js-stock-indicator').hide();
-                        $modal.find('.js-return-qty-input').removeAttr('max');
+                        $scope.find('.js-stock-indicator').hide();
+                        $scope.find('.js-return-qty-input').removeAttr('max');
                     }
                 });
 
                 $modal.off('select2:clear.bookReturn').on('select2:clear.bookReturn', '.js-product-select', function() {
-                    $modal.find('.js-stock-indicator').hide();
-                    $modal.find('.js-return-qty-input').removeAttr('max');
+                    const $row = $(this).closest('.js-return-item-row');
+                    const $scope = $row.length ? $row : $modal;
+                    $scope.find('.js-stock-indicator').hide();
+                    $scope.find('.js-return-qty-input').removeAttr('max');
+                });
+
+                $modal.off('input.bookReturnQty', '.js-return-qty-input').on('input.bookReturnQty', '.js-return-qty-input', function() {
+                    updateSummary();
                 });
             },
             onSaved: function(res) {

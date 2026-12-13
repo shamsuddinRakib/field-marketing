@@ -9,9 +9,11 @@ use App\Models\backend\CurrentStock;
 use App\Models\backend\MarketingRepresentative;
 use App\Models\backend\ProductDistribution;
 use App\Models\backend\StockLedger;
+use App\Models\backend\Upazila;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class BookRequestController extends Controller
 {
@@ -28,9 +30,7 @@ class BookRequestController extends Controller
             100
         );
 
-        $query = BookRequest::with([
-            'items.product:id,name,slug,sku,brand_id'
-        ])
+        $query = BookRequest::with($this->bookRequestRelations())
             ->where('marketing_representative_id', $mr->id);
 
         if ($request->filled('status')) {
@@ -60,13 +60,18 @@ class BookRequestController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'request_type' => ['nullable', 'string', 'in:specimen,sale'],
-            'product_id' => ['required', 'array'],
-            'product_id.*' => ['required', 'integer', 'exists:products,id'],
-            'quantity' => ['required', 'array'],
-            'quantity.*' => ['required', 'integer', 'min:1'],
-            'note' => ['nullable', 'string'],
-            'request_date' => ['nullable', 'date'],
+            'request_type'    => ['nullable', 'string', 'in:specimen,sale'],
+            'phone'           => ['nullable', 'string', 'max:50'],
+            'upazila_id'      => ['nullable', 'integer', Rule::exists('upazilas', 'id')],
+            'district_id'     => ['nullable', 'integer', Rule::exists('districts', 'district_id')],
+            'division_id'     => ['nullable', 'integer', Rule::exists('divisions', 'id')],
+            'courier_service' => ['nullable', 'string', 'max:191'],
+            'product_id'      => ['required', 'array'],
+            'product_id.*'    => ['required', 'integer', 'exists:products,id'],
+            'quantity'        => ['required', 'array'],
+            'quantity.*'      => ['required', 'integer', 'min:1'],
+            'note'            => ['nullable', 'string'],
+            'request_date'    => ['nullable', 'date'],
         ]);
 
         if (count($data['product_id']) !== count($data['quantity'])) {
@@ -85,6 +90,14 @@ class BookRequestController extends Controller
             ], 404);
         }
 
+        [$phone, $upazilaId, $districtId, $divisionId, $territoryError] = $this->resolveRequestContactAndLocation($data, $mr);
+        if ($territoryError) {
+            return $territoryError;
+        }
+        $courierService = isset($data['courier_service']) && trim((string) $data['courier_service']) !== ''
+            ? trim((string) $data['courier_service'])
+            : null;
+
         $bookRequest = null;
 
         DB::beginTransaction();
@@ -93,10 +106,16 @@ class BookRequestController extends Controller
             $bookRequest = BookRequest::create([
                 'marketing_representative_id' => $mr->id,
                 'request_group_id' => (string) Str::uuid(),
-                'request_type' => $data['request_type'] ?? 'specimen',
-                'note' => $data['note'] ?? null,
-                'request_date' => $data['request_date'] ?? now()->toDateString(),
-                'status' => 'pending',
+                'request_type'     => $data['request_type'] ?? 'specimen',
+                'phone'            => $phone,
+                'upazila_id'       => $upazilaId,
+                'district_id'      => $districtId,
+                'division_id'      => $divisionId,
+                'courier_service'  => $courierService,
+                'quantity'         => (int) collect($data['quantity'])->sum(),
+                'note'             => $data['note'] ?? null,
+                'request_date'     => $data['request_date'] ?? now()->toDateString(),
+                'status'           => 'pending',
             ]);
 
             foreach ($data['product_id'] as $index => $productId) {
@@ -116,9 +135,7 @@ class BookRequestController extends Controller
             ], 500);
         }
 
-        $bookRequest->load([
-            'items.product:id,name,slug,sku,brand_id'
-        ]);
+        $bookRequest->load($this->bookRequestRelations());
 
         return response()->json([
             'success' => true,
@@ -131,9 +148,7 @@ class BookRequestController extends Controller
     {
         $mr = MarketingRepresentative::where('user_id', auth()->id())->firstOrFail();
 
-        $bookRequest = BookRequest::with([
-            'items.product:id,name,slug,sku,brand_id'
-        ])
+        $bookRequest = BookRequest::with($this->bookRequestRelations())
             ->where('id', $id)
             ->where('marketing_representative_id', $mr->id)
             ->first();
@@ -155,13 +170,18 @@ class BookRequestController extends Controller
     public function update(Request $request, $id)
     {
         $data = $request->validate([
-            'request_type' => ['nullable', 'string', 'in:specimen,sale'],
-            'product_id' => ['required', 'array'],
-            'product_id.*' => ['required', 'integer', 'exists:products,id'],
-            'quantity' => ['required', 'array'],
-            'quantity.*' => ['required', 'integer', 'min:1'],
-            'note' => ['nullable', 'string'],
-            'request_date' => ['nullable', 'date'],
+            'request_type'    => ['nullable', 'string', 'in:specimen,sale'],
+            'phone'           => ['nullable', 'string', 'max:50'],
+            'upazila_id'      => ['nullable', 'integer', Rule::exists('upazilas', 'id')],
+            'district_id'     => ['nullable', 'integer', Rule::exists('districts', 'district_id')],
+            'division_id'     => ['nullable', 'integer', Rule::exists('divisions', 'id')],
+            'courier_service' => ['nullable', 'string', 'max:191'],
+            'product_id'      => ['required', 'array'],
+            'product_id.*'    => ['required', 'integer', 'exists:products,id'],
+            'quantity'        => ['required', 'array'],
+            'quantity.*'      => ['required', 'integer', 'min:1'],
+            'note'            => ['nullable', 'string'],
+            'request_date'    => ['nullable', 'date'],
         ]);
 
         if (count($data['product_id']) !== count($data['quantity'])) {
@@ -198,13 +218,26 @@ class BookRequestController extends Controller
             ], 403);
         }
 
+        [$phone, $upazilaId, $districtId, $divisionId, $territoryError] = $this->resolveRequestContactAndLocation($data, $mr, $bookRequest);
+        if ($territoryError) {
+            return $territoryError;
+        }
+
         DB::beginTransaction();
 
         try {
             $bookRequest->update([
-                'request_type' => $data['request_type'] ?? $bookRequest->request_type,
-                'note' => $data['note'] ?? $bookRequest->note,
-                'request_date' => $data['request_date'] ?? $bookRequest->request_date,
+                'request_type'    => $data['request_type'] ?? $bookRequest->request_type,
+                'phone'           => $phone,
+                'upazila_id'      => $upazilaId,
+                'district_id'     => $districtId,
+                'division_id'     => $divisionId,
+                'courier_service' => array_key_exists('courier_service', $data)
+                    ? (trim((string) $data['courier_service']) !== '' ? trim((string) $data['courier_service']) : null)
+                    : $bookRequest->courier_service,
+                'quantity'        => (int) collect($data['quantity'])->sum(),
+                'note'            => $data['note'] ?? $bookRequest->note,
+                'request_date'    => $data['request_date'] ?? $bookRequest->request_date,
             ]);
 
             // Purono items delete kore notun items create kora holo
@@ -227,15 +260,82 @@ class BookRequestController extends Controller
             ], 500);
         }
 
-        $bookRequest->load([
-            'items.product:id,name,slug,sku,brand_id'
-        ]);
+        $bookRequest->load($this->bookRequestRelations());
 
         return response()->json([
             'success' => true,
             'message' => 'Book request updated successfully.',
             'data' => new BookRequestResource($bookRequest),
         ]);
+    }
+
+    private function bookRequestRelations(): array
+    {
+        return [
+            'items.product:id,name,slug,sku,brand_id',
+            'upazila:id,upazila_name',
+            'district:district_id,district_name',
+            'division:id,name,bn_name',
+        ];
+    }
+
+    private function resolveRequestContactAndLocation(array $data, MarketingRepresentative $mr, ?BookRequest $existing = null): array
+    {
+        $mr->loadMissing([
+            'user:id,phone',
+            'upazila.upazila_district.district_division',
+            'district.district_division',
+            'division',
+            'territories.upazila.upazila_district.district_division',
+            'territories.district.district_division',
+            'territories.division',
+        ]);
+
+        $assignedUpazilaIds = $mr->territories->pluck('upazila_id')->filter()->all();
+        if ($mr->upazila_id) {
+            $assignedUpazilaIds[] = $mr->upazila_id;
+        }
+        $assignedUpazilaIds = array_values(array_unique(array_map('intval', array_filter($assignedUpazilaIds))));
+
+        if (!empty($data['upazila_id']) && !in_array((int) $data['upazila_id'], $assignedUpazilaIds, true)) {
+            $err = response()->json([
+                'success' => false,
+                'message' => 'Selected upazila does not belong to your assigned territories.',
+                'errors'  => [
+                    'upazila_id' => ['Selected upazila does not belong to your assigned territories.'],
+                ],
+            ], 422);
+            return [null, null, null, null, $err];
+        }
+
+        $phone = array_key_exists('phone', $data) && trim((string) $data['phone']) !== ''
+            ? trim((string) $data['phone'])
+            : ($existing?->phone ?: ($mr->user?->phone ?: ($mr->mobile ?: null)));
+
+        // Auto-pick single assigned upazila if none explicitly provided;
+        // if MR has multiple assigned upazilas, respect MR's explicit selection (or keep existing/null).
+        $singleUpazilaId = count($assignedUpazilaIds) === 1 ? $assignedUpazilaIds[0] : null;
+        $upazilaId       = $data['upazila_id'] ?? $existing?->upazila_id ?? $singleUpazilaId;
+        $districtId      = $data['district_id'] ?? null;
+        $divisionId      = $data['division_id'] ?? null;
+
+        if (!empty($upazilaId) && (empty($districtId) || empty($divisionId))) {
+            $upz = Upazila::with('upazila_district')->find((int) $upazilaId);
+            if ($upz) {
+                $districtId = $districtId ?? $upz->upazila_district?->district_id;
+                $divisionId = $divisionId ?? $upz->upazila_district?->district_division_id;
+            }
+        }
+
+        if (empty($upazilaId) && !$existing && $singleUpazilaId) {
+            $districtId = $districtId ?? $mr->district_id;
+            $divisionId = $divisionId ?? $mr->division_id;
+        } elseif ($existing) {
+            $districtId = $districtId ?? $existing->district_id;
+            $divisionId = $divisionId ?? $existing->division_id;
+        }
+
+        return [$phone, $upazilaId, $districtId, $divisionId, null];
     }
 
     public function destroy($id)
@@ -448,7 +548,7 @@ class BookRequestController extends Controller
 
             DB::commit();
 
-            $bookRequest->refresh()->load(['items.product:id,name,slug,sku,brand_id']);
+            $bookRequest->refresh()->load($this->bookRequestRelations());
 
             return response()->json([
                 'success' => true,

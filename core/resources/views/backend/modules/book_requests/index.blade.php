@@ -369,6 +369,108 @@
             }
         });
 
+        $(document).on('click', '.btn-book-request-distribute', function(e) {
+            e.preventDefault();
+            const $btn = $(this);
+            const url = $btn.data('url');
+            const distributeRequest = function() {
+                $btn.prop('disabled', true);
+                $.ajax({
+                        url: url,
+                        type: 'POST',
+                        dataType: 'json',
+                        data: {
+                            _token: '{{ csrf_token() }}'
+                        }
+                    })
+                    .done(function(res) {
+                        const $modal = $btn.closest('.modal');
+                        if ($modal.length) {
+                            $modal.modal('hide');
+                        } else {
+                            $('#AjaxViewModal').modal('hide');
+                        }
+                        $('.AjaxDataTable').DataTable().ajax.reload(null, false);
+                        if (window.Swal) Swal.fire({
+                            icon: 'success',
+                            title: 'Distributed',
+                            text: res?.msg || 'Books distributed & delivered successfully.',
+                            timer: 1400,
+                            showConfirmButton: false
+                        });
+                    }).fail(function(xhr) {
+                        $btn.prop('disabled', false);
+                        if (window.Swal) Swal.fire({
+                            icon: 'error',
+                            title: 'Failed',
+                            text: xhr?.responseJSON?.msg || 'Distribution failed'
+                        });
+                    });
+            };
+            if (window.Swal) {
+                Swal.fire({
+                    icon: 'question',
+                    title: 'Distribute & deliver books?',
+                    text: 'This will create a delivered distribution and update MR stock immediately.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, distribute',
+                    confirmButtonColor: '#3085d6'
+                }).then(function(result) {
+                    if (result.isConfirmed) distributeRequest();
+                });
+            } else if (confirm('Distribute & deliver these books now?')) distributeRequest();
+        });
+
+        $(document).on('click', '.btn-book-request-reject', function(e) {
+            e.preventDefault();
+            const $btn = $(this);
+            const url = $btn.data('url');
+            const rejectRequest = function() {
+                $.ajax({
+                        url: url,
+                        type: 'POST',
+                        dataType: 'json',
+                        data: {
+                            _token: '{{ csrf_token() }}'
+                        }
+                    })
+                    .done(function(res) {
+                        const $modal = $btn.closest('.modal');
+                        if ($modal.length) {
+                            $modal.modal('hide');
+                        } else {
+                            $('#AjaxViewModal').modal('hide');
+                        }
+                        $('.AjaxDataTable').DataTable().ajax.reload(null, false);
+                        if (window.Swal) Swal.fire({
+                            icon: 'success',
+                            title: 'Cancelled',
+                            text: res?.msg || 'Book request cancelled.',
+                            timer: 1200,
+                            showConfirmButton: false
+                        });
+                    }).fail(function(xhr) {
+                        if (window.Swal) Swal.fire({
+                            icon: 'error',
+                            title: 'Failed',
+                            text: xhr?.responseJSON?.msg || 'Cancel failed'
+                        });
+                    });
+            };
+            if (window.Swal) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Cancel book request?',
+                    text: 'This will mark the pending request as rejected.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, cancel request',
+                    confirmButtonColor: '#d33'
+                }).then(function(result) {
+                    if (result.isConfirmed) rejectRequest();
+                });
+            } else if (confirm('Cancel this book request?')) rejectRequest();
+        });
+
         $(document).on('click', '.btn-book-request-delete', function(e) {
             e.preventDefault();
             const url = $(this).data('url');

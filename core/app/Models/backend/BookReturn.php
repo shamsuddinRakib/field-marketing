@@ -20,6 +20,7 @@ class BookReturn extends Model
     ];
 
     protected $fillable = [
+        'return_group_id',
         'marketing_representative_id',
         'institution_id',
         'product_id',

@@ -34,6 +34,26 @@ class FundRequest extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function representative()
+    {
+        return $this->belongsTo(MarketingRepresentative::class, 'user_id', 'user_id');
+    }
+
+    public function upazila()
+    {
+        return $this->belongsTo(Upazila::class, 'upazila_id');
+    }
+
+    public function district()
+    {
+        return $this->belongsTo(District::class, 'district_id', 'district_id');
+    }
+
+    public function division()
+    {
+        return $this->belongsTo(Division::class, 'division_id');
+    }
+
     public function library()
     {
         return $this->belongsTo(Library::class, 'library_id');

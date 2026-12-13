@@ -9,6 +9,8 @@ use App\Models\backend\CurrentStock;
 use App\Models\backend\MarketingRepresentative;
 use App\Models\backend\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class BookReturnController extends Controller
 {
@@ -46,13 +48,6 @@ class BookReturnController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
-            'product_id' => ['required', 'integer', 'exists:products,id'],
-            'return_type' => ['required', 'string', 'in:specimen,sale'],
-            'returned_quantity' => ['required', 'integer', 'min:1'],
-            'note' => ['nullable', 'string', 'max:1000'],
-        ]);
-
         $mr = MarketingRepresentative::where('user_id', auth()->id())
             ->first();
 
@@ -62,6 +57,89 @@ class BookReturnController extends Controller
                 'message' => 'Marketing representative profile not found.',
             ], 404);
         }
+
+        $isMulti = $request->has('items') && is_array($request->input('items'));
+
+        if ($isMulti) {
+            $validated = $request->validate([
+                'note'                      => ['nullable', 'string', 'max:1000'],
+                'items'                     => ['required', 'array', 'min:1'],
+                'items.*.product_id'        => ['required', 'integer', 'exists:products,id'],
+                'items.*.return_type'       => ['required', 'string', 'in:specimen,sale'],
+                'items.*.returned_quantity' => ['required', 'integer', 'min:1'],
+            ]);
+
+            $mergedItems = [];
+            foreach ($validated['items'] as $item) {
+                $pid = (int) $item['product_id'];
+                $type = $item['return_type'];
+                $key = $pid . '_' . $type;
+                if (!isset($mergedItems[$key])) {
+                    $mergedItems[$key] = [
+                        'product_id'        => $pid,
+                        'return_type'       => $type,
+                        'returned_quantity' => 0,
+                    ];
+                }
+                $mergedItems[$key]['returned_quantity'] += (int) $item['returned_quantity'];
+            }
+
+            foreach ($mergedItems as $item) {
+                $stockRecord = CurrentStock::where('user_id', auth()->id())
+                    ->where('product_id', $item['product_id'])
+                    ->first();
+                $stockCol = $item['return_type'] === 'sale' ? 'sale_stock' : 'specimen_stock';
+                $stockLabel = $item['return_type'] === 'sale' ? 'sale' : 'specimen';
+                $availableStock = $stockRecord ? (int) $stockRecord->{$stockCol} : 0;
+
+                if ($availableStock < $item['returned_quantity']) {
+                    $product = Product::find($item['product_id']);
+                    $pName = $product?->name ?? ('Product #' . $item['product_id']);
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Insufficient {$stockLabel} stock for '{$pName}'. Available in hand: {$availableStock}, requested: {$item['returned_quantity']}.",
+                    ], 422);
+                }
+            }
+
+            $created = DB::transaction(function () use ($mr, $mergedItems, $validated) {
+                $groupId = (string) Str::uuid();
+                $rows = collect();
+                foreach ($mergedItems as $item) {
+                    $br = BookReturn::create([
+                        'return_group_id'             => $groupId,
+                        'marketing_representative_id' => $mr->id,
+                        'institution_id'              => null,
+                        'product_id'                  => $item['product_id'],
+                        'return_type'                 => $item['return_type'],
+                        'issued_quantity'             => (int) $item['returned_quantity'],
+                        'returned_quantity'           => (int) $item['returned_quantity'],
+                        'note'                        => $validated['note'] ?? null,
+                        'status'                      => 'pending',
+                        'received_by'                 => null,
+                        'received_date'               => null,
+                    ]);
+                    $br->load(['product:id,name,slug,brand_id']);
+                    $rows->push($br);
+                }
+                return $rows;
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => $created->count() > 1
+                    ? $created->count() . ' book returns created successfully.'
+                    : 'Book return created successfully.',
+                'data'    => BookReturnResource::collection($created),
+            ], 201);
+        }
+
+        $request->validate([
+            'product_id' => ['required', 'integer', 'exists:products,id'],
+            'return_type' => ['required', 'string', 'in:specimen,sale'],
+            'returned_quantity' => ['required', 'integer', 'min:1'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
 
         // Validate available stock in MR's hand for this return type
         $stockRecord = CurrentStock::where('user_id', auth()->id())

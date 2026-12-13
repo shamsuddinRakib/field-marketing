@@ -354,6 +354,15 @@ class FundDistributionController extends Controller
             $actualAmount = (isset($data['received_amount']) && $data['received_amount'] !== null && $data['received_amount'] !== '')
                 ? round((float) $data['received_amount'], 2)
                 : ($mrReportedAmount ?? $targetAmount);
+
+            if ($actualAmount > $targetAmount) {
+                DB::rollBack();
+                return response()->json([
+                    'ok'  => false,
+                    'msg' => 'Confirmed amount cannot exceed the requested/target amount (' . number_format($targetAmount, 2) . ').',
+                ], 422);
+            }
+
             $shortAmount = max(0.0, round($targetAmount - $actualAmount, 2));
             $extraAmount = max(0.0, round($actualAmount - $targetAmount, 2));
             $now = now();

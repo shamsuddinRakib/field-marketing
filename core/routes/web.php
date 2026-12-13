@@ -379,6 +379,8 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('/', [FundRequestController::class, 'index'])->name('index');
         Route::post('/list-ajax', [FundRequestController::class, 'listAjax'])->name('listAjax');
         Route::get('/create', [FundRequestController::class, 'createModal'])->name('create');
+        Route::get('/representatives-select2', [FundRequestController::class, 'representativesSelect2'])->name('representatives.select2');
+        Route::get('/upazilas-select2', [FundRequestController::class, 'upazilasSelect2'])->name('upazilas.select2');
         Route::post('/store', [FundRequestController::class, 'store'])->name('store');
         Route::get('/status-modal/{fundRequest}', [FundRequestController::class, 'statusModal'])->name('statusModal');
         Route::get('/edit/{fundRequest}', [FundRequestController::class, 'editModal'])->whereNumber('fundRequest')->name('edit');
@@ -423,11 +425,14 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('book-requests/create', [BookRequestController::class, 'create'])->name('book-requests.create');
         Route::get('book-requests/create-modal', [BookRequestController::class, 'createModal'])->name('book-requests.createModal');
         Route::get('book-requests/representatives-select2', [BookRequestController::class, 'representativesSelect2'])->name('book-requests.representatives.select2');
+        Route::get('book-requests/upazilas-select2', [BookRequestController::class, 'upazilasSelect2'])->name('book-requests.upazilas.select2');
         Route::post('book-requests', [BookRequestController::class, 'store'])->name('book-requests.store');
         Route::get('book-requests/{bookRequest}', [BookRequestController::class, 'show'])->whereNumber('bookRequest')->name('book-requests.show');
         Route::get('book-requests/{bookRequest}/edit', [BookRequestController::class, 'edit'])->whereNumber('bookRequest')->name('book-requests.edit');
         Route::get('book-requests/{bookRequest}/edit-modal', [BookRequestController::class, 'editModal'])->whereNumber('bookRequest')->name('book-requests.editModal');
         Route::put('book-requests/{bookRequest}', [BookRequestController::class, 'update'])->whereNumber('bookRequest')->name('book-requests.update');
+        Route::post('book-requests/{bookRequest}/distribute', [BookRequestController::class, 'distribute'])->whereNumber('bookRequest')->name('book-requests.distribute');
+        Route::post('book-requests/{bookRequest}/reject', [BookRequestController::class, 'reject'])->whereNumber('bookRequest')->name('book-requests.reject');
         Route::delete('book-requests/{bookRequest}', [BookRequestController::class, 'destroy'])->whereNumber('bookRequest')->name('book-requests.destroy');
     });
 

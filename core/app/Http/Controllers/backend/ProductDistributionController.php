@@ -180,6 +180,8 @@ class ProductDistributionController extends Controller
             $merged[$pid] = ($merged[$pid] ?? 0) + (int) $item['quantity'];
         }
 
+        $isFromBookRequest = !empty($data['book_request_id']);
+
         DB::beginTransaction();
         try {
             $distribution = ProductDistribution::create([
@@ -188,7 +190,7 @@ class ProductDistributionController extends Controller
                 'quantity'          => collect($data['items'])->sum('quantity'),
                 'distribution_type' => $data['distribution_type'] ?? 'specimen',
                 'note'              => $data['note'] ?? null,
-                'status'            => 'pending',
+                'status'            => $isFromBookRequest ? 'delivered' : 'pending',
             ]);
 
             foreach ($merged as $productId => $qty) {
@@ -199,7 +201,10 @@ class ProductDistributionController extends Controller
                 ]);
             }
 
-            if (!empty($data['book_request_id'])) {
+            if ($isFromBookRequest) {
+                $distribution->load('items');
+                $this->creditDistributionStock($distribution);
+
                 $br = BookRequest::find($data['book_request_id']);
                 if ($br) {
                     if ($br->request_group_id) {
@@ -221,7 +226,9 @@ class ProductDistributionController extends Controller
             if ($req->ajax() || $req->wantsJson()) {
                 return response()->json([
                     'ok'       => true,
-                    'msg'      => 'Products distributed successfully (pending)',
+                    'msg'      => $isFromBookRequest
+                        ? 'Products distributed & delivered successfully'
+                        : 'Products distributed successfully (pending)',
                     'redirect' => route('product-distribution.index'),
                     'data'     => ['id' => $distribution->id]
                 ]);
@@ -368,44 +375,7 @@ class ProductDistributionController extends Controller
 
         DB::beginTransaction();
         try {
-            $distType = in_array($productDistribution->distribution_type, ['specimen', 'sale'])
-                ? $productDistribution->distribution_type
-                : 'specimen';
-
-            foreach ($productDistribution->items as $item) {
-                $stock = CurrentStock::where('user_id', $productDistribution->user_id)
-                    ->where('product_id', $item->product_id)
-                    ->lockForUpdate()
-                    ->first();
-
-                if ($stock) {
-                    if ($distType === 'sale') {
-                        $stock->increment('sale_stock', $item->quantity);
-                    } else {
-                        $stock->increment('specimen_stock', $item->quantity);
-                    }
-                    $stock->current_stock = (int) $stock->specimen_stock + (int) $stock->sale_stock;
-                    $stock->save();
-                } else {
-                    CurrentStock::create([
-                        'user_id'        => $productDistribution->user_id,
-                        'product_id'     => $item->product_id,
-                        'specimen_stock' => $distType === 'specimen' ? $item->quantity : 0,
-                        'sale_stock'     => $distType === 'sale' ? $item->quantity : 0,
-                        'current_stock'  => $item->quantity,
-                    ]);
-                }
-
-                StockLedger::create([
-                    'ref_type'   => 'Distribution',
-                    'ref_id'     => $productDistribution->id,
-                    'product_id' => $item->product_id,
-                    'stock_type' => $distType,
-                    'quantity'   => $item->quantity,
-                    'direction'  => 'IN',
-                    'note'       => $productDistribution->note ?? '',
-                ]);
-            }
+            $this->creditDistributionStock($productDistribution);
 
             $productDistribution->status = 'delivered';
             $productDistribution->save();
@@ -418,6 +388,48 @@ class ProductDistributionController extends Controller
         }
 
         return response()->json(['ok' => true, 'msg' => 'Status Updated Successfully']);
+    }
+
+    public function creditDistributionStock(ProductDistribution $productDistribution): void
+    {
+        $distType = in_array($productDistribution->distribution_type, ['specimen', 'sale'])
+            ? $productDistribution->distribution_type
+            : 'specimen';
+
+        foreach ($productDistribution->items as $item) {
+            $stock = CurrentStock::where('user_id', $productDistribution->user_id)
+                ->where('product_id', $item->product_id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($stock) {
+                if ($distType === 'sale') {
+                    $stock->increment('sale_stock', $item->quantity);
+                } else {
+                    $stock->increment('specimen_stock', $item->quantity);
+                }
+                $stock->current_stock = (int) $stock->specimen_stock + (int) $stock->sale_stock;
+                $stock->save();
+            } else {
+                CurrentStock::create([
+                    'user_id'        => $productDistribution->user_id,
+                    'product_id'     => $item->product_id,
+                    'specimen_stock' => $distType === 'specimen' ? $item->quantity : 0,
+                    'sale_stock'     => $distType === 'sale' ? $item->quantity : 0,
+                    'current_stock'  => $item->quantity,
+                ]);
+            }
+
+            StockLedger::create([
+                'ref_type'   => 'Distribution',
+                'ref_id'     => $productDistribution->id,
+                'product_id' => $item->product_id,
+                'stock_type' => $distType,
+                'quantity'   => $item->quantity,
+                'direction'  => 'IN',
+                'note'       => $productDistribution->note ?? '',
+            ]);
+        }
     }
 
     public function productsSelect2(Request $request)

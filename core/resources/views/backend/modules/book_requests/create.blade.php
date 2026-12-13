@@ -47,7 +47,8 @@
                     <div class="col-md-3 mb-12">
                         <label class="form-label text-sm mb-8">Representative <span class="text-danger">*</span></label>
                         @php
-                            $userRep = auth()->user()->representative ?? \App\Models\backend\MarketingRepresentative::where('user_id', auth()->id())->first();
+                            $userRep = $userRep ?? (auth()->user()?->representative ?? \App\Models\backend\MarketingRepresentative::where('user_id', auth()->id())->first());
+                            $repDefaults = $repDefaults ?? null;
                         @endphp
                         <select name="marketing_representative_id" id="bookRequestRepSelect" class="form-control form-control-sm js-s2-ajax"
                             data-url="{{ route('book-request.book-requests.representatives.select2') }}"
@@ -80,17 +81,58 @@
 
                     <div class="col-md-3 mb-12">
                         <label class="form-label text-sm mb-8">Status <span class="text-danger">*</span></label>
-                        <select name="status" class="form-select form-select-sm radius-8" required>
-                            @foreach (\App\Models\backend\BookRequest::STATUSES as $value => $label)
-                                <option value="{{ $value }}" @selected(old('status', 'pending') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <input type="text" class="form-control form-control-sm radius-8 bg-light" value="Pending" readonly>
+                        <input type="hidden" name="status" value="pending">
                         <div class="invalid-feedback d-block status-error" style="display:none"></div>
                     </div>
 
-                    <div class="col-12 mb-12">
+                    <div class="col-md-3 mb-12">
+                        <label class="form-label text-sm mb-8">Phone</label>
+                        <input type="text" name="phone" id="bookRequestPhone" class="form-control form-control-sm radius-8"
+                            placeholder="01XXXXXXXXX" value="{{ old('phone', $repDefaults['phone'] ?? '') }}">
+                        <div class="invalid-feedback d-block phone-error" style="display:none"></div>
+                    </div>
+
+                    <div class="col-md-3 mb-12">
+                        <label class="form-label text-sm mb-8">Upazila</label>
+                        <select name="upazila_id" id="bookRequestUpazilaSelect" class="form-control form-control-sm"
+                            data-placeholder="Select Upazila">
+                            <option value="">Select Upazila</option>
+                            @if (!empty($repDefaults['upazila_id']))
+                                <option value="{{ $repDefaults['upazila_id'] }}" selected>
+                                    {{ $repDefaults['upazila_name'] }}{{ !empty($repDefaults['district_name']) ? ' (' . $repDefaults['district_name'] . ')' : '' }}
+                                </option>
+                            @endif
+                        </select>
+                        <div class="invalid-feedback d-block upazila_id-error" style="display:none"></div>
+                    </div>
+
+                    <div class="col-md-3 mb-12">
+                        <label class="form-label text-sm mb-8">District</label>
+                        <input type="text" id="bookRequestDistrictDisplay" class="form-control form-control-sm radius-8 bg-light"
+                            placeholder="Auto from MR / Upazila" value="{{ $repDefaults['district_name'] ?? '' }}" readonly>
+                        <input type="hidden" name="district_id" id="bookRequestDistrictId" value="{{ old('district_id', $repDefaults['district_id'] ?? '') }}">
+                        <div class="invalid-feedback d-block district_id-error" style="display:none"></div>
+                    </div>
+
+                    <div class="col-md-3 mb-12">
+                        <label class="form-label text-sm mb-8">Division</label>
+                        <input type="text" id="bookRequestDivisionDisplay" class="form-control form-control-sm radius-8 bg-light"
+                            placeholder="Auto from MR / Upazila" value="{{ $repDefaults['division_name'] ?? '' }}" readonly>
+                        <input type="hidden" name="division_id" id="bookRequestDivisionId" value="{{ old('division_id', $repDefaults['division_id'] ?? '') }}">
+                        <div class="invalid-feedback d-block division_id-error" style="display:none"></div>
+                    </div>
+
+                    <div class="col-md-4 mb-12">
+                        <label class="form-label text-sm mb-8">Courier Service</label>
+                        <input type="text" name="courier_service" id="bookRequestCourierService" class="form-control form-control-sm radius-8"
+                            placeholder="e.g. Sundarban, SA Paribahan, Steadfast" value="{{ old('courier_service') }}">
+                        <div class="invalid-feedback d-block courier_service-error" style="display:none"></div>
+                    </div>
+
+                    <div class="col-md-8 mb-12">
                         <label class="form-label text-sm mb-8">Note</label>
-                        <textarea name="note" class="form-control form-control-sm radius-8" rows="2"
+                        <textarea name="note" class="form-control form-control-sm radius-8" rows="1"
                             placeholder="Write anything about this request">{{ old('note') }}</textarea>
                         <div class="invalid-feedback d-block note-error" style="display:none"></div>
                     </div>
@@ -122,6 +164,26 @@
         }
 
         jQuery(function($) {
+            function applyMrLocationDetails(data) {
+                if (!data) return;
+                if (data.phone !== undefined) {
+                    $('#bookRequestPhone').val(data.phone || '');
+                }
+                const $upz = $('#bookRequestUpazilaSelect');
+                $upz.empty().append(new Option('Select Upazila', '', true, true));
+                if (data.upazila_id) {
+                    const label = (data.upazila_name || ('Upazila #' + data.upazila_id))
+                        + (data.district_name ? ' (' + data.district_name + ')' : '');
+                    $upz.append(new Option(label, data.upazila_id, true, true)).trigger('change.select2');
+                } else {
+                    $upz.val(null).trigger('change.select2');
+                }
+                $('#bookRequestDistrictId').val(data.district_id || '');
+                $('#bookRequestDistrictDisplay').val(data.district_name || '');
+                $('#bookRequestDivisionId').val(data.division_id || '');
+                $('#bookRequestDivisionDisplay').val(data.division_name || '');
+            }
+
             // Representative Select2
             $('#bookRequestRepSelect').select2({
                 width: '100%',
@@ -138,6 +200,43 @@
                         return { results: Array.isArray(data?.results) ? data.results : [] };
                     }
                 }
+            }).on('select2:select', function(e) {
+                applyMrLocationDetails(e.params.data || {});
+            }).on('select2:clear', function() {
+                applyMrLocationDetails({ phone: '', upazila_id: '', district_id: '', district_name: '', division_id: '', division_name: '' });
+            });
+
+            // Upazila Select2 (scoped to selected MR territories)
+            $('#bookRequestUpazilaSelect').select2({
+                width: '100%',
+                placeholder: 'Select Upazila',
+                allowClear: true,
+                ajax: {
+                    url: "{{ route('book-request.book-requests.upazilas.select2') }}",
+                    dataType: 'json',
+                    delay: 200,
+                    cache: false,
+                    data: function(params) {
+                        return {
+                            q: params.term || '',
+                            marketing_representative_id: $('#bookRequestRepSelect').val() || ''
+                        };
+                    },
+                    processResults: function(data) {
+                        return { results: Array.isArray(data?.results) ? data.results : [] };
+                    }
+                }
+            }).on('select2:select', function(e) {
+                const item = e.params.data || {};
+                $('#bookRequestDistrictId').val(item.district_id || '');
+                $('#bookRequestDistrictDisplay').val(item.district_name || '');
+                $('#bookRequestDivisionId').val(item.division_id || '');
+                $('#bookRequestDivisionDisplay').val(item.division_name || '');
+            }).on('select2:clear', function() {
+                $('#bookRequestDistrictId').val('');
+                $('#bookRequestDistrictDisplay').val('');
+                $('#bookRequestDivisionId').val('');
+                $('#bookRequestDivisionDisplay').val('');
             });
 
             // AJAX Form Submit with redirect

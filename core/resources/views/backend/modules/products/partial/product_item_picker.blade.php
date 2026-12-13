@@ -8,7 +8,11 @@
     $firstExistingItem = $existingItems->first();
     $initCategory = $firstExistingItem?->product?->category;
     $initSubcategory = $firstExistingItem?->product?->subcategory;
-    $defaultBookImg = 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="54" viewBox="0 0 44 54" fill="none"><rect width="44" height="54" rx="6" fill="#f1f5f9"/><path d="M14 18h16M14 24h16M14 30h10" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/><rect x="8" y="10" width="28" height="34" rx="2" stroke="#cbd5e1" stroke-width="1.5"/></svg>');
+    $defaultBookImg =
+        'data:image/svg+xml;base64,' .
+        base64_encode(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="54" viewBox="0 0 44 54" fill="none"><rect width="44" height="54" rx="6" fill="#f1f5f9"/><path d="M14 18h16M14 24h16M14 30h10" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/><rect x="8" y="10" width="28" height="34" rx="2" stroke="#cbd5e1" stroke-width="1.5"/></svg>',
+        );
 @endphp
 
 <style>
@@ -19,6 +23,7 @@
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
         margin-bottom: 20px;
     }
+
     .pos-picker-header {
         padding: 12px 18px;
         background-color: #f8fafc;
@@ -26,15 +31,18 @@
         border-top-left-radius: 10px;
         border-top-right-radius: 10px;
     }
+
     .pos-picker-body {
         padding: 16px 18px;
     }
+
     .pos-product-list-box {
         max-height: 400px;
         min-height: 240px;
         overflow-y: auto;
         padding-right: 4px;
     }
+
     .pos-product-item {
         display: flex;
         align-items: center;
@@ -47,19 +55,23 @@
         transition: all 0.2s ease-in-out;
         cursor: pointer;
     }
+
     .pos-product-item.d-none {
         display: none !important;
     }
+
     .pos-product-item:hover {
         border-color: #487fff;
         background-color: #f8faff;
         box-shadow: 0 2px 6px rgba(72, 127, 255, 0.12);
         transform: translateY(-1px);
     }
+
     .pos-product-item.in-cart {
         border-color: #10b981;
         background-color: #f0fdf4;
     }
+
     .pos-product-thumb {
         width: 44px;
         height: 54px;
@@ -69,6 +81,7 @@
         background-color: #f8fafc;
         flex-shrink: 0;
     }
+
     .pos-cart-thumb {
         width: 36px;
         height: 44px;
@@ -78,11 +91,13 @@
         background-color: #f8fafc;
         flex-shrink: 0;
     }
+
     .pos-cart-table {
         width: 100% !important;
         table-layout: fixed !important;
         border-collapse: collapse !important;
     }
+
     .pos-cart-table thead th {
         vertical-align: middle !important;
         padding: 8px 10px !important;
@@ -91,18 +106,22 @@
         background-color: #f8fafc;
         border-bottom: 1px solid #e2e8f0;
     }
+
     .pos-cart-table tbody tr {
         vertical-align: middle !important;
         border-bottom: 1px solid #f1f5f9;
     }
+
     .pos-cart-table tbody td {
         vertical-align: middle !important;
         padding: 8px 10px !important;
     }
+
     .pos-cart-price-cell,
     .pos-cart-total-cell {
         white-space: nowrap !important;
     }
+
     .pos-qty-stepper {
         display: inline-flex;
         align-items: center;
@@ -111,6 +130,7 @@
         overflow: hidden;
         background: #fff;
     }
+
     .pos-qty-stepper .btn-step {
         border: none;
         background: #f8fafc;
@@ -126,10 +146,12 @@
         justify-content: center;
         transition: background 0.15s;
     }
+
     .pos-qty-stepper .btn-step:hover {
         background: #e2e8f0;
         color: #111827;
     }
+
     .pos-qty-stepper input.pos-qty-input {
         width: 46px;
         height: 32px;
@@ -142,11 +164,13 @@
         outline: none;
         -moz-appearance: textfield;
     }
+
     .pos-qty-stepper input.pos-qty-input::-webkit-outer-spin-button,
     .pos-qty-stepper input.pos-qty-input::-webkit-inner-spin-button {
         -webkit-appearance: none;
         margin: 0;
     }
+
     .pos-btn-remove {
         width: 32px;
         height: 32px;
@@ -177,7 +201,8 @@
                 {{-- Filter Row: Category & Subcategory --}}
                 <div class="row g-2 mb-12">
                     <div class="col-sm-6">
-                        <label class="form-label text-xs fw-semibold mb-1 text-neutral-700">Category <span class="text-danger">*</span></label>
+                        <label class="form-label text-xs fw-semibold mb-1 text-neutral-700">Category <span
+                                class="text-danger">*</span></label>
                         <select id="posCategorySelect" class="form-control form-control-sm"
                             data-placeholder="Select Category">
                             <option value="">Select Category</option>
@@ -188,12 +213,14 @@
                     </div>
 
                     <div class="col-sm-6">
-                        <label class="form-label text-xs fw-semibold mb-1 text-neutral-700">Subcategory <span class="text-danger">*</span></label>
+                        <label class="form-label text-xs fw-semibold mb-1 text-neutral-700">Subcategory <span
+                                class="text-danger">*</span></label>
                         <select id="posSubcategorySelect" class="form-control form-control-sm"
                             data-placeholder="Select Subcategory" {{ $initCategory ? '' : 'disabled' }}>
                             <option value="">Select Subcategory</option>
                             @if ($initSubcategory)
-                                <option value="{{ $initSubcategory->id }}" selected>{{ $initSubcategory->name }}</option>
+                                <option value="{{ $initSubcategory->id }}" selected>{{ $initSubcategory->name }}
+                                </option>
                             @endif
                         </select>
                     </div>
@@ -205,7 +232,8 @@
                         <span class="input-group-text bg-white border-end-0 text-muted">
                             <iconify-icon icon="solar:magnifer-linear"></iconify-icon>
                         </span>
-                        <input type="text" id="posProductSearchInput" class="form-control form-control-sm border-start-0 ps-0 radius-8"
+                        <input type="text" id="posProductSearchInput"
+                            class="form-control form-control-sm border-start-0 ps-0 radius-8"
                             placeholder="Search by book name..." disabled>
                     </div>
                 </div>
@@ -227,12 +255,15 @@
             <div class="pos-picker-header d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
                     <h6 class="mb-0 fw-semibold text-neutral-800 d-flex align-items-center gap-2">
-                        <iconify-icon icon="solar:cart-large-minimalistic-bold-duotone" class="text-success-main text-lg"></iconify-icon>
+                        <iconify-icon icon="solar:cart-large-minimalistic-bold-duotone"
+                            class="text-success-main text-lg"></iconify-icon>
                         Selected Products (Cart)
                     </h6>
-                    <span class="badge bg-primary-50 text-primary-600 border border-primary-200 text-xs radius-4" id="posCartCountBadge">0 items</span>
+                    <span class="badge bg-primary-50 text-primary-600 border border-primary-200 text-xs radius-4"
+                        id="posCartCountBadge">0 items</span>
                 </div>
-                <button type="button" class="btn btn-xs btn-outline-danger radius-6 py-2 px-8" id="posBtnClearCart" style="display:none;">Clear All</button>
+                <button type="button" class="btn btn-xs btn-outline-danger radius-6 py-2 px-8" id="posBtnClearCart"
+                    style="display:none;">Clear All</button>
             </div>
 
             <div class="pos-picker-body flex-grow-1 d-flex flex-column p-0">
@@ -255,8 +286,10 @@
                         <tbody id="posCartTableBody">
                             <tr id="posEmptyCartRow">
                                 <td colspan="{{ $showPrice ? '5' : '3' }}" class="text-center py-40 text-muted">
-                                    <iconify-icon icon="solar:cart-large-minimalistic-linear" class="text-4xl text-neutral-400 d-block mb-1"></iconify-icon>
-                                    <span class="text-sm">No products selected yet.<br>Click <strong>+ Add</strong> on any product from the left.</span>
+                                    <iconify-icon icon="solar:cart-large-minimalistic-linear"
+                                        class="text-4xl text-neutral-400 d-block mb-1"></iconify-icon>
+                                    <span class="text-sm">No products selected yet.<br>Click <strong>+ Add</strong> on
+                                        any product from the left.</span>
                                 </td>
                             </tr>
 
@@ -274,40 +307,54 @@
                                         $pSubcat = $prod?->subcategory?->name;
                                         $meta = array_filter([$pCat, $pSubcat]);
                                         $metaStr = implode(' • ', $meta);
-                                        $thumbImg = !empty($prod?->thumbnail_image) ? image($prod->thumbnail_image) : $defaultBookImg;
+                                        $thumbImg = !empty($prod?->thumbnail_image)
+                                            ? image($prod->thumbnail_image)
+                                            : $defaultBookImg;
                                     @endphp
-                                    <tr class="pos-cart-row" data-product-id="{{ $pId }}" data-product-name="{{ $pName }}" data-price="{{ $pPrice }}">
+                                    <tr class="pos-cart-row" data-product-id="{{ $pId }}"
+                                        data-product-name="{{ $pName }}" data-price="{{ $pPrice }}">
                                         <td>
-                                            <input type="hidden" name="items[{{ $idx }}][product_id]" value="{{ $pId }}">
+                                            <input type="hidden" name="items[{{ $idx }}][product_id]"
+                                                value="{{ $pId }}">
                                             <div class="d-flex align-items-center gap-2">
-                                                <img src="{{ $thumbImg }}" class="pos-cart-thumb" alt="Book" onerror="this.src='{{ $defaultBookImg }}';">
+                                                <img src="{{ $thumbImg }}" class="pos-cart-thumb" alt="Book"
+                                                    onerror="this.src='{{ $defaultBookImg }}';">
                                                 <div class="overflow-hidden">
-                                                    <div class="fw-semibold text-neutral-800 text-sm lh-sm text-truncate" title="{{ $pName }}">{{ $pName }}</div>
+                                                    <div class="fw-semibold text-neutral-800 text-sm lh-sm text-truncate"
+                                                        title="{{ $pName }}">{{ $pName }}</div>
                                                     @if ($metaStr)
-                                                        <span class="badge bg-light text-secondary text-xs mt-1 radius-4">{{ $metaStr }}</span>
+                                                        <span
+                                                            class="badge bg-light text-secondary text-xs mt-1 radius-4">{{ $metaStr }}</span>
                                                     @endif
                                                 </div>
                                             </div>
                                         </td>
                                         @if ($showPrice)
                                             <td class="text-end text-nowrap pos-cart-price-cell">
-                                                <span class="fw-semibold text-neutral-800 text-nowrap">৳&nbsp;<span class="pos-row-price-text">{{ number_format($pPrice, 2, '.', '') }}</span></span>
+                                                <span class="fw-semibold text-neutral-800 text-nowrap">৳&nbsp;<span
+                                                        class="pos-row-price-text">{{ number_format($pPrice, 2, '.', '') }}</span></span>
                                             </td>
                                         @endif
                                         <td class="text-center">
                                             <div class="pos-qty-stepper mx-auto">
                                                 <button type="button" class="btn-step btn-step-minus">−</button>
-                                                <input type="number" step="1" min="1" value="{{ $pQty }}" name="items[{{ $idx }}][quantity]" class="pos-qty-input" required>
+                                                <input type="number" step="1" min="1"
+                                                    value="{{ $pQty }}"
+                                                    name="items[{{ $idx }}][quantity]" class="pos-qty-input"
+                                                    required>
                                                 <button type="button" class="btn-step btn-step-plus">+</button>
                                             </div>
                                         </td>
                                         @if ($showPrice)
                                             <td class="text-end text-nowrap pos-cart-total-cell">
-                                                <span class="fw-bold text-primary-600 text-nowrap">৳&nbsp;<span class="pos-row-total-text">{{ number_format($pLineTotal, 2, '.', '') }}</span></span>
+                                                <span class="fw-bold text-primary-600 text-nowrap">৳&nbsp;<span
+                                                        class="pos-row-total-text">{{ number_format($pLineTotal, 2, '.', '') }}</span></span>
                                             </td>
                                         @endif
                                         <td class="text-center">
-                                            <button type="button" class="btn btn-sm btn-outline-danger pos-btn-remove" title="Remove">✕</button>
+                                            <button type="button"
+                                                class="btn btn-sm btn-outline-danger pos-btn-remove"
+                                                title="Remove">✕</button>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -317,9 +364,11 @@
                 </div>
 
                 {{-- Summary Footer --}}
-                <div class="p-16 border-top bg-neutral-50 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div
+                    class="p-16 border-top bg-neutral-50 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
-                        <span class="text-xs text-muted d-block">Distinct Items: <strong id="posDistinctCountText">0</strong></span>
+                        <span class="text-xs text-muted d-block">Distinct Items: <strong
+                                id="posDistinctCountText">0</strong></span>
                         <span class="fw-semibold text-neutral-800 text-sm">Total Quantity</span>
                         <h5 class="mb-0 fw-bold text-neutral-900" id="posTotalQuantityText">0</h5>
                     </div>
@@ -328,20 +377,22 @@
                             <div class="d-flex flex-column align-items-end gap-1">
                                 <div class="text-sm">
                                     <span class="text-muted me-2">Subtotal:</span>
-                                    <span class="fw-semibold text-neutral-800 text-nowrap">৳&nbsp;<span id="posSubtotalText">0.00</span></span>
+                                    <span class="fw-semibold text-neutral-800 text-nowrap">৳&nbsp;<span
+                                            id="posSubtotalText">0.00</span></span>
                                     <input type="hidden" name="subtotal" id="posSubtotalInput" value="0.00">
                                 </div>
                                 <div class="d-flex align-items-center justify-content-end text-sm">
                                     <label for="posDiscountInput" class="text-muted me-2 mb-0">Discount (৳):</label>
-                                    <input type="number" step="0.01" min="0" name="discount" id="posDiscountInput" 
-                                           class="form-control form-control-sm text-end fw-semibold py-1 px-8 radius-6" 
-                                           style="width: 110px; height: 28px;"
-                                           placeholder="0.00" 
-                                           value="{{ isset($spotSale) && $spotSale->discount !== null ? number_format((float) $spotSale->discount, 2, '.', '') : '0.00' }}">
+                                    <input type="number" step="0.01" min="0" name="discount"
+                                        id="posDiscountInput"
+                                        class="form-control form-control-sm text-end fw-semibold py-1 px-8 radius-6"
+                                        style="width: 110px; height: 28px;" placeholder="0.00"
+                                        value="{{ isset($spotSale) && $spotSale->discount !== null ? number_format((float) $spotSale->discount, 2, '.', '') : '0.00' }}">
                                 </div>
                                 <div class="border-top pt-1 mt-1">
                                     <span class="text-xs text-muted me-1 fw-bold">Grand Total:</span>
-                                    <span class="fw-bold text-primary-600 fs-6 text-nowrap">৳&nbsp;<span id="posGrandTotalText">0.00</span></span>
+                                    <span class="fw-bold text-primary-600 fs-6 text-nowrap">৳&nbsp;<span
+                                            id="posGrandTotalText">0.00</span></span>
                                     <input type="hidden" name="total" id="posGrandTotalInput" value="0.00">
                                 </div>
                             </div>
@@ -362,29 +413,30 @@
         }
 
         jQuery(function($) {
-            const showPrice      = {{ $showPrice ? 'true' : 'false' }};
-            const copyType       = "{{ $copyType ?? '' }}";
-            const userSelector   = "{{ $userSelector ?? '' }}";
-            const showStock      = {{ $showStock ? 'true' : 'false' }};
-            const requestTypeSelector = "{{ $requestTypeSelector ?? '' }}";
+            const showPrice = {{ $showPrice ? 'true' : 'false' }};
+            const copyType = "{{ $copyType ?? '' }}";
+            const userSelector = "{{ $userSelector ?? '' }}";
+            const showStock = {{ $showStock ? 'true' : 'false' }};
+            //const requestTypeSelector = "{{ $requestTypeSelector ?? '' }}";
+            const requestTypeSelector = @json($requestTypeSelector ?? '');
             const enforceStockLimit = {{ !empty($copyType) ? 'true' : 'false' }};
-            const categoryUrl    = "{{ route('category.cat.select2') }}";
+            const categoryUrl = "{{ route('category.cat.select2') }}";
             const subcategoryUrl = "{{ route('subcategory.select2') }}";
-            const productUrl     = "{{ route('product.select2') }}";
+            const productUrl = "{{ route('product.select2') }}";
             const defaultBookImg = "{{ $defaultBookImg }}";
 
-            const $root           = $('#posProductPickerRoot');
-            const $catSelect      = $('#posCategorySelect');
-            const $subcatSelect   = $('#posSubcategorySelect');
-            const $searchInput    = $('#posProductSearchInput');
-            const $listBox        = $('#posProductListBox');
-            const $statusBadge    = $('#posCatalogStatusBadge');
-            const $cartBody       = $('#posCartTableBody');
-            const $emptyCartRow   = $('#posEmptyCartRow');
-            const $btnClearCart   = $('#posBtnClearCart');
+            const $root = $('#posProductPickerRoot');
+            const $catSelect = $('#posCategorySelect');
+            const $subcatSelect = $('#posSubcategorySelect');
+            const $searchInput = $('#posProductSearchInput');
+            const $listBox = $('#posProductListBox');
+            const $statusBadge = $('#posCatalogStatusBadge');
+            const $cartBody = $('#posCartTableBody');
+            const $emptyCartRow = $('#posEmptyCartRow');
+            const $btnClearCart = $('#posBtnClearCart');
             const $cartCountBadge = $('#posCartCountBadge');
-            const $totalQtyText   = $('#posTotalQuantityText');
-            const $distinctText   = $('#posDistinctCountText');
+            const $totalQtyText = $('#posTotalQuantityText');
+            const $distinctText = $('#posDistinctCountText');
 
             let loadedProducts = [];
             let nextItemIndex = {{ $existingItems->count() > 0 ? $existingItems->count() : 0 }};
@@ -408,7 +460,9 @@
                         };
                     },
                     processResults: function(data) {
-                        return { results: Array.isArray(data?.results) ? data.results : [] };
+                        return {
+                            results: Array.isArray(data?.results) ? data.results : []
+                        };
                     }
                 }
             });
@@ -421,7 +475,8 @@
                     $subcatSelect.select2('destroy');
                 }
 
-                $subcatSelect.empty().append(new Option('Select Subcategory', '', !selectedId, !selectedId));
+                $subcatSelect.empty().append(new Option('Select Subcategory', '', !selectedId, !
+                selectedId));
 
                 if (selectedId && selectedText) {
                     $subcatSelect.append(new Option(selectedText, selectedId, true, true));
@@ -448,7 +503,9 @@
                             };
                         },
                         processResults: function(data) {
-                            return { results: Array.isArray(data?.results) ? data.results : [] };
+                            return {
+                                results: Array.isArray(data?.results) ? data.results : []
+                            };
                         }
                     }
                 });
@@ -500,17 +557,22 @@
                         renderProducts(loadedProducts, searchQuery);
                         $searchInput.prop('disabled', false);
 
-                        const hasStockInfo = loadedProducts.some(p => p.available_stock !== undefined && p.available_stock !== null);
-                        let countMsg = searchQuery 
-                            ? (loadedProducts.length + ' matching products') 
-                            : (loadedProducts.length + ' products found');
+                        const hasStockInfo = loadedProducts.some(p => p.available_stock !==
+                            undefined && p.available_stock !== null);
+                        let countMsg = searchQuery ?
+                            (loadedProducts.length + ' matching products') :
+                            (loadedProducts.length + ' products found');
                         if (hasStockInfo) {
-                            const totalPcs = loadedProducts.reduce((acc, p) => acc + Math.max(0, parseInt(p.available_stock || 0, 10)), 0);
-                            const lowCnt   = loadedProducts.filter(p => parseInt(p.available_stock ?? 0, 10) <= 5).length;
-                            countMsg += ` • ${totalPcs} pcs` + (lowCnt > 0 ? ` • ${lowCnt} low (≤5)` : '');
+                            const totalPcs = loadedProducts.reduce((acc, p) => acc + Math.max(0,
+                                parseInt(p.available_stock || 0, 10)), 0);
+                            const lowCnt = loadedProducts.filter(p => parseInt(p
+                                .available_stock ?? 0, 10) <= 5).length;
+                            countMsg += ` • ${totalPcs} pcs` + (lowCnt > 0 ?
+                                ` • ${lowCnt} low (≤5)` : '');
                         }
                         $statusBadge.text(countMsg)
-                            .removeClass('text-muted text-danger text-warning').addClass('text-success');
+                            .removeClass('text-muted text-danger text-warning').addClass(
+                                'text-success');
                     },
                     error: function() {
                         $listBox.html(`
@@ -520,7 +582,8 @@
                             </div>
                         `);
                         $statusBadge.text('Error loading products')
-                            .removeClass('text-muted text-success text-warning').addClass('text-danger');
+                            .removeClass('text-muted text-success text-warning').addClass(
+                                'text-danger');
                     }
                 });
             }
@@ -567,19 +630,20 @@
                     const pName = p.text || 'Product #' + pId;
                     const pImg = p.image || defaultBookImg;
                     const pPrice = parseFloat(p.price || 0);
-                    const pStock = (p.available_stock !== undefined && p.available_stock !== null) ? parseInt(p.available_stock, 10) : null;
+                    const pStock = (p.available_stock !== undefined && p.available_stock !== null) ?
+                        parseInt(p.available_stock, 10) : null;
                     const existingRow = $cartBody.find(`.pos-cart-row[data-product-id="${pId}"]`);
                     const inCart = existingRow.length > 0;
                     const currentQty = inCart ? existingRow.find('.pos-qty-input').val() : 0;
-                    const priceBadge = showPrice 
-                        ? `<span class="badge bg-primary-50 text-primary-600 text-xs radius-4 mt-1 fw-semibold">৳ ${pPrice.toFixed(2)}</span>` 
-                        : '';
-                    const stockBadge = (pStock !== null)
-                        ? `<span class="badge ${pStock > 5 ? 'bg-info-subtle text-info-700 border border-info-subtle' : 'bg-danger-600 text-white border border-danger-600'} text-xs radius-4 mt-1 fw-semibold d-inline-flex flex-row align-items-center gap-1 text-nowrap py-1 px-2" style="display:inline-flex !important; flex-direction:row !important; align-items:center !important; white-space:nowrap !important;">
+                    const priceBadge = showPrice ?
+                        `<span class="badge bg-primary-50 text-primary-600 text-xs radius-4 mt-1 fw-semibold">৳ ${pPrice.toFixed(2)}</span>` :
+                        '';
+                    const stockBadge = (pStock !== null) ?
+                        `<span class="badge ${pStock > 5 ? 'bg-info-subtle text-info-700 border border-info-subtle' : 'bg-danger-600 text-white border border-danger-600'} text-xs radius-4 mt-1 fw-semibold d-inline-flex flex-row align-items-center gap-1 text-nowrap py-1 px-2" style="display:inline-flex !important; flex-direction:row !important; align-items:center !important; white-space:nowrap !important;">
                              <iconify-icon icon="solar:box-minimalistic-bold" class="text-sm flex-shrink-0" style="vertical-align: middle; display:inline-block;"></iconify-icon>
                              <span style="white-space:nowrap; display:inline-block;">Stock: <strong>${pStock}</strong>${pStock <= 5 ? ' (Low)' : ''}</span>
-                           </span>`
-                        : '';
+                           </span>` :
+                        '';
 
                     html += `
                         <div class="pos-product-item ${inCart ? 'in-cart' : ''}"
@@ -641,7 +705,8 @@
                 const pImg = $item.attr('data-image') || defaultBookImg;
                 const pPrice = parseFloat($item.attr('data-price') || 0);
                 const stockAttr = $item.attr('data-stock');
-                const pStock = (enforceStockLimit && stockAttr !== '' && stockAttr !== undefined) ? parseInt(stockAttr, 10) : null;
+                const pStock = (enforceStockLimit && stockAttr !== '' && stockAttr !== undefined) ?
+                    parseInt(stockAttr, 10) : null;
 
                 addToCart(pId, pName, pMeta, pImg, pPrice, 1, pStock);
             });
@@ -651,7 +716,8 @@
 
                 if ($existingRow.length > 0) {
                     const $qtyInput = $existingRow.find('.pos-qty-input');
-                    const curMax = $existingRow.attr('data-max-stock') ? parseInt($existingRow.attr('data-max-stock'), 10) : maxStock;
+                    const curMax = $existingRow.attr('data-max-stock') ? parseInt($existingRow.attr(
+                        'data-max-stock'), 10) : maxStock;
                     let newQty = parseInt($qtyInput.val() || 0, 10) + qtyToAdd;
                     if (curMax !== null && newQty > curMax) {
                         newQty = curMax;
@@ -667,17 +733,17 @@
                         qtyToAdd = maxStock;
                     }
 
-                    const priceCellHtml = showPrice 
-                        ? `<td class="text-end text-nowrap pos-cart-price-cell">
+                    const priceCellHtml = showPrice ?
+                        `<td class="text-end text-nowrap pos-cart-price-cell">
                                <span class="fw-semibold text-neutral-800 text-nowrap">৳&nbsp;<span class="pos-row-price-text">${parseFloat(pPrice).toFixed(2)}</span></span>
-                           </td>` 
-                        : '';
+                           </td>` :
+                        '';
 
-                    const totalCellHtml = showPrice 
-                        ? `<td class="text-end text-nowrap pos-cart-total-cell">
+                    const totalCellHtml = showPrice ?
+                        `<td class="text-end text-nowrap pos-cart-total-cell">
                                <span class="fw-bold text-primary-600 text-nowrap">৳&nbsp;<span class="pos-row-total-text">${(parseFloat(pPrice) * qtyToAdd).toFixed(2)}</span></span>
-                           </td>` 
-                        : '';
+                           </td>` :
+                        '';
 
                     const maxAttr = maxStock !== null ? `max="${maxStock}"` : '';
                     const stockDataAttr = maxStock !== null ? `data-max-stock="${maxStock}"` : '';
@@ -736,7 +802,8 @@
             $cartBody.off('click', '.btn-step-plus').on('click', '.btn-step-plus', function() {
                 const $input = $(this).siblings('.pos-qty-input');
                 const $row = $(this).closest('.pos-cart-row');
-                const maxStock = $row.attr('data-max-stock') ? parseInt($row.attr('data-max-stock'), 10) : null;
+                const maxStock = $row.attr('data-max-stock') ? parseInt($row.attr('data-max-stock'),
+                    10) : null;
                 const current = parseInt($input.val() || 0, 10);
                 if (maxStock !== null && current >= maxStock) {
                     return;
@@ -745,9 +812,11 @@
             });
 
             // Manual Qty Input Change
-            $cartBody.off('input change', '.pos-qty-input').on('input change', '.pos-qty-input', function() {
+            $cartBody.off('input change', '.pos-qty-input').on('input change', '.pos-qty-input',
+        function() {
                 const $row = $(this).closest('.pos-cart-row');
-                const maxStock = $row.attr('data-max-stock') ? parseInt($row.attr('data-max-stock'), 10) : null;
+                const maxStock = $row.attr('data-max-stock') ? parseInt($row.attr('data-max-stock'),
+                    10) : null;
                 let val = parseInt($(this).val() || 1, 10);
                 if (val < 1) val = 1;
                 if (maxStock !== null && val > maxStock) {
@@ -772,7 +841,8 @@
             // Clear All Cart
             $btnClearCart.off('click').on('click', function() {
                 $cartBody.find('.pos-cart-row').remove();
-                $listBox.find('.pos-product-item').removeClass('in-cart').find('.in-cart-badge').hide();
+                $listBox.find('.pos-product-item').removeClass('in-cart').find('.in-cart-badge')
+                    .hide();
                 updateCartSummary();
             });
 
@@ -851,7 +921,8 @@
                 if ($subcatSelect.hasClass('select2-hidden-accessible')) {
                     $subcatSelect.select2('destroy');
                 }
-                $subcatSelect.empty().append(new Option('Select Subcategory', '', true, true)).prop('disabled', true);
+                $subcatSelect.empty().append(new Option('Select Subcategory', '', true, true)).prop(
+                    'disabled', true);
 
                 $listBox.html(`
                     <div class="text-center py-40 text-muted">
@@ -859,7 +930,8 @@
                         <p class="m-0 text-sm">Please select a Subcategory to view products.</p>
                     </div>
                 `);
-                $statusBadge.text('Select Subcategory').removeClass('text-success text-danger').addClass('text-muted');
+                $statusBadge.text('Select Subcategory').removeClass('text-success text-danger')
+                    .addClass('text-muted');
                 $searchInput.prop('disabled', true).val('');
 
                 if (catId) {
@@ -882,7 +954,8 @@
                             <p class="m-0 text-sm">Please select a Category and Subcategory above to view products.</p>
                         </div>
                     `);
-                    $statusBadge.text('Select Category & Subcategory').removeClass('text-success text-danger').addClass('text-muted');
+                    $statusBadge.text('Select Category & Subcategory').removeClass(
+                        'text-success text-danger').addClass('text-muted');
                     $searchInput.prop('disabled', true).val('');
                 }
             });
@@ -912,8 +985,8 @@
             const $parentForm = $root.closest('form');
             if ($parentForm.length > 0) {
                 $parentForm.off('submit.posPickerValidate').on('submit.posPickerValidate', function(e) {
-                    const allowEmpty = $root.attr('data-allow-empty') === 'true'
-                        || $parentForm.attr('data-allow-empty-items') === 'true';
+                    const allowEmpty = $root.attr('data-allow-empty') === 'true' ||
+                        $parentForm.attr('data-allow-empty-items') === 'true';
                     if (allowEmpty) {
                         return true;
                     }

@@ -21,6 +21,23 @@ class BookRequestResource extends JsonResource
             'request_group_id' => $this->request_group_id,
             'request_type' => $this->request_type ?? 'specimen',
             'request_type_label' => $this->requestTypeLabel(),
+            'phone' => $this->phone,
+            'courier_service' => $this->courier_service,
+            'upazila_id' => $this->upazila_id ? (int) $this->upazila_id : null,
+            'upazila' => $this->whenLoaded('upazila', fn() => $this->upazila ? [
+                'id' => (int) $this->upazila->id,
+                'name' => $this->upazila->upazila_name,
+            ] : null),
+            'district_id' => $this->district_id ? (int) $this->district_id : null,
+            'district' => $this->whenLoaded('district', fn() => $this->district ? [
+                'id' => (int) $this->district->district_id,
+                'name' => $this->district->district_name,
+            ] : null),
+            'division_id' => $this->division_id ? (int) $this->division_id : null,
+            'division' => $this->whenLoaded('division', fn() => $this->division ? [
+                'id' => (int) $this->division->id,
+                'name' => $this->division->name ?? $this->division->bn_name,
+            ] : null),
             'note' => $this->note,
             'request_date' => $this->request_date,
             'status' => $this->status,

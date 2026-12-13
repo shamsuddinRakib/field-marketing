@@ -69,7 +69,7 @@
                     <label for="fd_received_amount" class="form-label text-sm fw-semibold">
                         Actual Confirmed Amount (৳) <span class="text-danger">*</span>
                     </label>
-                    <input type="number" step="0.01" min="0.01" name="received_amount" id="fd_received_amount"
+                    <input type="number" step="0.01" min="0.01" max="{{ $targetAmt }}" name="received_amount" id="fd_received_amount"
                            class="form-control radius-8" value="{{ $prefillAmt }}">
                     <small class="text-muted">Verify and enter the exact amount to credit to MR's Current Fund.</small>
                     <div class="invalid-feedback d-block received_amount-error" style="display:none"></div>

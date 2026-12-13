@@ -26,8 +26,13 @@ class BookRequest extends Model
         'product_distribution_id',
         'request_group_id',
         'request_type',
+        'phone',
+        'upazila_id',
+        'district_id',
+        'division_id',
+        'courier_service',
         // 'product_id',
-        // 'quantity',
+        'quantity',
         'note',
         'request_date',
         'status',
@@ -36,7 +41,7 @@ class BookRequest extends Model
     ];
 
     protected $casts = [
-        // 'quantity' => 'integer',
+        'quantity' => 'integer',
         'request_date' => 'date',
         'received_at' => 'datetime',
     ];
@@ -44,6 +49,21 @@ class BookRequest extends Model
     public function representative(): BelongsTo
     {
         return $this->belongsTo(MarketingRepresentative::class, 'marketing_representative_id');
+    }
+
+    public function upazila(): BelongsTo
+    {
+        return $this->belongsTo(Upazila::class, 'upazila_id');
+    }
+
+    public function district(): BelongsTo
+    {
+        return $this->belongsTo(District::class, 'district_id', 'district_id');
+    }
+
+    public function division(): BelongsTo
+    {
+        return $this->belongsTo(Division::class, 'division_id');
     }
 
     public function product(): BelongsTo
