@@ -127,8 +127,10 @@
 
                 if (!$districtSelect.length || !$upazilaSelect.length) return;
 
-                if ($districtSelect.data('select2')) $districtSelect.select2('destroy');
-                if ($upazilaSelect.data('select2')) $upazilaSelect.select2('destroy');
+                if ($districtSelect.hasClass('select2-hidden-accessible')) $districtSelect.select2('destroy');
+                if ($upazilaSelect.hasClass('select2-hidden-accessible')) $upazilaSelect.select2('destroy');
+                $districtSelect.next('.select2-container').remove();
+                $upazilaSelect.next('.select2-container').remove();
 
                 // District Select2 (Multiple)
                 $districtSelect.select2({

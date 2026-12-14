@@ -336,7 +336,7 @@ class SaleAmountDepositController extends Controller
 
     /**
      * Record deposit audit in FundTransferLedger.
-     * Note: current_funds is reserved exclusively for Expense / Tour Fund allowances.
+     * Note: current_funds is reserved exclusively for Expense / Fund allowances.
      * Spot Sale cash is tracked via (Total Spot Sales - Total Approved Deposits).
      */
     private function applyDepositFundDeduction(SaleDeposit $deposit): void

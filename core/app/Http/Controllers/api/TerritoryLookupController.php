@@ -272,7 +272,8 @@ class TerritoryLookupController extends Controller
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('library_name', 'like', "%{$search}%")
-                    ->orWhere('code', 'like', "%{$search}%")
+                    ->orWhere('owner_name', 'like', "%{$search}%")
+                    // ->orWhere('code', 'like', "%{$search}%")
                     ->orWhere('phone', 'like', "%{$search}%")
                     ->orWhere('address', 'like', "%{$search}%");
             });
@@ -286,8 +287,9 @@ class TerritoryLookupController extends Controller
                 'id'            => $library->id,
                 'name'          => $library->library_name,
                 'library_name'  => $library->library_name,
-                'code'          => $library->code,
-                'email'         => $library->email,
+                'owner_name'    => $library->owner_name,
+                // 'code'          => $library->code,
+                // 'email'         => $library->email,
                 'phone'         => $library->phone,
                 'address'       => $library->address,
                 'upazila_id'    => $library->upazila_id,

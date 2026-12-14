@@ -265,9 +265,19 @@ class ProductController extends Controller
         $base = Product::query()
             ->with(['category:id,name', 'subcategory:id,name', 'brand:id,name'])
             ->select([
-                'id', 'price', 'is_active', 'has_variants', 'name',
-                'category_id', 'subcategory_id', 'brand_id', 'thumbnail_image',
-                'product_code', 'product_publish_year', 'product_exam_year', 'edition',
+                'id',
+                'price',
+                'is_active',
+                'has_variants',
+                'name',
+                'category_id',
+                'subcategory_id',
+                'brand_id',
+                'thumbnail_image',
+                'product_code',
+                'product_publish_year',
+                'product_exam_year',
+                'edition',
             ])
             ->whereNull('parent_id');
 
@@ -1266,12 +1276,12 @@ class ProductController extends Controller
 
             $base->join('current_stocks', function ($join) use ($resolvedUserId) {
                 $join->on('current_stocks.product_id', '=', 'products.id')
-                     ->where('current_stocks.user_id', '=', $resolvedUserId);
+                    ->where('current_stocks.user_id', '=', $resolvedUserId);
             })
-            ->where("current_stocks.{$stockCol}", '>', 0)
-            ->select('products.id', 'products.name', 'products.category_id', 'products.subcategory_id', 'products.thumbnail_image', 'products.price', "current_stocks.{$stockCol} as available_stock")
-            ->orderByDesc("current_stocks.{$stockCol}")
-            ->orderBy('products.name');
+                ->where("current_stocks.{$stockCol}", '>', 0)
+                ->select('products.id', 'products.name', 'products.category_id', 'products.subcategory_id', 'products.thumbnail_image', 'products.price', "current_stocks.{$stockCol} as available_stock")
+                ->orderByDesc("current_stocks.{$stockCol}")
+                ->orderBy('products.name');
         } elseif ($showStock && $userId) {
             $resolvedUserId = \App\Models\backend\MarketingRepresentative::where('id', $userId)->value('user_id') ?? $userId;
             $stockType = $r->input('stock_type');
@@ -1283,11 +1293,11 @@ class ProductController extends Controller
 
             $base->leftJoin('current_stocks', function ($join) use ($resolvedUserId) {
                 $join->on('current_stocks.product_id', '=', 'products.id')
-                     ->where('current_stocks.user_id', '=', $resolvedUserId);
+                    ->where('current_stocks.user_id', '=', $resolvedUserId);
             })
-            ->select('products.id', 'products.name', 'products.category_id', 'products.subcategory_id', 'products.thumbnail_image', 'products.price', DB::raw("COALESCE(current_stocks.{$stockCol}, 0) as available_stock"))
-            ->orderByDesc(DB::raw("COALESCE(current_stocks.{$stockCol}, 0)"))
-            ->orderBy('products.name');
+                ->select('products.id', 'products.name', 'products.category_id', 'products.subcategory_id', 'products.thumbnail_image', 'products.price', DB::raw("COALESCE(current_stocks.{$stockCol}, 0) as available_stock"))
+                ->orderByDesc(DB::raw("COALESCE(current_stocks.{$stockCol}, 0)"))
+                ->orderBy('products.name');
         } else {
             $base->select('products.id', 'products.name', 'products.category_id', 'products.subcategory_id', 'products.thumbnail_image', 'products.price')
                 ->orderBy('products.id', 'desc')
@@ -1346,7 +1356,7 @@ class ProductController extends Controller
                     'id'           => $p->id,
                     'name'         => $p->name,
                     'sku'          => $p->sku,
-                    'image'        => image($p->thumbnail_image), 
+                    'image'        => image($p->thumbnail_image),
                     'has_variants' => (bool) $p->has_variants,
                     'is_sellable'  => (bool) $p->is_sellable,
                 ];
@@ -1485,7 +1495,7 @@ class ProductController extends Controller
                 'id'                => $p->id,
                 'name'              => $p->name,
                 'sku'               => $p->sku,
-                'image'             => image($p->thumbnail_image), 
+                'image'             => image($p->thumbnail_image),
                 'default_unit_cost' => $p->default_unit_cost ?? 0,
                 'system_qty'        => round($systemQty, 3),
             ];

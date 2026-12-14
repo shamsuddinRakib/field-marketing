@@ -70,25 +70,66 @@ class DashboardController extends Controller
         };
 
         // 1. Total visits (counted from assign_specimens with fallback to daily_visits)
-        $specimenVisitQuery = AssignSpecimen::where('user_id', $userId);
-        if ($request->filled('date')) {
-            $specimenVisitQuery->whereRaw('COALESCE(visit_date, DATE(created_at)) = ?', [$request->date]);
-        } elseif ($request->filled('from_date') && $request->filled('to_date')) {
-            $specimenVisitQuery->whereRaw('COALESCE(visit_date, DATE(created_at)) BETWEEN ? AND ?', [$request->from_date, $request->to_date]);
-        } else {
-            $specimenVisitQuery->whereRaw('COALESCE(visit_date, DATE(created_at)) = ?', [$today]);
-        }
-        $specimenVisitCount = $specimenVisitQuery->count();
+        // $specimenVisitQuery = AssignSpecimen::where('user_id', $userId);
+        // if ($request->filled('date')) {
+        //     $specimenVisitQuery->whereRaw('COALESCE(visit_date, DATE(created_at)) = ?', [$request->date]);
+        // } elseif ($request->filled('from_date') && $request->filled('to_date')) {
+        //     $specimenVisitQuery->whereRaw('COALESCE(visit_date, DATE(created_at)) BETWEEN ? AND ?', [$request->from_date, $request->to_date]);
+        // } else {
+        //     $specimenVisitQuery->whereRaw('COALESCE(visit_date, DATE(created_at)) = ?', [$today]);
+        // }
+        // $specimenVisitCount = $specimenVisitQuery->count();
 
-        if ($specimenVisitCount > 0) {
-            $totalVisit = $specimenVisitCount;
-        } else {
-            $visitQuery = DailyVisit::where('user_id', $userId);
-            $totalVisit = $applyDateFilter(
-                $visitQuery,
-                'visit_date'
-            )->count();
-        }
+        // if ($specimenVisitCount > 0) {
+        //     $totalVisit = $specimenVisitCount;
+        // } else {
+        //     $visitQuery = DailyVisit::where('user_id', $userId);
+        //     $totalVisit = $applyDateFilter(
+        //         $visitQuery,
+        //         'visit_date'
+        //     )->count();
+        // }
+
+
+// 1. Total visits (quarter-based unique Teacher + Library count from AssignSpecimen)
+$specimenVisitQuery = AssignSpecimen::where('user_id', $userId);
+
+if ($request->filled('date')) {
+    $specimenVisitQuery->whereRaw(
+        'COALESCE(visit_date, DATE(created_at)) = ?',
+        [$request->date]
+    );
+} elseif ($request->filled('from_date') && $request->filled('to_date')) {
+    $specimenVisitQuery->whereRaw(
+        'COALESCE(visit_date, DATE(created_at)) BETWEEN ? AND ?',
+        [$request->from_date, $request->to_date]
+    );
+} else {
+    $specimenVisitQuery->whereRaw(
+        'COALESCE(visit_date, DATE(created_at)) = ?',
+        [$today]
+    );
+}
+
+$visitQuarterAgg = (clone $specimenVisitQuery)
+    ->selectRaw('
+        YEAR(COALESCE(visit_date, DATE(created_at))) AS visit_year,
+        QUARTER(COALESCE(visit_date, DATE(created_at))) AS visit_quarter,
+        COUNT(DISTINCT teacher_id) AS unique_teacher_q,
+        COUNT(DISTINCT library_id) AS unique_library_q
+    ')
+    ->groupBy(
+        DB::raw('YEAR(COALESCE(visit_date, DATE(created_at)))'),
+        DB::raw('QUARTER(COALESCE(visit_date, DATE(created_at)))')
+    );
+
+$visitRollup = DB::query()
+    ->fromSub($visitQuarterAgg, 'vq')
+    ->selectRaw('COALESCE(SUM(vq.unique_teacher_q + vq.unique_library_q), 0) AS total_unique_visits')
+    ->first();
+
+$totalVisit = (int) ($visitRollup?->total_unique_visits ?? 0);
+
 
         // 2. Expenses (summary counts, amounts & grouped lists matching ExpenseController scope)
         $expenseBaseQuery = Expense::with(['items.category', 'branch'])

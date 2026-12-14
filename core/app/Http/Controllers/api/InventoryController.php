@@ -14,11 +14,7 @@ class InventoryController extends Controller
 
     /**
      * Authenticated MR's available books inventory:
-     * - Summary counts (total books, total pieces, specimen/sale pieces, low stock <= 5)
-     * - Ordered sequentially highest stock to lowest (DESC)
-     * - Red mark flags for items with <= 5 pieces
-     *
-     * Route: GET /api/mr/inventory
+     *  Summary counts
      */
     public function index(Request $request)
     {
@@ -78,11 +74,65 @@ class InventoryController extends Controller
             ->orderBy('products.name', 'asc')
             ->paginate($perPage);
 
+        $items = collect($paginated->items());
+        $productIds = $items->pluck('product_id')->unique()->filter()->map('intval')->values()->all();
+
+        if (!empty($productIds)) {
+            $receivedByProduct = DB::table('product_distributions as pd')
+                ->join('product_distribution_items as pdi', 'pdi.product_distribution_id', '=', 'pd.id')
+                ->where('pd.user_id', $userId)
+                ->where('pd.status', 'delivered')
+                ->whereIn('pdi.product_id', $productIds)
+                ->groupBy('pdi.product_id')
+                ->selectRaw('pdi.product_id as pid, COALESCE(SUM(pdi.quantity), 0) as total_qty')
+                ->pluck('total_qty', 'pid');
+
+            $specimenDistByProduct = DB::table('assign_specimens as asp')
+                ->join('assign_specimen_items as asi', 'asi.assign_specimen_id', '=', 'asp.id')
+                ->where('asp.user_id', $userId)
+                ->where('asp.status', 'approved')
+                ->whereIn('asi.product_id', $productIds)
+                ->groupBy('asi.product_id')
+                ->selectRaw('asi.product_id as pid, COALESCE(SUM(asi.quantity), 0) as total_qty')
+                ->pluck('total_qty', 'pid');
+
+            $saleDistByProduct = DB::table('spot_sales as ss')
+                ->join('spot_sale_items as ssi', 'ssi.spot_sale_id', '=', 'ss.id')
+                ->where('ss.user_id', $userId)
+                ->where('ss.status', 'approved')
+                ->whereIn('ssi.product_id', $productIds)
+                ->groupBy('ssi.product_id')
+                ->selectRaw('ssi.product_id as pid, COALESCE(SUM(ssi.quantity), 0) as total_qty')
+                ->pluck('total_qty', 'pid');
+
+            $mrId = DB::table('marketing_representatives')
+                ->where('user_id', $userId)
+                ->value('id');
+
+            $returnedByProduct = $mrId
+                ? DB::table('book_returns')
+                ->where('marketing_representative_id', $mrId)
+                ->whereIn('status', ['received', 'partial'])
+                ->whereIn('product_id', $productIds)
+                ->groupBy('product_id')
+                ->selectRaw('product_id as pid, COALESCE(SUM(returned_quantity), 0) as total_qty')
+                ->pluck('total_qty', 'pid')
+                : collect();
+
+            foreach ($items as $item) {
+                $pid = (int) $item->product_id;
+                $item->received_stock       = (int) ($receivedByProduct[$pid] ?? 0);
+                $item->specimen_distributed = (int) ($specimenDistByProduct[$pid] ?? 0);
+                $item->sale_distributed     = (int) ($saleDistByProduct[$pid] ?? 0);
+                $item->returned_stock       = (int) ($returnedByProduct[$pid] ?? 0);
+            }
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Inventory fetched successfully.',
             'summary' => self::buildSummaryForUser((int) $userId, $copyType),
-            'data'    => InventoryResource::collection($paginated->items()),
+            'data'    => InventoryResource::collection($items),
             'pagination' => [
                 'current_page'  => $paginated->currentPage(),
                 'per_page'      => $paginated->perPage(),
@@ -122,15 +172,55 @@ class InventoryController extends Controller
             ", [self::LOW_STOCK_THRESHOLD])
             ->first();
 
+        $currentTotalPieces     = (int) ($row->total_current_pieces ?? 0);
+        $availableSpecimenStock = (int) ($row->total_specimen_pieces ?? 0);
+        $availableSaleStock     = (int) ($row->total_sale_pieces ?? 0);
+
+        $totalReceivedStock = (int) DB::table('product_distributions as pd')
+            ->join('product_distribution_items as pdi', 'pdi.product_distribution_id', '=', 'pd.id')
+            ->where('pd.user_id', $userId)
+            ->where('pd.status', 'delivered')
+            ->sum('pdi.quantity');
+
+        $totalSpecimenDistributed = (int) DB::table('assign_specimens as asp')
+            ->join('assign_specimen_items as asi', 'asi.assign_specimen_id', '=', 'asp.id')
+            ->where('asp.user_id', $userId)
+            ->where('asp.status', 'approved')
+            ->sum('asi.quantity');
+
+        $totalSaleDistributed = (int) DB::table('spot_sales as ss')
+            ->join('spot_sale_items as ssi', 'ssi.spot_sale_id', '=', 'ss.id')
+            ->where('ss.user_id', $userId)
+            ->where('ss.status', 'approved')
+            ->sum('ssi.quantity');
+
+        $mrId = DB::table('marketing_representatives')
+            ->where('user_id', $userId)
+            ->value('id');
+
+        $totalReturnedStock = $mrId
+            ? (int) DB::table('book_returns')
+                ->where('marketing_representative_id', $mrId)
+                ->whereIn('status', ['received', 'partial'])
+                ->sum('returned_quantity')
+            : 0;
+
         return [
-            'copy_type'             => $copyType ?: 'all',
-            'total_books'           => (int) ($row->total_books ?? 0),
-            'total_pieces'          => (int) ($row->total_pieces ?? 0),
-            'total_current_pieces'  => (int) ($row->total_current_pieces ?? 0),
-            'total_specimen_pieces' => (int) ($row->total_specimen_pieces ?? 0),
-            'total_sale_pieces'     => (int) ($row->total_sale_pieces ?? 0),
-            'low_stock_books'       => (int) ($row->low_stock_books ?? 0),
-            'low_stock_threshold'   => self::LOW_STOCK_THRESHOLD,
+            'copy_type'                  => $copyType ?: 'all',
+            'total_books'                => (int) ($row->total_books ?? 0),
+            'total_pieces'               => (int) ($row->total_pieces ?? 0),
+            'total_current_pieces'       => $currentTotalPieces,
+            'total_specimen_pieces'      => $availableSpecimenStock,
+            'total_sale_pieces'          => $availableSaleStock,
+            'total_received_stock'       => $totalReceivedStock,
+            'total_specimen_distributed' => $totalSpecimenDistributed,
+            'total_sale_distributed'     => $totalSaleDistributed,
+            'total_returned_stock'       => $totalReturnedStock,
+            'current_total_stock'        => $currentTotalPieces,
+            'available_specimen_stock'   => $availableSpecimenStock,
+            'available_sale_stock'       => $availableSaleStock,
+            'low_stock_books'            => (int) ($row->low_stock_books ?? 0),
+            'low_stock_threshold'        => self::LOW_STOCK_THRESHOLD,
         ];
     }
 

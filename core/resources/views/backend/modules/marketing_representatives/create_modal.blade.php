@@ -42,22 +42,26 @@
                 <div class="invalid-feedback d-block branch_id-error" style="display:none"></div>
             </div>
             <div class="col-md-6 mb-20">
-                <label class="form-label text-sm mb-6 d-block">District (Multiple) <span class="text-danger">*</span></label>
-                <select name="district_ids[]" class="form-control radius-8 js-district-select" multiple="multiple" data-placeholder="Select District(s)"></select>
+                <label class="form-label text-sm mb-6 d-block">District (Multiple) <span
+                        class="text-danger">*</span></label>
+                <select name="district_ids[]" class="form-select radius-8 js-district-select mr-territory-select"
+                    multiple="multiple" data-placeholder="Select District(s)"></select>
                 <div class="invalid-feedback d-block district_ids-error" style="display:none"></div>
             </div>
             <div class="col-md-6 mb-20">
                 <label class="form-label text-sm mb-6 d-block">Upazila (Multiple)</label>
-                <select name="upazila_ids[]" class="form-control radius-8 js-upazila-select" multiple="multiple" data-placeholder="Select District first" disabled></select>
+                <select name="upazila_ids[]" class="form-select radius-8 js-upazila-select mr-territory-select"
+                    multiple="multiple" data-placeholder="Select District first" disabled></select>
                 <div class="invalid-feedback d-block upazila_ids-error" style="display:none"></div>
             </div>
             <div class="col-md-6 mb-20">
                 <label class="form-label text-sm mb-6 d-block">Division</label>
-                <input name="division_name" class="form-control radius-8 bg-light" placeholder="Auto calculated from district" readonly>
+                <input name="division_name" class="form-control radius-8 bg-light"
+                    placeholder="Auto calculated from district" readonly>
                 <input type="hidden" name="division_id">
             </div>
-            <div class="col-md-6 mb-20"><label class="form-label text-sm mb-6 d-block">Status</label><select name="status"
-                    class="form-select radius-8">
+            <div class="col-md-6 mb-20"><label class="form-label text-sm mb-6 d-block">Status</label><select
+                    name="status" class="form-select radius-8">
                     <option value="1" selected>Active</option>
                     <option value="0">Inactive</option>
                 </select></div>
