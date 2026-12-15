@@ -209,9 +209,10 @@ class AssignSpecimenController extends Controller
             // Inline New Library
             'new_library'                    => ['nullable', 'array'],
             'new_library.library_name'       => ['required_with:new_library', 'string', 'max:191'],
-            'new_library.code'               => ['nullable', 'string', 'max:100', 'unique:libraries,code'],
-            'new_library.email'              => ['nullable', 'email', 'max:191'],
-            'new_library.phone'              => ['required_with:new_library', 'string', 'max:50'],
+            'new_library.owner_name'         => ['nullable', 'string', 'max:191'],
+            // 'new_library.code'               => ['nullable', 'string', 'max:100', 'unique:libraries,code'],
+            // 'new_library.email'              => ['nullable', 'email', 'max:191'],
+            'new_library.phone'              => ['required_with:new_library', 'string', 'max:50', Rule::unique('libraries', 'phone')->whereNull('deleted_at')],
             'new_library.upazila_id'         => ['nullable', 'integer', 'exists:upazilas,id'],
             'new_library.district_id'        => ['nullable', 'integer', 'exists:districts,district_id'],
             'new_library.division_id'        => ['nullable', 'integer', 'exists:divisions,id'],
@@ -809,6 +810,13 @@ class AssignSpecimenController extends Controller
                 $nested['department'] = (string) $nested['department'];
             }
 
+            if ($nestedKey === 'new_library' && !empty($nested['phone'])) {
+                $normalizedLibPhone = $this->normalizePhone((string) $nested['phone']);
+                if ($normalizedLibPhone !== '') {
+                    $nested['phone'] = $normalizedLibPhone;
+                }
+            }
+
             $hasMeaningfulValue = collect($nested)->contains(fn ($v) => $v !== null && $v !== '' && $v !== []);
             $request->merge([$nestedKey => $hasMeaningfulValue ? $nested : null]);
         }
@@ -1048,6 +1056,26 @@ class AssignSpecimenController extends Controller
         $libraryData['status'] = 1;
 
         return Library::create($libraryData);
+    }
+
+    private function normalizePhone(?string $rawPhone): string
+    {
+        $digits = preg_replace('/[^\d]/', '', trim((string) $rawPhone));
+        if ($digits === '') {
+            return '';
+        }
+
+        if (str_starts_with($digits, '880') && strlen($digits) === 13) {
+            return '0' . substr($digits, 3);
+        }
+        if (str_starts_with($digits, '00880') && strlen($digits) === 15) {
+            return '0' . substr($digits, 5);
+        }
+        if (strlen($digits) === 10 && str_starts_with($digits, '1')) {
+            return '0' . $digits;
+        }
+
+        return $digits;
     }
 
     private function resolveDistrictDivisionFromUpazila(?int $upazilaId, ?int $districtId, ?int $divisionId): array

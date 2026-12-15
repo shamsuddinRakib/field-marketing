@@ -38,7 +38,7 @@ class SaleAmountDepositController extends Controller
         $totalPending  = (float) SaleDeposit::where('user_id', $userId)->where('status', 'pending')->sum('amount');
         $totalSpotSale = (float) SpotSale::where('user_id', $userId)->where('status', 'approved')->sum('total');
         $currentSpotCash = max(0.0, round($totalSpotSale - $totalApproved, 2));
-        $tourFundBalance = (float) (CurrentFund::where('user_id', $userId)->value('balance') ?? 0.0);
+        $totalFundBalance = (float) (CurrentFund::where('user_id', $userId)->value('balance') ?? 0.0);
 
         return response()->json([
             'success' => true,
@@ -48,8 +48,8 @@ class SaleAmountDepositController extends Controller
                 'total_deposited'         => $totalApproved,
                 'total_pending'           => $totalPending,
                 'current_spot_sale_cash'  => $currentSpotCash,
-                'tour_fund_balance'       => $tourFundBalance,
-                // Backward-compatibility aliases
+                'total_fund_balance'      => $totalFundBalance,
+                
                 'total_sale_amount'       => $totalSpotSale,
                 'current_balance'         => $currentSpotCash,
             ],

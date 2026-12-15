@@ -20,7 +20,7 @@ class InventoryController extends Controller
     {
         $request->validate([
             'search'         => ['nullable', 'string', 'max:150'],
-            'copy_type'      => ['nullable', 'string', 'in:specimen,sale'],
+            'copy_type'      => ['nullable', 'string', 'in:specimen,sale,inv_total_books,inv_pres_copy,inv_spec_copy,inv_sale_copy,inv_low_stc_books'],
             'low_stock_only' => ['nullable', 'in:0,1,true,false'],
             'per_page'       => ['nullable', 'integer', 'min:1', 'max:200'],
         ]);
@@ -34,8 +34,8 @@ class InventoryController extends Controller
         }
 
         $copyType = $request->input('copy_type');
-        $stockCol = $this->resolveStockColumn($copyType);
-        $lowOnly  = $request->boolean('low_stock_only');
+        $stockCol = self::resolveStockColumn($copyType);
+        $lowOnly  = $request->boolean('low_stock_only') || $copyType === 'inv_low_stc_books';
         $search   = trim((string) $request->input('search', ''));
 
         $query = CurrentStock::query()
@@ -131,7 +131,7 @@ class InventoryController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Inventory fetched successfully.',
-            'summary' => self::buildSummaryForUser((int) $userId, $copyType),
+            'summary' => self::buildSummaryForUser((int) $userId, $copyType, $mrId ?? null),
             'data'    => InventoryResource::collection($items),
             'pagination' => [
                 'current_page'  => $paginated->currentPage(),
@@ -149,13 +149,9 @@ class InventoryController extends Controller
     /**
      * Compute aggregate book & piece counts for an MR user.
      */
-    public static function buildSummaryForUser(int $userId, ?string $copyType = null): array
+    public static function buildSummaryForUser(int $userId, ?string $copyType = null, ?int $mrId = null): array
     {
-        $stockCol = match ($copyType) {
-            'specimen' => 'specimen_stock',
-            'sale'     => 'sale_stock',
-            default    => 'current_stock',
-        };
+        $stockCol = self::resolveStockColumn($copyType);
 
         $row = DB::table('current_stocks as cs')
             ->join('products as p', 'p.id', '=', 'cs.product_id')
@@ -194,9 +190,11 @@ class InventoryController extends Controller
             ->where('ss.status', 'approved')
             ->sum('ssi.quantity');
 
-        $mrId = DB::table('marketing_representatives')
-            ->where('user_id', $userId)
-            ->value('id');
+        if ($mrId === null) {
+            $mrId = DB::table('marketing_representatives')
+                ->where('user_id', $userId)
+                ->value('id');
+        }
 
         $totalReturnedStock = $mrId
             ? (int) DB::table('book_returns')
@@ -207,7 +205,7 @@ class InventoryController extends Controller
 
         return [
             'copy_type'                  => $copyType ?: 'all',
-            'total_books'                => (int) ($row->total_books ?? 0),
+            'total_booksItem'            => (int) ($row->total_books ?? 0),
             'total_pieces'               => (int) ($row->total_pieces ?? 0),
             'total_current_pieces'       => $currentTotalPieces,
             'total_specimen_pieces'      => $availableSpecimenStock,
@@ -224,12 +222,12 @@ class InventoryController extends Controller
         ];
     }
 
-    private function resolveStockColumn(?string $copyType): string
+    private static function resolveStockColumn(?string $copyType): string
     {
         return match ($copyType) {
-            'specimen' => 'specimen_stock',
-            'sale'     => 'sale_stock',
-            default    => 'current_stock',
+            'specimen', 'inv_spec_copy' => 'specimen_stock',
+            'sale', 'inv_sale_copy'     => 'sale_stock',
+            default                     => 'current_stock',
         };
     }
 }
