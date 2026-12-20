@@ -20,6 +20,12 @@ class ExpenseCategoryController extends Controller
                 });
             }
 
+            if (!Schema::hasColumn('expense_categories', 'requires_attachment')) {
+                Schema::table('expense_categories', function ($table) {
+                    $table->boolean('requires_attachment')->default(0)->after('requires_location');
+                });
+            }
+
             static $synced = false;
             if (!$synced) {
                 $hasAny = DB::table('expense_categories')->where('requires_location', 1)->exists();
@@ -32,6 +38,17 @@ class ExpenseCategoryController extends Controller
                               ->orWhere('name', 'like', '%Conveyance%');
                         })
                         ->update(['requires_location' => 1]);
+                }
+
+                $hasAnyAtt = DB::table('expense_categories')->where('requires_attachment', 1)->exists();
+                if (!$hasAnyAtt) {
+                    DB::table('expense_categories')
+                        ->where(function ($q) {
+                            $q->where('name', 'like', '%Home Allowance%')
+                              ->orWhere('name', 'like', '%Hotel%')
+                              ->orWhere('name', 'like', '%Other%');
+                        })
+                        ->update(['requires_attachment' => 1]);
                 }
                 $synced = true;
             }
@@ -58,7 +75,7 @@ class ExpenseCategoryController extends Controller
         $branchId  = current_branch_id();
 
         $base = ExpenseCategory::query()
-            ->select(['id', 'branch_id', 'name', 'slug', 'image', 'requires_location', 'is_active']);
+            ->select(['id', 'branch_id', 'name', 'slug', 'image', 'requires_location', 'requires_attachment', 'is_active']);
 
         if (! $branchAll && $branchId) {
             $base->where(function ($query) use ($branchId) {
@@ -91,10 +108,15 @@ class ExpenseCategoryController extends Controller
                 ? '<span class="badge text-2xs px-8 py-2 radius-4 bg-success-focus text-success-main border border-success-200 fw-semibold">Allow</span>'
                 : '<span class="badge text-2xs px-8 py-2 radius-4 bg-neutral-200 text-neutral-600 border border-neutral-300 fw-semibold">N/A</span>';
 
+            $attachmentBadge = $b->requires_attachment
+                ? '<span class="badge text-2xs px-8 py-2 radius-4 bg-warning-focus text-warning-main border border-warning-200 fw-semibold">Required</span>'
+                : '<span class="badge text-2xs px-8 py-2 radius-4 bg-neutral-200 text-neutral-600 border border-neutral-300 fw-semibold">Optional</span>';
+
             $nameCol = '<div>
                 <strong class="text-dark">' . e($b->name) . '</strong>
-                <div class="text-xs text-muted mt-1 d-flex align-items-center gap-1">
-                    <span>Location:</span> ' . $locationBadge . '
+                <div class="text-xs text-muted mt-1 d-flex align-items-center flex-wrap gap-2">
+                    <span class="d-inline-flex align-items-center gap-1"><span>Location:</span> ' . $locationBadge . '</span>
+                    <span class="d-inline-flex align-items-center gap-1"><span>Attachment:</span> ' . $attachmentBadge . '</span>
                 </div>
             </div>';
 
@@ -163,9 +185,10 @@ class ExpenseCategoryController extends Controller
                 'max:50',
                
             ],
-            'image'             => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-            'requires_location' => ['nullable', 'boolean'],
-            'is_active'        => ['required', 'integer'],
+            'image'               => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
+            'requires_location'   => ['nullable', 'boolean'],
+            'requires_attachment' => ['nullable', 'boolean'],
+            'is_active'           => ['required', 'integer'],
 
         ]);
 
@@ -176,8 +199,9 @@ class ExpenseCategoryController extends Controller
             'name'              => ucwords($data['name']),
             'slug'              => $data['slug'],
             'image'             => $iconPath,
-            'requires_location' => !empty($data['requires_location']) ? 1 : 0,
-            'is_active'         => $data['is_active'] ?? null,
+            'requires_location'   => !empty($data['requires_location']) ? 1 : 0,
+            'requires_attachment' => !empty($data['requires_attachment']) ? 1 : 0,
+            'is_active'           => $data['is_active'] ?? null,
 
         ]);
 
@@ -217,9 +241,10 @@ class ExpenseCategoryController extends Controller
                     ->where(fn ($query) => $query->where('branch_id', $branchId))
                     ->ignore($expenseCategory->id),
             ],
-            'image'             => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-            'requires_location' => ['nullable', 'boolean'],
-            'is_active'        => ['required', 'integer'],
+            'image'               => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
+            'requires_location'   => ['nullable', 'boolean'],
+            'requires_attachment' => ['nullable', 'boolean'],
+            'is_active'           => ['required', 'integer'],
         ]);
 
         $previousIcon      = $expenseCategory->image;
@@ -234,10 +259,11 @@ class ExpenseCategoryController extends Controller
         }
 
 
-        $expenseCategory->name              = ucwords($data['name']);
-        $expenseCategory->slug              = $data['slug'];
-        $expenseCategory->requires_location = !empty($data['requires_location']) ? 1 : 0;
-        $expenseCategory->is_active         = $data['is_active'];
+        $expenseCategory->name                = ucwords($data['name']);
+        $expenseCategory->slug                = $data['slug'];
+        $expenseCategory->requires_location   = !empty($data['requires_location']) ? 1 : 0;
+        $expenseCategory->requires_attachment = !empty($data['requires_attachment']) ? 1 : 0;
+        $expenseCategory->is_active           = $data['is_active'];
 
         $expenseCategory->save();
 
@@ -293,14 +319,15 @@ class ExpenseCategoryController extends Controller
         }
 
         $items = $base->orderBy('id')->orderBy('name')
-                      ->limit(20)->get(['id', 'name', 'requires_location']);
+                      ->limit(20)->get(['id', 'name', 'requires_location', 'requires_attachment']);
 
 
         return response()->json([
             'results' => $items->map(fn($t)=>[
-                'id'                => $t->id,
-                'text'              => $t->name,
-                'requires_location' => (bool) ($t->requires_location ?? false),
+                'id'                  => $t->id,
+                'text'                => $t->name,
+                'requires_location'   => (bool) ($t->requires_location ?? false),
+                'requires_attachment' => (bool) ($t->requires_attachment ?? false),
             ])
         ]);
     }

@@ -16,6 +16,15 @@
                     name="owner_name" class="form-control radius-8" placeholder="Enter Owner Name">
                 <div class="invalid-feedback d-block owner_name-error" style="display:none"></div>
             </div>
+            <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Library Type</label>
+                <select name="lib_type" class="form-select radius-8">
+                    <option value="">Select Library Type</option>
+                    <option value="wholesaler">Wholesaler</option>
+                    <option value="retailer">Retailer</option>
+                    <option value="agent">Agent</option>
+                </select>
+                <div class="invalid-feedback d-block lib_type-error" style="display:none"></div>
+            </div>
             {{-- <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Library Code</label><input name="code"
                     class="form-control radius-8" placeholder="LIB-001">
                 <div class="invalid-feedback d-block code-error" style="display:none"></div>

@@ -19,15 +19,17 @@ class ExpenseCategoryController extends Controller
                 'name',
                 'slug',
                 'requires_location',
+                'requires_attachment',
                 'is_active',
             ])
             ->map(function ($cat) {
                 return [
-                    'id'                => $cat->id,
-                    'name'              => $cat->name,
-                    'slug'              => $cat->slug,
-                    'requires_location' => (bool) ($cat->requires_location ?? false),
-                    'is_active'         => (bool) $cat->is_active,
+                    'id'                  => $cat->id,
+                    'name'                => $cat->name,
+                    'slug'                => $cat->slug,
+                    'requires_location'   => (bool) ($cat->requires_location ?? false),
+                    'requires_attachment' => (bool) ($cat->requires_attachment ?? false),
+                    'is_active'           => (bool) $cat->is_active,
                 ];
             });
 
@@ -41,17 +43,19 @@ class ExpenseCategoryController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'name'              => ['required', 'string', 'max:255', 'unique:expense_categories,name'],
-            'slug'              => ['nullable', 'string', 'max:255', 'unique:expense_categories,slug'],
-            'requires_location' => ['nullable', 'boolean'],
-            'is_active'         => ['required', 'boolean'],
+            'name'                => ['required', 'string', 'max:255', 'unique:expense_categories,name'],
+            'slug'                => ['nullable', 'string', 'max:255', 'unique:expense_categories,slug'],
+            'requires_location'   => ['nullable', 'boolean'],
+            'requires_attachment' => ['nullable', 'boolean'],
+            'is_active'           => ['required', 'boolean'],
         ]);
 
         $category = ExpenseCategory::create([
-            'name'              => $request->name,
-            'slug'              => $request->slug ?: Str::slug($request->name),
-            'requires_location' => !empty($request->requires_location) ? 1 : 0,
-            'is_active'         => $request->is_active,
+            'name'                => $request->name,
+            'slug'                => $request->slug ?: Str::slug($request->name),
+            'requires_location'   => !empty($request->requires_location) ? 1 : 0,
+            'requires_attachment' => !empty($request->requires_attachment) ? 1 : 0,
+            'is_active'           => $request->is_active,
         ]);
 
         return response()->json([

@@ -43,6 +43,27 @@
             </li>
             {{-- AI Assistant menu end --}}
 
+            {{-- notification management module start --}}
+            <li class="sidebar-menu-group-title">Notification Management</li>
+
+            <li class="dropdown {{ Route::is('notifications.*') ? 'active' : '' }}">
+                <a href="javascript:void(0)">
+                    <iconify-icon icon="iconoir:bell-notification" class="menu-icon"></iconify-icon>
+                    <span>Notifications</span>
+                </a>
+
+                <ul class="sidebar-submenu">
+                    <li>
+                        <a class="{{ Route::is('notifications.index') ? 'active' : '' }}"
+                            href="{{ route('notifications.index') }}">
+                            <iconify-icon icon="iconoir:bell" class="menu-icon"></iconify-icon>
+                            <span>Notification List</span>
+                        </a>
+                    </li>
+                </ul>
+            </li>
+            {{-- notification management module end --}}
+
             {{-- user management module start --}}
 
             @permgroup(['usermanage', 'rbac', 'security'])
@@ -110,7 +131,7 @@
             <li class="sidebar-menu-group-title">Report Management</li>
 
             <li
-                class="dropdown {{ Route::is('report.*') || Route::is('representative-inventory.*') ? 'active' : '' }}">
+                class="dropdown {{ Route::is('report.*') || Route::is('representative-inventory.*') || Route::is('cost-per-result.*') ? 'active' : '' }}">
                 <a href="javascript:void(0)" class="-toggle d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center">
                         <iconify-icon icon="solar:chart-2-outline" class="menu-icon"></iconify-icon>
@@ -146,6 +167,16 @@
                             <a href="{{ route('representative-inventory.index') }}">
                                 <iconify-icon icon="flowbite:users-outline" class="menu-icon"></iconify-icon>
                                 <span>MR Inventory</span>
+                            </a>
+                        </li>
+                    @endperm
+
+                    @perm('cost-per-result.index')
+                        <li class="{{ Route::is('cost-per-result.*') ? 'active' : '' }}">
+                            <a class="{{ Route::is('cost-per-result.index') ? 'active' : '' }}"
+                                href="{{ route('cost-per-result.index') }}">
+                                <iconify-icon icon="mdi:cash-usd" class="menu-icon"></iconify-icon>
+                                <span>Cost Per Result</span>
                             </a>
                         </li>
                     @endperm
@@ -345,8 +376,7 @@
                 'marketing-representative.marketing-representatives.index',
                 'locations.map',
                 'product-distribution.index',
-                'assign-specimen.index',
-                'cost-per-result.index'
+                'assign-specimen.index'
                 ])
 
                 <li class="sidebar-menu-group-title">Representative Management</li>
@@ -423,16 +453,6 @@
                                     href="{{ route('assign-specimen.index') }}">
                                     <iconify-icon icon="mdi:flask-outline" class="menu-icon"></iconify-icon>
                                     <span>Assign Specimen</span>
-                                </a>
-                            </li>
-                        @endperm
-
-                        @perm('cost-per-result.index')
-                            <li>
-                                <a class="{{ Route::is('cost-per-result.index') ? 'active' : '' }}"
-                                    href="{{ route('cost-per-result.index') }}">
-                                    <iconify-icon icon="mdi:cash-usd" class="menu-icon"></iconify-icon>
-                                    <span>Cost Per Result</span>
                                 </a>
                             </li>
                         @endperm
@@ -791,7 +811,6 @@
         @endpermgroup
 
         {{-- location managemnt module end --}}
-
 
         {{-- organization management module start --}}
         @permgroup(['org.btypes', 'website-setting'])

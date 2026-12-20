@@ -95,6 +95,14 @@ class SaleAmountDepositController extends Controller
             'status'         => 'pending',
         ]);
 
+        \App\Services\NotificationService::notifyAdmins(
+            'New Sale Deposit',
+            trim(($request->user()?->name ?: 'MR') . ' submitted a sale deposit of ' . number_format((float) $deposit->amount, 2) . ' BDT.'),
+            'sale_deposit',
+            (int) $deposit->id,
+            '/admin/sale-deposits'
+        );
+
         return response()->json([
             'success' => true,
             'message' => 'Deposit request submitted successfully. Pending admin approval.',

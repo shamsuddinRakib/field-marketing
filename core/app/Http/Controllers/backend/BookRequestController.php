@@ -426,6 +426,17 @@ class BookRequestController extends Controller
             return $distribution;
         });
 
+        $mrUserId = $bookRequest->marketingRepresentative?->user_id;
+        if ($mrUserId) {
+            \App\Services\NotificationService::notifyMr(
+                (int) $mrUserId,
+                'Book Request Distributed',
+                'Your book request #' . $bookRequest->id . ' has been distributed and is ready for receipt confirmation.',
+                'book_request',
+                (int) $bookRequest->id
+            );
+        }
+
         return response()->json([
             'ok'              => true,
             'msg'             => 'Books distributed & delivered successfully.',
@@ -451,6 +462,19 @@ class BookRequestController extends Controller
                 $bookRequest->update(['status' => 'rejected']);
             }
         });
+
+        $mrUserId = $bookRequest->marketingRepresentative?->user_id;
+        if ($mrUserId) {
+            \App\Services\NotificationService::notifyMr(
+                (int) $mrUserId,
+                'Book Request Cancelled',
+                'Your book request #' . $bookRequest->id . ' has been cancelled by admin.',
+                'book_request',
+                (int) $bookRequest->id,
+                null,
+                'important'
+            );
+        }
 
         return response()->json([
             'ok'  => true,

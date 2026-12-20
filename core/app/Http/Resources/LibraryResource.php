@@ -18,6 +18,7 @@ class LibraryResource extends JsonResource
             'id'            => $this->id,
             'name'          => $this->library_name,
             'owner_name'    => $this->owner_name,
+            'lib_type'      => $this->lib_type,
             'phone'         => $this->phone,
             'address'       => $this->address,
             'upazila_id'    => $this->upazila_id,

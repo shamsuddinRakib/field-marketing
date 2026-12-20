@@ -9,6 +9,16 @@
     <div class="row">
       <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Library Name <span class="text-danger">*</span></label><input name="library_name" value="{{ old('library_name', $library->library_name) }}" class="form-control radius-8" required><div class="invalid-feedback d-block library_name-error" style="display:none"></div></div>
       <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Owner Name</label><input name="owner_name" value="{{ old('owner_name', $library->owner_name) }}" class="form-control radius-8" placeholder="Enter Owner Name"><div class="invalid-feedback d-block owner_name-error" style="display:none"></div></div>
+      <div class="col-md-6 mb-16">
+        <label class="form-label text-sm mb-6">Library Type</label>
+        <select name="lib_type" class="form-select radius-8">
+          <option value="">Select Library Type</option>
+          <option value="wholesaler" @selected(old('lib_type', $library->lib_type) === 'wholesaler')>Wholesaler</option>
+          <option value="retailer" @selected(old('lib_type', $library->lib_type) === 'retailer')>Retailer</option>
+          <option value="agent" @selected(old('lib_type', $library->lib_type) === 'agent')>Agent</option>
+        </select>
+        <div class="invalid-feedback d-block lib_type-error" style="display:none"></div>
+      </div>
       {{-- <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Library Code</label><input name="code" value="{{ old('code', $library->code) }}" class="form-control radius-8" placeholder="LIB-001"><div class="invalid-feedback d-block code-error" style="display:none"></div></div>
       <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Email</label><input type="email" name="email" value="{{ old('email', $library->email) }}" class="form-control radius-8"><div class="invalid-feedback d-block email-error" style="display:none"></div></div> --}}
       <div class="col-md-6 mb-16"><label class="form-label text-sm mb-6">Phone <span class="text-danger">*</span></label><input name="phone" value="{{ old('phone', $library->phone) }}" class="form-control radius-8" required><div class="invalid-feedback d-block phone-error" style="display:none"></div></div>

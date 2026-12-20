@@ -15,6 +15,7 @@ use App\Models\backend\Expense;
 use App\Models\backend\FundRequest;
 use App\Models\backend\SaleDeposit;
 use App\Models\backend\SpotSale;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -348,6 +349,7 @@ $totalVisit = (int) ($visitRollup?->total_unique_visits ?? 0);
                 'approved_spot_sales' => $approvedSpotSaleCount,
 
                 'inventory_summary' => InventoryController::buildSummaryForUser((int) $userId),
+                'unread_notification_count' => NotificationService::unreadCountForMr((int) $userId),
                 'location_distance_meters' => mr_location_distance(),
 
                 'expenses' => [

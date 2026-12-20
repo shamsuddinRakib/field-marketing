@@ -32,6 +32,7 @@ use App\Http\Controllers\backend\ExpenseController;
 use App\Http\Controllers\backend\FiscalYearController;
 use App\Http\Controllers\backend\JournalEntryController;
 use App\Http\Controllers\backend\LoyaltyController;
+use App\Http\Controllers\backend\NotificationController;
 use App\Http\Controllers\backend\OpeningBalanceController;
 use App\Http\Controllers\backend\PaperQualityController;
 use App\Http\Controllers\backend\PaymentTypeController;
@@ -447,6 +448,24 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('book-returns/{bookReturn}/edit-modal', [BookReturnController::class, 'editModal'])->whereNumber('bookReturn')->name('book-returns.editModal');
         Route::put('book-returns/{bookReturn}', [BookReturnController::class, 'update'])->whereNumber('bookReturn')->name('book-returns.update');
         Route::delete('book-returns/{bookReturn}', [BookReturnController::class, 'destroy'])->whereNumber('bookReturn')->name('book-returns.destroy');
+    });
+
+    // Notification Management
+    Route::prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/', [NotificationController::class, 'index'])->name('index');
+        Route::post('/list', [NotificationController::class, 'listAjax'])->name('list.ajax');
+        Route::get('/create-modal', [NotificationController::class, 'createModal'])->name('createModal');
+        Route::get('/representatives-select2', [NotificationController::class, 'representativesSelect2'])->name('representatives.select2');
+        Route::post('/', [NotificationController::class, 'store'])->name('store');
+        Route::get('/{notification}/edit-modal', [NotificationController::class, 'editModal'])->whereNumber('notification')->name('editModal');
+        Route::put('/{notification}', [NotificationController::class, 'update'])->whereNumber('notification')->name('update');
+        Route::post('/{notification}/toggle-status', [NotificationController::class, 'toggleStatus'])->whereNumber('notification')->name('toggleStatus');
+        Route::delete('/{notification}', [NotificationController::class, 'destroy'])->whereNumber('notification')->name('destroy');
+
+        // Topbar bell feed & read actions
+        Route::get('/bell-feed', [NotificationController::class, 'bellFeed'])->name('bell.feed');
+        Route::post('/{notification}/read', [NotificationController::class, 'markRead'])->whereNumber('notification')->name('read');
+        Route::post('/read-all', [NotificationController::class, 'markAllRead'])->name('readAll');
     });
 
 

@@ -95,9 +95,13 @@
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label text-sm">Attachment</label>
-                        <input type="file" name="attachment" class="form-control form-control-sm radius-8 p-1"
+                        <label class="form-label text-sm">Attachment <span class="text-danger d-none" id="expenseAttachmentReqStar">*</span></label>
+                        <input type="file" name="attachment" id="expenseAttachmentInput"
+                            data-has-existing="{{ $expense->attachment ? '1' : '0' }}"
+                            class="form-control form-control-sm radius-8 p-1"
                             accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
+                        <small class="text-danger d-none mt-1" id="expenseAttachmentReqHint">Attachment is required for the selected category.</small>
+                        <div class="invalid-feedback d-block attachment-error" style="display:none"></div>
                         @if ($expense->attachment)
                             <small class="d-block mt-8 text-muted">
                                 Current file: <a href="{{ asset($expense->attachment) }}" target="_blank"
@@ -134,6 +138,7 @@
                     @foreach ($expense->items as $i => $item)
                         @php
                             $categoryRequiresLocation = $item->category ? (bool) ($item->category->requires_location ?? false) : true;
+                            $categoryRequiresAttachment = $item->category ? (bool) ($item->category->requires_attachment ?? false) : false;
                         @endphp
                         <tr class="expense-item-row">
                             <td>
@@ -157,6 +162,7 @@
                                     @if ($item->category)
                                         <option value="{{ $item->category->id }}"
                                             data-requires-location="{{ $categoryRequiresLocation ? '1' : '0' }}"
+                                            data-requires-attachment="{{ $categoryRequiresAttachment ? '1' : '0' }}"
                                             selected>
                                             {{ $item->category->name }}
                                         </option>
@@ -310,13 +316,32 @@
             }
         }
 
-        /* ================= CATEGORY CHANGE (DYNAMIC LOCATION) ================= */
+        function syncExpenseAttachmentRequired() {
+            let needsAttachment = false;
+            $table.find('select[name*="[expense_category_id]"]').each(function() {
+                const $sel = $(this).find('option:selected');
+                if ($sel.length && $sel.val() && $sel.attr('data-requires-attachment') === '1') {
+                    needsAttachment = true;
+                }
+            });
+            const $input = $('#expenseAttachmentInput');
+            const hasExisting = $input.attr('data-has-existing') === '1';
+            $('#expenseAttachmentReqStar').toggleClass('d-none', !needsAttachment);
+            $('#expenseAttachmentReqHint').toggleClass('d-none', !(needsAttachment && !hasExisting)).toggleClass('d-block', needsAttachment && !hasExisting);
+            $input.prop('required', needsAttachment && !hasExisting);
+        }
+
+        /* ================= CATEGORY CHANGE (DYNAMIC LOCATION & ATTACHMENT) ================= */
         $table.on('select2:select', 'select[name*="[expense_category_id]"]', function(e) {
             const data = e.params ? e.params.data : null;
             const reqLoc = data ? (data.requires_location === true || data.requires_location === 1 || data.requires_location === '1') : true;
+            const reqAtt = data ? (data.requires_attachment === true || data.requires_attachment === 1 || data.requires_attachment === '1') : false;
             const $row = $(this).closest('tr');
             applyRowLocationState($row, reqLoc);
-            $(this).find('option:selected').attr('data-requires-location', reqLoc ? '1' : '0');
+            $(this).find('option:selected')
+                .attr('data-requires-location', reqLoc ? '1' : '0')
+                .attr('data-requires-attachment', reqAtt ? '1' : '0');
+            syncExpenseAttachmentRequired();
         });
 
         $table.on('change', 'select[name*="[expense_category_id]"]', function() {
@@ -330,7 +355,14 @@
             } else if (!$(this).val()) {
                 applyRowLocationState($(this).closest('tr'), true);
             }
+            syncExpenseAttachmentRequired();
         });
+
+        $table.on('click', '.btn-remove-row', function() {
+            setTimeout(syncExpenseAttachmentRequired, 20);
+        });
+
+        syncExpenseAttachmentRequired();
 
         /* ADD ROW */
         $('#btnAddExpenseItem').on('click', function() {

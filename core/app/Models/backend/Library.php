@@ -12,6 +12,7 @@ class Library extends Model
     protected $fillable = [
         'library_name',
         'owner_name',
+        'lib_type',
         'code',
         'email',
         'phone',

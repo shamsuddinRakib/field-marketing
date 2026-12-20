@@ -474,6 +474,18 @@ class BookReturnController extends Controller
                         $leftover['row']->delete();
                     }
 
+                    $mrUserId = $bookReturn->marketingRepresentative?->user_id;
+                    $newStatus = $bookReturn->fresh()?->status;
+                    if ($mrUserId && in_array($newStatus, ['received', 'partial', 'cancelled'], true)) {
+                        \App\Services\NotificationService::notifyMr(
+                            (int) $mrUserId,
+                            'Book Return ' . ucfirst($newStatus),
+                            'Your book return #' . $bookReturn->id . ' status is now ' . $newStatus . '.',
+                            'book_return',
+                            (int) $bookReturn->id
+                        );
+                    }
+
                     return response()->json([
                         'ok'  => true,
                         'msg' => 'Book return updated.',
@@ -521,6 +533,17 @@ class BookReturnController extends Controller
                         $restoreQty = abs($diff);
                         $this->restoreStock((int) $bookReturn->marketing_representative_id, (int) $bookReturn->product_id, $restoreQty, $bookReturn->id, 'Book Return #' . $bookReturn->id . ' adjusted - Stock restored', $bookReturn->return_type ?: 'specimen');
                     }
+                }
+
+                $mrUserId = $bookReturn->marketingRepresentative?->user_id;
+                if ($mrUserId && in_array($bookReturn->status, ['received', 'partial', 'cancelled'], true)) {
+                    \App\Services\NotificationService::notifyMr(
+                        (int) $mrUserId,
+                        'Book Return ' . ucfirst($bookReturn->status),
+                        'Your book return #' . $bookReturn->id . ' status is now ' . $bookReturn->status . '.',
+                        'book_return',
+                        (int) $bookReturn->id
+                    );
                 }
 
                 return response()->json([

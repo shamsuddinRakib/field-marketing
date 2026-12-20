@@ -116,11 +116,12 @@ class AssignSpecimenResource extends JsonResource
                 }
 
                 return [
-                    'id'      => $this->library->id,
-                    'name'    => $this->library->library_name,
-                    'code'    => $this->library->code,
-                    'phone'   => $this->library->phone,
-                    'address' => $this->library->address,
+                    'id'       => $this->library->id,
+                    'name'     => $this->library->library_name,
+                    'lib_type' => $this->library->lib_type,
+                    'code'     => $this->library->code,
+                    'phone'    => $this->library->phone,
+                    'address'  => $this->library->address,
                 ];
             }),
 

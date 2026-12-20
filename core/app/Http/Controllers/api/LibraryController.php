@@ -24,10 +24,18 @@ class LibraryController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('library_name', 'like', "%{$search}%")
                     ->orWhere('owner_name', 'like', "%{$search}%")
+                    ->orWhere('lib_type', 'like', "%{$search}%")
                     // ->orWhere('code', 'like', "%{$search}%")
                     ->orWhere('phone', 'like', "%{$search}%")
                     ->orWhere('address', 'like', "%{$search}%");
             });
+        }
+
+        if ($request->filled('lib_type')) {
+            $libType = strtolower(trim((string) $request->input('lib_type')));
+            if (in_array($libType, ['wholesaler', 'retailer', 'agent'], true)) {
+                $query->where('lib_type', $libType);
+            }
         }
 
         $libraries = $query->orderBy('library_name')->get();
@@ -54,6 +62,7 @@ class LibraryController extends Controller
         $validated = $request->validate([
             'library_name' => ['required', 'string', 'max:191'],
             'owner_name'   => ['nullable', 'string', 'max:191'],
+            'lib_type'     => ['nullable', Rule::in(['wholesaler', 'retailer', 'agent'])],
             // 'code'         => ['nullable', 'string', 'max:100', 'unique:libraries,code'],
             // 'email'        => ['nullable', 'email', 'max:191'],
             'phone'        => ['required', 'string', 'max:50', Rule::unique('libraries', 'phone')->whereNull('deleted_at')],
@@ -95,6 +104,7 @@ class LibraryController extends Controller
             'id'            => $library->id,
             'name'          => $library->library_name,
             'owner_name'    => $library->owner_name,
+            'lib_type'      => $library->lib_type,
             // 'code'       => $library->code,
             // 'email'      => $library->email,
             'phone'         => $library->phone,

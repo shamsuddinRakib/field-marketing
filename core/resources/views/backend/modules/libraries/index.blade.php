@@ -136,6 +136,7 @@
                         </th>
                         <th>Library Name <span class="text-danger">*</span></th>
                         <th>Owner Name</th>
+                        <th>Library Type</th>
                         {{-- <th>Library Code</th>
                         <th>Email</th> --}}
                         <th>Phone <span class="text-danger">*</span></th>
@@ -229,6 +230,20 @@
                                         data-division-name="{{ $div->name }}">{{ $div->name }}</option>
                                 @endforeach
                             @endif
+                        </select>
+                    </div>
+                    <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6">
+                        <label class="form-label text-xs fw-semibold text-neutral-700 mb-1 d-flex align-items-center gap-1">
+                            <iconify-icon icon="solar:shop-bold-duotone" class="text-primary-600 text-sm"></iconify-icon>
+                            Library Type
+                        </label>
+                        <select class="form-select form-select-sm library-col-filter library-select2-filter"
+                            id="filterLibraryType"
+                            data-col="lib_type" data-placeholder="All Types">
+                            <option value="">All Types</option>
+                            <option value="wholesaler">Wholesaler</option>
+                            <option value="retailer">Retailer</option>
+                            <option value="agent">Agent</option>
                         </select>
                     </div>
                     <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6">
@@ -514,6 +529,7 @@
             data.filter_district    = String($distOpt.data('district-name') || '').trim();
             data.filter_division_id = ($('.library-col-filter[data-col="division"]').val() || '').trim();
             data.filter_division    = String($divOpt.data('division-name') || '').trim();
+            data.filter_lib_type    = ($('.library-col-filter[data-col="lib_type"]').val() || '').trim();
             data.filter_status      = ($('.library-col-filter[data-col="status"]').val() || '').trim();
         });
 

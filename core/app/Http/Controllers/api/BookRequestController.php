@@ -137,6 +137,14 @@ class BookRequestController extends Controller
 
         $bookRequest->load($this->bookRequestRelations());
 
+        \App\Services\NotificationService::notifyAdmins(
+            'New Book Request',
+            trim(($request->user()?->name ?: 'MR') . ' submitted book request #' . $bookRequest->id . '.'),
+            'book_request',
+            (int) $bookRequest->id,
+            '/admin/book-request/book-requests'
+        );
+
         return response()->json([
             'success' => true,
             'message' => 'Book request created successfully.',
@@ -547,6 +555,14 @@ class BookRequestController extends Controller
             }
 
             DB::commit();
+
+            \App\Services\NotificationService::notifyAdmins(
+                'Book Request Received',
+                trim(($request->user()?->name ?: 'MR') . ' confirmed receipt of book request #' . $bookRequest->id . '.'),
+                'book_request',
+                (int) $bookRequest->id,
+                '/admin/book-request/book-requests'
+            );
 
             $bookRequest->refresh()->load($this->bookRequestRelations());
 

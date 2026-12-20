@@ -273,10 +273,16 @@ class TerritoryLookupController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('library_name', 'like', "%{$search}%")
                     ->orWhere('owner_name', 'like', "%{$search}%")
+                    ->orWhere('lib_type', 'like', "%{$search}%")
                     // ->orWhere('code', 'like', "%{$search}%")
                     ->orWhere('phone', 'like', "%{$search}%")
                     ->orWhere('address', 'like', "%{$search}%");
             });
+        }
+
+        $libType = strtolower(trim((string) $request->input('lib_type', '')));
+        if ($libType !== '' && in_array($libType, ['wholesaler', 'retailer', 'agent'], true)) {
+            $query->where('lib_type', $libType);
         }
 
         $query->orderBy('library_name', 'asc');
@@ -288,6 +294,7 @@ class TerritoryLookupController extends Controller
                 'name'          => $library->library_name,
                 'library_name'  => $library->library_name,
                 'owner_name'    => $library->owner_name,
+                'lib_type'      => $library->lib_type,
                 // 'code'          => $library->code,
                 // 'email'         => $library->email,
                 'phone'         => $library->phone,

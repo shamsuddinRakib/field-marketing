@@ -21,6 +21,28 @@ use Illuminate\Support\Facades\Schema;
 
 class ExpenseController extends Controller
 {
+    private function validateRequiredAttachmentForCategories(Request $request, array $items, ?string $existingAttachment = null): void
+    {
+        if (!Schema::hasColumn('expense_categories', 'requires_attachment')) {
+            return;
+        }
+
+        $categoryIds = collect($items)->pluck('expense_category_id')->filter()->unique();
+        if ($categoryIds->isEmpty()) {
+            return;
+        }
+
+        $requiresAttachment = ExpenseCategory::whereIn('id', $categoryIds)
+            ->where('requires_attachment', 1)
+            ->exists();
+
+        if ($requiresAttachment && !$request->hasFile('attachment') && empty($existingAttachment)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'attachment' => ['Attachment is required for the selected expense category.'],
+            ]);
+        }
+    }
+
     private function ensureLocationColumnsExist(): void
     {
         if (Schema::hasTable('expense_items') && !Schema::hasColumn('expense_items', 'from_location')) {
@@ -145,7 +167,7 @@ class ExpenseController extends Controller
                 <iconify-icon icon="mdi:eye"></iconify-icon>
             </a>';
 
-            // ✏️ Edit only for draft; 🗑 Delete for non-posted (draft / cancelled)
+            // Edit only for draft; 🗑 Delete for non-posted (draft / cancelled)
             if ($b->status === 'draft') {
                 $actions .= '
             <a href="#"
@@ -236,6 +258,12 @@ class ExpenseController extends Controller
             'status' => 'required|in:draft,posted',
             'attachment' => 'nullable|file|max:10240', // max 10MB
         ]);
+
+        $existingDraftAttachment = Expense::where('user_id', $data['user_id'])
+            ->whereDate('expense_date', $data['expense_date'])
+            ->where('status', 'draft')
+            ->value('attachment');
+        $this->validateRequiredAttachmentForCategories($req, $data['items'], $existingDraftAttachment);
 
         $userId = auth()->id();
         $totalAmount = collect($data['items'])->sum('amount');
@@ -444,6 +472,8 @@ class ExpenseController extends Controller
             'status' => 'required|in:draft,posted,cancelled',
             'attachment' => 'nullable|file|max:10240',
         ]);
+
+        $this->validateRequiredAttachmentForCategories($req, $data['items'], $expense->attachment);
 
         $userId = auth()->id();
         $totalAmount = collect($data['items'])->sum('amount');

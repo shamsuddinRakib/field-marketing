@@ -86,6 +86,13 @@ class ExpenseController extends Controller
 
         $userId = auth()->id();
         $expenseDate = Carbon::parse($data['expense_date'])->format('Y-m-d');
+
+        $existingDraftAttachment = Expense::where('user_id', $userId)
+            ->whereDate('expense_date', $expenseDate)
+            ->where('status', 'draft')
+            ->value('attachment');
+        $this->validateRequiredAttachmentForCategories($request, $data['items'], $existingDraftAttachment);
+
         $totalAmount = collect($data['items'])->sum(fn($it) => (float) $it['amount']);
 
         $attachmentPath = null;
@@ -321,6 +328,8 @@ class ExpenseController extends Controller
             'items.*.description'         => ['nullable', 'string'],
             'items.*.amount'              => ['required', 'numeric', 'min:0.01'],
         ]);
+
+        $this->validateRequiredAttachmentForCategories($request, $data['items'], $expense->attachment);
 
         $userId = auth()->id();
         $expenseDate = Carbon::parse($data['expense_date'])->format('Y-m-d');
@@ -621,4 +630,26 @@ class ExpenseController extends Controller
         ], 201);
     }
     ========================================================================= */
+
+    private function validateRequiredAttachmentForCategories(Request $request, array $items, ?string $existingAttachment = null): void
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasColumn('expense_categories', 'requires_attachment')) {
+            return;
+        }
+
+        $categoryIds = collect($items)->pluck('expense_category_id')->filter()->unique();
+        if ($categoryIds->isEmpty()) {
+            return;
+        }
+
+        $requiresAttachment = ExpenseCategory::whereIn('id', $categoryIds)
+            ->where('requires_attachment', 1)
+            ->exists();
+
+        if ($requiresAttachment && !$request->hasFile('attachment') && empty($existingAttachment)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'attachment' => ['Attachment is required for the selected expense category.'],
+            ]);
+        }
+    }
 }

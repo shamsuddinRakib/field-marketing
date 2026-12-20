@@ -140,6 +140,9 @@
                         <strong class="text-primary">Owner Name:</strong> <code>Owner Name</code>
                     </span>
                     <span class="badge bg-white text-dark border px-10 py-6 text-xs">
+                        <strong class="text-primary">Library Type:</strong> <code>lib_type</code> (wholesaler, retailer, agent)
+                    </span>
+                    <span class="badge bg-white text-dark border px-10 py-6 text-xs">
                         <strong class="text-primary">Phone *:</strong> <code>Phone No</code>, <code>Phone</code>, <code>Mobile</code>
                     </span>
                     <span class="badge bg-white text-dark border px-10 py-6 text-xs">
@@ -495,6 +498,9 @@
         { key: 'owner_name', label: 'Owner Name', required: false, aliases: [
             'owner_name', 'owner', 'proprietor', 'proprietor_name', 'contact_person', 'মালিকের_নাম', 'প্রোপাইটর'
         ]},
+        { key: 'lib_type', label: 'Library Type', required: false, aliases: [
+            'lib_type', 'library_type', 'type', 'ধরন', 'লাইব্রেরির_ধরন'
+        ]},
         { key: 'phone', label: 'Phone No *', required: true, aliases: [
             'phone_no', 'phone', 'phone_number', 'mobile', 'mobile_no', 'mobile_number', 'contact', 'contact_no', 'মোবাইল', 'ফোন'
         ]},
@@ -669,9 +675,10 @@
     function rebuildParsedRowsAndPreview() {
         parsedRows = [];
 
-        const libIdx    = currentMapping.library_name;
-        const ownerIdx  = currentMapping.owner_name;
-        const phoneIdx  = currentMapping.phone;
+        const libIdx     = currentMapping.library_name;
+        const ownerIdx   = currentMapping.owner_name;
+        const libTypeIdx = currentMapping.lib_type;
+        const phoneIdx   = currentMapping.phone;
         const upaIdx    = currentMapping.upazila;
         const distIdx   = currentMapping.district;
         const divIdx    = currentMapping.division;
@@ -696,6 +703,7 @@
                 row_num:      r + 1,
                 library_name: rawLibName,
                 owner_name:   rawOwnerName,
+                lib_type:     (libTypeIdx !== -1 && row[libTypeIdx] !== undefined) ? String(row[libTypeIdx]).trim() : '',
                 phone:        normalizeBdPhone(rawPhone),
                 upazila:      (upaIdx !== -1 && row[upaIdx] !== undefined) ? String(row[upaIdx]).trim() : '',
                 district:     (distIdx !== -1 && row[distIdx] !== undefined) ? String(row[distIdx]).trim() : '',

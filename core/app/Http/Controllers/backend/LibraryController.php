@@ -72,6 +72,11 @@ class LibraryController extends Controller
             $rowNum      = $row['row_num'] ?? ($index + 1);
             $libraryName = trim((string) ($row['library_name'] ?? ''));
             $ownerName   = trim((string) ($row['owner_name'] ?? ''));
+            $rawLibType  = strtolower(trim((string) ($row['lib_type'] ?? '')));
+            if ($rawLibType === 'wholesaller') {
+                $rawLibType = 'wholesaler';
+            }
+            $libType     = in_array($rawLibType, ['wholesaler', 'retailer', 'agent'], true) ? $rawLibType : null;
             $rawPhone    = trim((string) ($row['phone'] ?? ''));
             $phone       = $this->normalizePhone($rawPhone);
 
@@ -201,6 +206,9 @@ class LibraryController extends Controller
                     if (empty($existing->owner_name) && $ownerName !== '') {
                         $updateData['owner_name'] = $ownerName;
                     }
+                    if (empty($existing->lib_type) && $libType !== null) {
+                        $updateData['lib_type'] = $libType;
+                    }
                     if (empty($existing->upazila_id) && $upazilaId) {
                         $updateData['upazila_id'] = $upazilaId;
                     }
@@ -245,6 +253,7 @@ class LibraryController extends Controller
                 Library::create([
                     'library_name' => $libraryName,
                     'owner_name'   => $ownerName !== '' ? $ownerName : null,
+                    'lib_type'     => $libType,
                     'phone'        => $phone,
                     'upazila_id'   => $upazilaId,
                     'district_id'  => $districtId,
@@ -298,7 +307,7 @@ class LibraryController extends Controller
             ]);
         }
 
-        $columns = ['id', 'library_name', 'owner_name', /* 'code', 'email', */ 'phone', 'upazila_name', 'district_name', 'division_name', 'address', 'status'];
+        $columns = ['id', 'library_name', 'owner_name', 'lib_type', /* 'code', 'email', */ 'phone', 'upazila_name', 'district_name', 'division_name', 'address', 'status'];
         $draw = (int) $request->input('draw');
         $start = (int) $request->input('start', 0);
         $length = (int) $request->input('length', 10);
@@ -325,6 +334,7 @@ class LibraryController extends Controller
             $query->where(function ($builder) use ($search) {
                 $builder->where('libraries.library_name', 'like', "%{$search}%")
                     ->orWhere('libraries.owner_name', 'like', "%{$search}%")
+                    ->orWhere('libraries.lib_type', 'like', "%{$search}%")
                     // ->orWhere('libraries.code', 'like', "%{$search}%")
                     // ->orWhere('libraries.email', 'like', "%{$search}%")
                     ->orWhere('libraries.phone', 'like', "%{$search}%")
@@ -343,6 +353,7 @@ class LibraryController extends Controller
         $filterDistrictId = $request->input('filter_district_id');
         $filterDivision   = trim((string) ($request->input('filter_division') ?: $request->input('columns.6.search.value', '')));
         $filterDivisionId = $request->input('filter_division_id');
+        $filterLibType    = strtolower(trim((string) $request->input('filter_lib_type', '')));
         $filterStatus     = $request->input('filter_status');
 
         if (!empty($filterUpazilaId)) {
@@ -365,6 +376,10 @@ class LibraryController extends Controller
                 $q->where(DB::raw('COALESCE(div.name, ddiv.name)'), 'like', "%{$filterDivision}%")
                     ->orWhere(DB::raw('COALESCE(div.bn_name, ddiv.bn_name)'), 'like', "%{$filterDivision}%");
             });
+        }
+
+        if ($filterLibType !== '' && in_array($filterLibType, ['wholesaler', 'retailer', 'agent'], true)) {
+            $query->where('libraries.lib_type', $filterLibType);
         }
 
         if ($filterStatus !== null && $filterStatus !== '' && in_array((string) $filterStatus, ['0', '1'], true)) {
@@ -403,10 +418,18 @@ class LibraryController extends Controller
 
             $libraryName = $library->library_name;
 
+            $libTypeBadge = match ($library->lib_type) {
+                'wholesaler' => '<span class="badge bg-primary-50 text-primary-600 border border-primary-200 px-8 py-4 radius-4 text-xs">Wholesaler</span>',
+                'retailer'   => '<span class="badge bg-info-focus text-info-main px-8 py-4 radius-4 text-xs">Retailer</span>',
+                'agent'      => '<span class="badge bg-warning-focus text-warning-main px-8 py-4 radius-4 text-xs">Agent</span>',
+                default      => '-',
+            };
+
             return [
                 (int) $library->id,
                 e($libraryName ?: '-'),
                 e($library->owner_name ?: '-'),
+                $libTypeBadge,
                 // e($library->code ?: '-'),
                 // e($library->email ?: '-'),
                 e($library->phone ?: '-'),
@@ -439,6 +462,7 @@ class LibraryController extends Controller
             'ok'           => true,
             'id'           => $library->id,
             'library_name' => $library->library_name,
+            'lib_type'     => $library->lib_type,
             'code'         => $library->code,
             'upazila_id'   => $library->upazila_id,
             'district_id'  => $library->district_id,
@@ -532,6 +556,7 @@ class LibraryController extends Controller
         $data = $request->validate([
             'library_name' => ['required', 'string', 'max:191'],
             'owner_name'   => ['nullable', 'string', 'max:191'],
+            'lib_type'     => ['nullable', Rule::in(['wholesaler', 'retailer', 'agent'])],
             // 'code'         => ['nullable', 'string', 'max:100', Rule::unique('libraries', 'code')->ignore($library?->id)],
             // 'email'        => ['nullable', 'email', 'max:191'],
             'phone'        => ['required', 'string', 'max:50', Rule::unique('libraries', 'phone')->whereNull('deleted_at')->ignore($library?->id)],

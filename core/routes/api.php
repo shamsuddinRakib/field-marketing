@@ -33,6 +33,7 @@ use App\Http\Controllers\api\LibraryController;
 use App\Http\Controllers\api\InstitutionController;
 use App\Http\Controllers\api\MrAuthController;
 use App\Http\Controllers\api\MrLocationController;
+use App\Http\Controllers\api\NotificationController;
 use App\Http\Controllers\api\SpotSaleController;
 use App\Http\Controllers\api\SubjectController;
 use App\Http\Controllers\api\TerritoryLookupController;
@@ -87,6 +88,12 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
 
         //Dashboard
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard.index');
+
+        // Notifications
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::get('/notifications/{id}', [NotificationController::class, 'show'])->whereNumber('id')->name('notifications.show');
+        Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+        Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id')->name('notifications.read');
 
         // Daily Visit for MR
         Route::get('/daily-visits', [DailyVisitController::class, 'index'])->name('daily-visits.index');

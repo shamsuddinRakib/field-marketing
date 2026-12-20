@@ -50,6 +50,17 @@
                 <div class="invalid-feedback d-block requires_location-error" style="display:none"></div>
             </div>
 
+            <div class="col-12 mb-16">
+                <label class="form-label text-sm mb-4">Requires Attachment?</label>
+                <div class="form-switch switch-purple d-flex align-items-center gap-3">
+                    <input type="hidden" name="requires_attachment" value="0">
+                    <input class="form-check-input" type="checkbox" name="requires_attachment" value="1" id="categoryRequiresAttachment"
+                        {{ (int) ($expenseCategory->requires_attachment ?? 0) === 1 ? 'checked' : '' }}>
+                    <label class="form-check-label text-sm" for="categoryRequiresAttachment">Yes, attachment is mandatory for Home Allowance / Other category</label>
+                </div>
+                <div class="invalid-feedback d-block requires_attachment-error" style="display:none"></div>
+            </div>
+
             <div class="col-12 mb-8">
                 <label class="form-label text-sm mb-8">Active?</label>
                 <div class="form-switch switch-purple d-flex align-items-center gap-3">

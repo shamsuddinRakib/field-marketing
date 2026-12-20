@@ -210,6 +210,7 @@ class AssignSpecimenController extends Controller
             'new_library'                    => ['nullable', 'array'],
             'new_library.library_name'       => ['required_with:new_library', 'string', 'max:191'],
             'new_library.owner_name'         => ['nullable', 'string', 'max:191'],
+            'new_library.lib_type'           => ['nullable', Rule::in(['wholesaler', 'retailer', 'agent'])],
             // 'new_library.code'               => ['nullable', 'string', 'max:100', 'unique:libraries,code'],
             // 'new_library.email'              => ['nullable', 'email', 'max:191'],
             'new_library.phone'              => ['required_with:new_library', 'string', 'max:50', Rule::unique('libraries', 'phone')->whereNull('deleted_at')],

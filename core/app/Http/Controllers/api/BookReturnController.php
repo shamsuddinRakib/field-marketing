@@ -125,6 +125,14 @@ class BookReturnController extends Controller
                 return $rows;
             });
 
+            \App\Services\NotificationService::notifyAdmins(
+                'New Book Return',
+                trim(($request->user()?->name ?: 'MR') . ' submitted ' . $created->count() . ' book return item(s).'),
+                'book_return',
+                (int) ($created->first()?->id ?? 0),
+                '/admin/book-return/book-returns'
+            );
+
             return response()->json([
                 'success' => true,
                 'message' => $created->count() > 1
@@ -175,6 +183,14 @@ class BookReturnController extends Controller
         $bookReturn->load([
             'product:id,name,slug,brand_id',
         ]);
+
+        \App\Services\NotificationService::notifyAdmins(
+            'New Book Return',
+            trim(($request->user()?->name ?: 'MR') . ' submitted book return #' . $bookReturn->id . '.'),
+            'book_return',
+            (int) $bookReturn->id,
+            '/admin/book-return/book-returns'
+        );
 
         return response()->json([
             'success' => true,

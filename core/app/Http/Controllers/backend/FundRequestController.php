@@ -456,6 +456,19 @@ class FundRequestController extends Controller
         if (in_array($targetStatus, ['rejected', 'cancelled'], true)) {
             $fundRequest->status = 'rejected';
             $fundRequest->save();
+
+            if ($fundRequest->user_id) {
+                \App\Services\NotificationService::notifyMr(
+                    (int) $fundRequest->user_id,
+                    'Fund Request Rejected',
+                    'Your fund request #' . $fundRequest->id . ' (' . number_format((float) $fundRequest->amount, 2) . ' BDT) was rejected.',
+                    'fund_request',
+                    (int) $fundRequest->id,
+                    null,
+                    'important'
+                );
+            }
+
             return response()->json(['success' => true, 'ok' => true, 'msg' => 'Fund request has been rejected.']);
         }
 
@@ -500,6 +513,16 @@ class FundRequestController extends Controller
                     ]);
                 }
             });
+
+            if ($fundRequest->user_id) {
+                \App\Services\NotificationService::notifyMr(
+                    (int) $fundRequest->user_id,
+                    'Fund Request Approved',
+                    'Your fund request #' . $fundRequest->id . ' (' . number_format((float) $fundRequest->amount, 2) . ' BDT) has been approved and delivered.',
+                    'fund_request',
+                    (int) $fundRequest->id
+                );
+            }
 
             return response()->json([
                 'success' => true,

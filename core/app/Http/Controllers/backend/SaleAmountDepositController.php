@@ -270,6 +270,18 @@ class SaleAmountDepositController extends Controller
 
             DB::commit();
 
+            if ($saleDeposit->user_id && $oldStatus !== $newStatus && in_array($newStatus, ['approved', 'rejected'], true)) {
+                \App\Services\NotificationService::notifyMr(
+                    (int) $saleDeposit->user_id,
+                    'Sale Deposit ' . ucfirst($newStatus),
+                    'Your sale deposit #' . $saleDeposit->id . ' (' . number_format((float) $saleDeposit->amount, 2) . ' BDT) was ' . $newStatus . '.',
+                    'sale_deposit',
+                    (int) $saleDeposit->id,
+                    null,
+                    $newStatus === 'rejected' ? 'important' : 'normal'
+                );
+            }
+
             return response()->json([
                 'ok'      => true,
                 'success' => true,

@@ -90,9 +90,11 @@
                             value="{{ now()->toDateString() }}" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label text-sm">Attachment</label>
-                        <input type="file" name="attachment" class="form-control form-control-sm radius-8 p-1"
+                        <label class="form-label text-sm">Attachment <span class="text-danger d-none" id="expenseAttachmentReqStar">*</span></label>
+                        <input type="file" name="attachment" id="expenseAttachmentInput" class="form-control form-control-sm radius-8 p-1"
                             accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
+                        <small class="text-danger d-none mt-1" id="expenseAttachmentReqHint">Attachment is required for the selected category.</small>
+                        <div class="invalid-feedback d-block attachment-error" style="display:none"></div>
                     </div>
 
                     <div class="col-md-12 mb-20">
@@ -252,13 +254,30 @@
             }
         }
 
-        /* ================= CATEGORY CHANGE (DYNAMIC LOCATION) ================= */
+        function syncExpenseAttachmentRequired() {
+            let needsAttachment = false;
+            $table.find('select[name*="[expense_category_id]"]').each(function() {
+                const $sel = $(this).find('option:selected');
+                if ($sel.length && $sel.val() && $sel.attr('data-requires-attachment') === '1') {
+                    needsAttachment = true;
+                }
+            });
+            $('#expenseAttachmentReqStar').toggleClass('d-none', !needsAttachment);
+            $('#expenseAttachmentReqHint').toggleClass('d-none', !needsAttachment).toggleClass('d-block', needsAttachment);
+            $('#expenseAttachmentInput').prop('required', needsAttachment);
+        }
+
+        /* ================= CATEGORY CHANGE (DYNAMIC LOCATION & ATTACHMENT) ================= */
         $table.on('select2:select', 'select[name*="[expense_category_id]"]', function(e) {
             const data = e.params ? e.params.data : null;
             const reqLoc = data ? (data.requires_location === true || data.requires_location === 1 || data.requires_location === '1') : true;
+            const reqAtt = data ? (data.requires_attachment === true || data.requires_attachment === 1 || data.requires_attachment === '1') : false;
             const $row = $(this).closest('tr');
             applyRowLocationState($row, reqLoc);
-            $(this).find('option:selected').attr('data-requires-location', reqLoc ? '1' : '0');
+            $(this).find('option:selected')
+                .attr('data-requires-location', reqLoc ? '1' : '0')
+                .attr('data-requires-attachment', reqAtt ? '1' : '0');
+            syncExpenseAttachmentRequired();
         });
 
         $table.on('change', 'select[name*="[expense_category_id]"]', function() {
@@ -272,6 +291,11 @@
             } else if (!$(this).val()) {
                 applyRowLocationState($(this).closest('tr'), true);
             }
+            syncExpenseAttachmentRequired();
+        });
+
+        $table.on('click', '.btn-remove-row', function() {
+            setTimeout(syncExpenseAttachmentRequired, 20);
         });
 
         /* ================= ADD ROW ================= */

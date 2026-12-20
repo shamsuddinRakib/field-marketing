@@ -94,6 +94,14 @@ class FundRequestController extends Controller
 
         $fundRequest->load($this->fundRequestRelations());
 
+        \App\Services\NotificationService::notifyAdmins(
+            'New Fund Request',
+            trim(($request->user()?->name ?: 'MR') . ' requested ' . number_format((float) $fundRequest->amount, 2) . ' BDT.'),
+            'fund_request',
+            (int) $fundRequest->id,
+            '/admin/fund-request/fund-requests'
+        );
+
         return response()->json([
             'success' => true,
             'message' => 'Fund request created successfully.',
@@ -445,6 +453,14 @@ class FundRequestController extends Controller
                 }
 
                 DB::commit();
+
+                \App\Services\NotificationService::notifyAdmins(
+                    'Fund Receipt Confirmed',
+                    trim(($request->user()?->name ?: 'MR') . ' confirmed ' . number_format($actualAmount, 2) . ' BDT for fund request #' . $fundRequest->id . '.'),
+                    'fund_request',
+                    (int) $fundRequest->id,
+                    '/admin/fund-request/fund-requests'
+                );
 
                 $currentBalance = (float) (CurrentFund::where('user_id', $userId)->value('balance') ?? 0.0);
 
