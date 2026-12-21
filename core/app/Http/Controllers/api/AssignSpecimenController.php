@@ -228,6 +228,7 @@ class AssignSpecimenController extends Controller
             'latitude'           => ['nullable', 'numeric'],
             'longitude'          => ['nullable', 'numeric'],
             'note'               => ['nullable', 'string', 'max:255'],
+            'attachment'         => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
             'items'              => $itemsRules,
             'items.*.product_id' => ['required_with:items', 'integer', 'exists:products,id'],
             'items.*.quantity'   => ['required_with:items', 'integer', 'min:1'],
@@ -264,6 +265,16 @@ class AssignSpecimenController extends Controller
             return $this->recipientError('Exactly one recipient is required: existing ID (teacher_id, library_id, institution_id) or new customer details (new_teacher, new_library, new_institution).');
         }
 
+        if ($hasLibrary && !$request->hasFile('attachment')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Attachment is required when recipient type is library.',
+                'errors'  => [
+                    'attachment' => ['Attachment is required when recipient type is library.'],
+                ],
+            ], 422);
+        }
+
         if ($territoryError = $this->validateTerritoryAccess($data, $mr)) {
             return $territoryError;
         }
@@ -286,7 +297,7 @@ class AssignSpecimenController extends Controller
         $assignedUpazilaIds = $this->resolveAssignedUpazilaIds($mr);
         $defaultUpazilaId   = $mr->upazila_id ? (int) $mr->upazila_id : ($assignedUpazilaIds[0] ?? null);
 
-        $specimen = DB::transaction(function () use ($data, $merged, $userId, $visitType, $defaultUpazilaId) {
+        $specimen = DB::transaction(function () use ($request, $data, $merged, $userId, $visitType, $defaultUpazilaId) {
             $teacherId     = !empty($data['teacher_id']) ? (int) $data['teacher_id'] : null;
             $libraryId     = !empty($data['library_id']) ? (int) $data['library_id'] : null;
             $institutionId = !empty($data['institution_id']) ? (int) $data['institution_id'] : null;
@@ -372,6 +383,10 @@ class AssignSpecimenController extends Controller
                 'note'             => $data['note'] ?? null,
                 'status'           => 'approved',
             ];
+
+            if ($request->hasFile('attachment') && Schema::hasColumn('assign_specimens', 'attachment')) {
+                $payload['attachment'] = uploadFile($request->file('attachment'), 'assign_specimen/attachments');
+            }
 
             if (Schema::hasColumn('assign_specimens', 'visit_type')) {
                 $payload['visit_type'] = $visitType;
@@ -515,6 +530,7 @@ class AssignSpecimenController extends Controller
             'latitude'           => ['nullable', 'numeric'],
             'longitude'          => ['nullable', 'numeric'],
             'note'               => ['nullable', 'string', 'max:255'],
+            'attachment'         => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
             'items'              => $itemsRules,
             'items.*.product_id' => ['required_with:items', 'integer', 'exists:products,id'],
             'items.*.quantity'   => ['required_with:items', 'integer', 'min:1'],
@@ -612,13 +628,23 @@ class AssignSpecimenController extends Controller
             }
         }
 
+        if ($libraryId && !$request->hasFile('attachment') && empty($specimen->attachment)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Attachment is required when recipient type is library.',
+                'errors'  => [
+                    'attachment' => ['Attachment is required when recipient type is library.'],
+                ],
+            ], 422);
+        }
+
         // Verify MR has sufficient stock in hand
         $userId = auth()->id();
         if ($stockError = $this->validateSpecimenStock($merged, $userId)) {
             return $stockError;
         }
 
-        DB::transaction(function () use ($specimen, $data, $merged, $teacherId, $libraryId, $institutionId, $assignInstType, $upazilaId, $districtId, $divisionId, $address, $visitType) {
+        DB::transaction(function () use ($request, $specimen, $data, $merged, $teacherId, $libraryId, $institutionId, $assignInstType, $upazilaId, $districtId, $divisionId, $address, $visitType) {
             $updatePayload = [
                 'teacher_id'       => $teacherId,
                 'library_id'       => $libraryId,
@@ -632,6 +658,10 @@ class AssignSpecimenController extends Controller
                 'longitude'        => $data['longitude'] ?? null,
                 'note'             => $data['note'] ?? null,
             ];
+
+            if ($request->hasFile('attachment') && Schema::hasColumn('assign_specimens', 'attachment')) {
+                $updatePayload['attachment'] = uploadFile($request->file('attachment'), 'assign_specimen/attachments');
+            }
 
             if (Schema::hasColumn('assign_specimens', 'visit_type')) {
                 $updatePayload['visit_type'] = $visitType;

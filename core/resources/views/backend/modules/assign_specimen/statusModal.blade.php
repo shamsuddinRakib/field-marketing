@@ -7,18 +7,22 @@
     <div class="modal-body">
         @php
             $recipientName = $assignSpecimen->teacher_id
-                ? (optional($assignSpecimen->teacher)->teacher_name ?? ('#' . $assignSpecimen->teacher_id))
-                : (optional($assignSpecimen->library)->library_name ?? ('#' . $assignSpecimen->library_id));
+                ? optional($assignSpecimen->teacher)->teacher_name ?? '#' . $assignSpecimen->teacher_id
+                : optional($assignSpecimen->library)->library_name ?? '#' . $assignSpecimen->library_id;
         @endphp
-        <p class="mb-8 text-sm">MR: <strong>{{ optional($assignSpecimen->user)->name ?? ('#' . $assignSpecimen->user_id) }}</strong>
+        <p class="mb-8 text-sm">MR:
+            <strong>{{ optional($assignSpecimen->user)->name ?? '#' . $assignSpecimen->user_id }}</strong>
             &nbsp;|&nbsp; To: <strong>{{ $recipientName }}</strong>
-            &nbsp;|&nbsp; Total Qty: <strong>{{ number_format((int) $assignSpecimen->items->sum('quantity')) }}</strong></p>
+            &nbsp;|&nbsp; Total Qty: <strong>{{ number_format((int) $assignSpecimen->items->sum('quantity')) }}</strong>
+        </p>
         <ul class="mb-12 text-sm">
             @foreach ($assignSpecimen->items as $item)
-                <li>{{ optional($item->product)->name ?? ('#' . $item->product_id) }} — <strong>{{ (int) $item->quantity }}</strong></li>
+                <li>{{ optional($item->product)->name ?? '#' . $item->product_id }} —
+                    <strong>{{ (int) $item->quantity }}</strong></li>
             @endforeach
         </ul>
-        <div class="alert alert-warning py-8 px-12 text-sm">Approving will deduct these quantities from MR current stock and write stock ledger (OUT) entries. Fails if stock is insufficient. This cannot be undone.</div>
+        <div class="alert alert-warning py-8 px-12 text-sm">Approving will deduct these quantities from MR current stock
+            and write stock ledger (OUT) entries. Fails if stock is insufficient. This cannot be undone.</div>
         <div class="mb-3">
             <label for="status" class="form-label">Select Status</label>
             <select name="status" id="status" class="form-select">

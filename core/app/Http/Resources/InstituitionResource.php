@@ -15,6 +15,7 @@ class InstituitionResource extends JsonResource
     public function toArray(Request $request): array
     {
         $name = $this->institution_name ?: $this->name;
+        $rating = $this->getAttribute('rating_summary');
 
         return [
             'id' => $this->id,
@@ -32,6 +33,10 @@ class InstituitionResource extends JsonResource
 
             'division_id' => $this->division_id,
             'division_name' => $this->division?->name,
+
+            'my_rating' => $rating['my_rating'] ?? null,
+            'avg_rating' => $rating['avg_rating'] ?? 0.0,
+            'rating_count' => $rating['rating_count'] ?? 0,
         ];
     }
 

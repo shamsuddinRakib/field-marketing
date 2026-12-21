@@ -33,6 +33,7 @@ use App\Http\Controllers\api\LibraryController;
 use App\Http\Controllers\api\InstitutionController;
 use App\Http\Controllers\api\MrAuthController;
 use App\Http\Controllers\api\MrLocationController;
+use App\Http\Controllers\api\MrRatingController;
 use App\Http\Controllers\api\NotificationController;
 use App\Http\Controllers\api\SpotSaleController;
 use App\Http\Controllers\api\SubjectController;
@@ -221,5 +222,9 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
             Route::get('/teachers', [TerritoryLookupController::class, 'teachers'])->name('teachers');
             Route::get('/libraries', [TerritoryLookupController::class, 'libraries'])->name('libraries');
         });
+
+        // MR Star Ratings (1-5 stars for Library, Institution, Teacher inside assigned territory)
+        Route::get('/ratings', [MrRatingController::class, 'index'])->name('ratings.index');
+        Route::post('/ratings', [MrRatingController::class, 'store'])->name('ratings.store');
     });
 });

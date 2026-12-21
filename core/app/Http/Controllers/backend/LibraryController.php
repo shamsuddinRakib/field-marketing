@@ -399,7 +399,13 @@ class LibraryController extends Controller
         if ($orderColumn === 'library_name') $orderBy = 'libraries.library_name';
         $query->orderBy($orderBy, $orderDirection);
 
-        $data = $query->skip($start)->take($length)->get()->map(function ($library) {
+        $rows = $query->skip($start)->take($length)->get();
+        $ratingMap = \App\Models\backend\MrRating::summaryMapFor(
+            \App\Models\backend\MrRating::TYPE_LIBRARY,
+            $rows->pluck('id')->all()
+        );
+
+        $data = $rows->map(function ($library) use ($ratingMap) {
             $status = $library->status
                 ? '<span class="bg-success-focus text-success-600 border border-success-main px-12 py-4 radius-4 fw-medium text-sm">Active</span>'
                 : '<span class="bg-danger-focus text-danger-600 border border-danger-main px-12 py-4 radius-4 fw-medium text-sm">Inactive</span>';
@@ -417,6 +423,7 @@ class LibraryController extends Controller
                 . '</div>';
 
             $libraryName = $library->library_name;
+            $ratingCell = \App\Models\backend\MrRating::columnHtmlFor((int) $library->id, $ratingMap);
 
             $libTypeBadge = match ($library->lib_type) {
                 'wholesaler' => '<span class="badge bg-primary-50 text-primary-600 border border-primary-200 px-8 py-4 radius-4 text-xs">Wholesaler</span>',
@@ -437,6 +444,7 @@ class LibraryController extends Controller
                 e($library->district_name ?: '-'),
                 e($library->division_name ?: '-'),
                 e($library->address ? \Illuminate\Support\Str::limit($library->address, 25) : '-'),
+                $ratingCell,
                 $status,
                 $actions,
             ];

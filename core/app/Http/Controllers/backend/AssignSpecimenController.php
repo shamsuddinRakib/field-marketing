@@ -117,6 +117,10 @@ class AssignSpecimenController extends Controller
             }
             $visited .= '</div>';
 
+            $attachmentCol = !empty($b->attachment)
+                ? '<a href="' . e(asset($b->attachment)) . '" target="_blank" class="btn btn-sm btn-outline-primary px-10 py-4 radius-4 d-inline-flex align-items-center gap-1"><iconify-icon icon="mdi:paperclip"></iconify-icon> View</a>'
+                : '<span class="text-muted">—</span>';
+
 
             $visitDateObj = $b->visit_date ? \Illuminate\Support\Carbon::parse($b->visit_date) : ($b->created_at ?? null);
             $whenCol = $visitDateObj ? $visitDateObj->format('d M Y') : '—';
@@ -188,6 +192,7 @@ class AssignSpecimenController extends Controller
                 $nameCol,
                 $typeBadge,
                 $visited,
+                $attachmentCol,
                 $whenCol,
                 $qtyDisplay,
                 e($b->note ?? '—'),
@@ -239,9 +244,12 @@ class AssignSpecimenController extends Controller
             'latitude'            => ['nullable', 'numeric'],
             'longitude'           => ['nullable', 'numeric'],
             'note'                => ['nullable', 'string', 'max:255'],
+            'attachment'          => ['nullable', 'required_if:customer_type,library', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
             'items'               => $itemsRules,
             'items.*.product_id'  => ['required_with:items', 'integer', 'exists:products,id'],
             'items.*.quantity'    => ['required_with:items', 'integer', 'min:1'],
+        ], [
+            'attachment.required_if' => 'Attachment is required when recipient type is library.',
         ]);
 
         $data = $this->validateAndResolveLibraryLocation($data);
@@ -288,6 +296,7 @@ class AssignSpecimenController extends Controller
                 'latitude'         => $data['latitude'] ?? null,
                 'longitude'        => $data['longitude'] ?? null,
                 'note'             => $data['note'] ?? null,
+                'attachment'       => $req->hasFile('attachment') ? uploadFile($req->file('attachment'), 'assign_specimen/attachments') : null,
                 'status'           => 'approved',
             ]);
 
@@ -431,9 +440,12 @@ class AssignSpecimenController extends Controller
             'latitude'            => ['nullable', 'numeric'],
             'longitude'           => ['nullable', 'numeric'],
             'note'                => ['nullable', 'string', 'max:255'],
+            'attachment'          => [$assignSpecimen->attachment ? 'nullable' : 'required_if:customer_type,library', 'nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
             'items'               => $itemsRules,
             'items.*.product_id'  => ['required_with:items', 'integer', 'exists:products,id'],
             'items.*.quantity'    => ['required_with:items', 'integer', 'min:1'],
+        ], [
+            'attachment.required_if' => 'Attachment is required when recipient type is library.',
         ]);
 
         $data = $this->validateAndResolveLibraryLocation($data);
@@ -462,6 +474,7 @@ class AssignSpecimenController extends Controller
                 'latitude'         => $data['latitude'] ?? null,
                 'longitude'        => $data['longitude'] ?? null,
                 'note'             => $data['note'] ?? null,
+                'attachment'       => $req->hasFile('attachment') ? uploadFile($req->file('attachment'), 'assign_specimen/attachments') : $assignSpecimen->attachment,
             ]);
 
             $assignSpecimen->items()->delete();
@@ -541,9 +554,7 @@ class AssignSpecimenController extends Controller
         ]);
     }
 
-    /**
-     * Select2 endpoint for libraries scoped strictly to the selected MR's assigned upazilas.
-     */
+    
     public function librariesSelect2(Request $request)
     {
         $term      = trim($request->input('q', ''));
@@ -637,9 +648,7 @@ class AssignSpecimenController extends Controller
         return array_values(array_unique(array_map('intval', array_filter($upazilaIds))));
     }
 
-    /**
-     * Ensure selected library belongs to the MR's assigned upazilas and auto-fill missing location fields.
-     */
+    
     private function validateAndResolveLibraryLocation(array $data): array
     {
         if (($data['customer_type'] ?? null) !== 'library' || empty($data['library_id'])) {

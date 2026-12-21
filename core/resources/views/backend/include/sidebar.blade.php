@@ -180,6 +180,14 @@
                             </a>
                         </li>
                     @endperm
+
+                    <li class="{{ Route::is('report.leaderboard.*') ? 'active' : '' }}">
+                        <a class="{{ Route::is('report.leaderboard.index') ? 'active' : '' }}"
+                            href="{{ route('report.leaderboard.index') }}">
+                            <iconify-icon icon="solar:cup-star-outline" class="menu-icon"></iconify-icon>
+                            <span>Leaderboard</span>
+                        </a>
+                    </li>
                 </ul>
             </li>
             {{-- Report Management module end --}}

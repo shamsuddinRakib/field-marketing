@@ -8,6 +8,7 @@ use App\Http\Resources\TeacherResource;
 use App\Models\backend\Institution;
 use App\Models\backend\Library;
 use App\Models\backend\MarketingRepresentative;
+use App\Models\backend\MrRating;
 use App\Models\backend\Teacher;
 use App\Models\backend\Upazila;
 use Illuminate\Http\JsonResponse;
@@ -127,8 +128,16 @@ class TerritoryLookupController extends Controller
             });
         }
 
-        $query->orderBy('institution_name', 'asc');
+        $query->orderByRaw(
+            "COALESCE((SELECT rating FROM mr_ratings WHERE user_id = ? AND rateable_type = 'institution' AND rateable_id = institutions.id LIMIT 1), 0) DESC",
+            [(int) $mr->user_id]
+        )->orderBy('institution_name', 'asc');
         [$items, $pagination] = $this->paginateQuery($query, $request, 100);
+
+        $ratingMap = MrRating::summaryMapFor(MrRating::TYPE_INSTITUTION, $items->pluck('id')->all(), (int) $mr->user_id);
+        $items->each(function ($item) use ($ratingMap) {
+            $item->setAttribute('rating_summary', $ratingMap[(int) $item->id] ?? ['my_rating' => null, 'avg_rating' => 0.0, 'rating_count' => 0]);
+        });
 
         return response()->json([
             'success'    => true,
@@ -225,11 +234,19 @@ class TerritoryLookupController extends Controller
             });
         }
 
-        $query->orderByRaw("CASE WHEN phone IS NOT NULL AND phone != '' THEN 0 ELSE 1 END")
+        $query->orderByRaw(
+            "COALESCE((SELECT rating FROM mr_ratings WHERE user_id = ? AND rateable_type = 'teacher' AND rateable_id = teachers.id LIMIT 1), 0) DESC",
+            [(int) $mr->user_id]
+        )->orderByRaw("CASE WHEN phone IS NOT NULL AND phone != '' THEN 0 ELSE 1 END")
             ->orderBy('teacher_name', 'asc')
             ->orderBy('phone', 'asc');
 
         [$items, $pagination] = $this->paginateQuery($query, $request, 100);
+
+        $ratingMap = MrRating::summaryMapFor(MrRating::TYPE_TEACHER, $items->pluck('id')->all(), (int) $mr->user_id);
+        $items->each(function ($item) use ($ratingMap) {
+            $item->setAttribute('rating_summary', $ratingMap[(int) $item->id] ?? ['my_rating' => null, 'avg_rating' => 0.0, 'rating_count' => 0]);
+        });
 
         return response()->json([
             'success'    => true,
@@ -285,10 +302,17 @@ class TerritoryLookupController extends Controller
             $query->where('lib_type', $libType);
         }
 
-        $query->orderBy('library_name', 'asc');
+        $query->orderByRaw(
+            "COALESCE((SELECT rating FROM mr_ratings WHERE user_id = ? AND rateable_type = 'library' AND rateable_id = libraries.id LIMIT 1), 0) DESC",
+            [(int) $mr->user_id]
+        )->orderBy('library_name', 'asc');
         [$items, $pagination] = $this->paginateQuery($query, $request, 100);
 
-        $data = $items->map(function ($library) {
+        $ratingMap = MrRating::summaryMapFor(MrRating::TYPE_LIBRARY, $items->pluck('id')->all(), (int) $mr->user_id);
+
+        $data = $items->map(function ($library) use ($ratingMap) {
+            $rating = $ratingMap[(int) $library->id] ?? ['my_rating' => null, 'avg_rating' => 0.0, 'rating_count' => 0];
+
             return [
                 'id'            => $library->id,
                 'name'          => $library->library_name,
@@ -305,6 +329,9 @@ class TerritoryLookupController extends Controller
                 'district_name' => $library->district?->district_name ?? '',
                 'division_id'   => $library->division_id,
                 'division_name' => $library->division?->name ?? ($library->division?->bn_name ?? ''),
+                'my_rating'     => $rating['my_rating'],
+                'avg_rating'    => $rating['avg_rating'],
+                'rating_count'  => $rating['rating_count'],
             ];
         })->values();
 

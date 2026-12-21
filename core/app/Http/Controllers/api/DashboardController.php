@@ -117,7 +117,8 @@ $visitQuarterAgg = (clone $specimenVisitQuery)
         YEAR(COALESCE(visit_date, DATE(created_at))) AS visit_year,
         QUARTER(COALESCE(visit_date, DATE(created_at))) AS visit_quarter,
         COUNT(DISTINCT teacher_id) AS unique_teacher_q,
-        COUNT(DISTINCT library_id) AS unique_library_q
+        COUNT(DISTINCT library_id) AS unique_library_q,
+        SUM(CASE WHEN teacher_id IS NOT NULL THEN 1 ELSE 0 END) AS raw_teacher_q
     ')
     ->groupBy(
         DB::raw('YEAR(COALESCE(visit_date, DATE(created_at)))'),
@@ -126,10 +127,16 @@ $visitQuarterAgg = (clone $specimenVisitQuery)
 
 $visitRollup = DB::query()
     ->fromSub($visitQuarterAgg, 'vq')
-    ->selectRaw('COALESCE(SUM(vq.unique_teacher_q + vq.unique_library_q), 0) AS total_unique_visits')
+    ->selectRaw('
+        COALESCE(SUM(vq.unique_teacher_q + vq.unique_library_q), 0) AS total_unique_visits,
+        COALESCE(SUM(vq.unique_teacher_q), 0) AS unique_teacher_visits,
+        COALESCE(SUM(vq.raw_teacher_q), 0) AS raw_teacher_visits
+    ')
     ->first();
 
 $totalVisit = (int) ($visitRollup?->total_unique_visits ?? 0);
+$uniqueTeacher = (int) ($visitRollup?->unique_teacher_visits ?? 0);
+$rawTeacher = (int) ($visitRollup?->raw_teacher_visits ?? 0);
 
 
         // 2. Expenses (summary counts, amounts & grouped lists matching ExpenseController scope)
@@ -150,6 +157,42 @@ $totalVisit = (int) ($visitRollup?->total_unique_visits ?? 0);
 
         $draftExpenseAmount = (float) (clone $expenseBaseQuery)->where('status', 'draft')->sum('total_amount');
         $totalExpense = (float) (clone $expenseBaseQuery)->where('status', 'posted')->sum('total_amount');
+
+        // CPV & CPD: use explicit date filter if provided, otherwise default to this_month
+        $hasExplicitDateFilter = $request->filled('date')
+            || ($request->filled('from_date') && $request->filled('to_date'));
+
+        if (!$hasExplicitDateFilter) {
+            $monthStart = now()->startOfMonth()->toDateString();
+            $monthEnd = now()->endOfMonth()->toDateString();
+
+            $monthTeacherStats = AssignSpecimen::where('user_id', $userId)
+                ->whereRaw('COALESCE(visit_date, DATE(created_at)) BETWEEN ? AND ?', [$monthStart, $monthEnd])
+                ->selectRaw('
+                    COUNT(DISTINCT teacher_id) AS unique_teacher_m,
+                    SUM(CASE WHEN teacher_id IS NOT NULL THEN 1 ELSE 0 END) AS raw_teacher_m
+                ')
+                ->first();
+
+            $uniqueTeacher = (int) ($monthTeacherStats?->unique_teacher_m ?? 0);
+            $rawTeacher = (int) ($monthTeacherStats?->raw_teacher_m ?? 0);
+
+            $cpvExpense = (float) Expense::where(function ($q) use ($userId) {
+                    $q->where('user_id', $userId)
+                      ->orWhere('created_by', $userId);
+                })
+                ->where('status', 'posted')
+                ->whereDate('expense_date', '>=', $monthStart)
+                ->whereDate('expense_date', '<=', $monthEnd)
+                ->sum('total_amount');
+        } else {
+            $cpvExpense = $totalExpense;
+        }
+
+        // CPV & CPD (excluding library; both use unique teacher count; raw teacher CPD kept commented)
+        $cpv = $uniqueTeacher > 0 ? round($cpvExpense / $uniqueTeacher, 2) : 0.0;
+        // $cpd = $rawTeacher > 0 ? round($cpvExpense / $rawTeacher, 2) : 0.0;
+        $cpd = $uniqueTeacher > 0 ? round($cpvExpense / $uniqueTeacher, 2) : 0.0;
 
         $draftExpenses = (clone $expenseBaseQuery)
             ->where('status', 'draft')
@@ -315,6 +358,10 @@ $totalVisit = (int) ($visitRollup?->total_unique_visits ?? 0);
                 'to_date' => $request->to_date,
 
                 'total_visit' => $totalVisit,
+                'raw_teacher' => $rawTeacher,
+                'unique_teacher' => $uniqueTeacher,
+                'cpv' => $cpv,
+                'cpd' => $cpd,
                 'total_expense' => (float) $totalExpense,
                 'total_expense_count' => $totalExpenses,
                 'draft_expenses' => $draftExpenseCount,

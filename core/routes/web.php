@@ -31,6 +31,7 @@ use App\Http\Controllers\backend\ExpenseCategoryController;
 use App\Http\Controllers\backend\ExpenseController;
 use App\Http\Controllers\backend\FiscalYearController;
 use App\Http\Controllers\backend\JournalEntryController;
+use App\Http\Controllers\backend\LeaderboardReportController;
 use App\Http\Controllers\backend\LoyaltyController;
 use App\Http\Controllers\backend\NotificationController;
 use App\Http\Controllers\backend\OpeningBalanceController;
@@ -688,6 +689,10 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         // Expense & Fund Report
         Route::get('expenses', [ExpenseReportController::class, 'index'])->name('expenses.index');
         Route::post('expenses/list-ajax', [ExpenseReportController::class, 'listAjax'])->name('expenses.list');
+
+        // Leaderboard Report (Top Institutions, Libraries, Teachers)
+        Route::get('leaderboard', [LeaderboardReportController::class, 'index'])->name('leaderboard.index');
+        Route::post('leaderboard/list-ajax', [LeaderboardReportController::class, 'listAjax'])->name('leaderboard.list');
         Route::get('expenses/details/{user}', [ExpenseReportController::class, 'detailsModal'])->whereNumber('user')->name('expenses.details');
     });
 });

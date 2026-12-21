@@ -453,7 +453,13 @@ class InstitutionController extends Controller
                 $query->skip($start)->take($length);
             }
 
-            $data = $query->get()->map(function ($institution) {
+            $rows = $query->get();
+            $ratingMap = \App\Models\backend\MrRating::summaryMapFor(
+                \App\Models\backend\MrRating::TYPE_INSTITUTION,
+                $rows->pluck('id')->all()
+            );
+
+            $data = $rows->map(function ($institution) use ($ratingMap) {
                 $status = $institution->status
                     ? '<span class="bg-success-focus text-success-600 border border-success-main px-12 py-4 radius-4 fw-medium text-sm">Active</span>'
                     : '<span class="bg-danger-focus text-danger-600 border border-danger-main px-12 py-4 radius-4 fw-medium text-sm">Inactive</span>';
@@ -471,6 +477,7 @@ class InstitutionController extends Controller
                     . '</div>';
 
                 $institutionName = $institution->institution_name;
+                $ratingCell = \App\Models\backend\MrRating::columnHtmlFor((int) $institution->id, $ratingMap);
 
                 return [
                     (int) $institution->id,
@@ -481,6 +488,7 @@ class InstitutionController extends Controller
                     e($institution->district_name ?: '-'),
                     e($institution->division_name ?: '-'),
                     e($institution->address ? \Illuminate\Support\Str::limit($institution->address, 50) : '-'),
+                    $ratingCell,
                     $status,
                     $actions,
                 ];

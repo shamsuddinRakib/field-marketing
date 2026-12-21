@@ -17,34 +17,42 @@
         table-layout: fixed !important;
         border-collapse: collapse !important;
     }
+
     #specimenItemsTable thead th {
         vertical-align: middle !important;
         padding: 8px 6px !important;
         font-size: 13px !important;
         font-weight: 600 !important;
     }
+
     #specimenItemsTable tbody tr {
         vertical-align: middle !important;
     }
+
     #specimenItemsTable tbody td {
         vertical-align: middle !important;
         padding: 6px 6px !important;
         line-height: 1 !important;
     }
+
     #specimenItemsTable .col-qty {
         width: 120px !important;
     }
+
     #specimenItemsTable .col-action {
         width: 54px !important;
     }
+
     @media (max-width: 575.98px) {
         #specimenItemsTable .col-qty {
             width: 88px !important;
         }
+
         #specimenItemsTable .col-action {
             width: 48px !important;
         }
     }
+
     #specimenItemsTable select.specimen-product,
     #specimenItemsTable .specimen-qty {
         display: block !important;
@@ -62,6 +70,7 @@
         background-color: #fff !important;
         vertical-align: middle !important;
     }
+
     #specimenItemsTable .select2-container {
         width: 100% !important;
         margin: 0 !important;
@@ -71,15 +80,18 @@
         line-height: 1 !important;
         vertical-align: middle !important;
     }
+
     #specimenItemsTable .select2-container .selection {
         display: block !important;
         width: 100% !important;
         height: auto !important;
         line-height: 1 !important;
     }
+
     #specimenItemsTable .select2-container .dropdown-wrapper {
         display: none !important;
     }
+
     #specimenItemsTable .select2-container--default .select2-selection--single {
         height: 38px !important;
         min-height: 38px !important;
@@ -94,6 +106,7 @@
         box-sizing: border-box !important;
         position: relative !important;
     }
+
     #specimenItemsTable .select2-container--default .select2-selection--single .select2-selection__rendered {
         display: block !important;
         width: 100% !important;
@@ -107,14 +120,17 @@
         overflow: hidden !important;
         text-overflow: ellipsis !important;
     }
+
     #specimenItemsTable .select2-selection__placeholder {
         display: inline !important;
     }
+
     #specimenItemsTable .select2-container--open .select2-selection--single,
     #specimenItemsTable .specimen-qty:focus {
         border-color: var(--primary-600, #487fff) !important;
         outline: 0 !important;
     }
+
     #specimenItemsTable .select2-container--default .select2-selection--single .select2-selection__clear {
         height: 36px !important;
         line-height: 36px !important;
@@ -125,6 +141,7 @@
         align-items: center !important;
         font-size: 16px !important;
     }
+
     #specimenItemsTable .select2-container--default .select2-selection--single .select2-selection__arrow {
         position: absolute !important;
         height: 36px !important;
@@ -132,6 +149,7 @@
         right: 6px !important;
         width: 20px !important;
     }
+
     #specimenItemsTable .btnRemoveRow {
         width: 38px !important;
         min-width: 38px !important;
@@ -156,7 +174,8 @@
 {{-- MODAL BODY --}}
 <div class="modal-body px-24 py-16">
 
-    <form id="assignSpecimenCreateForm" action="{{ route('assign-specimen.store') }}" method="POST" data-ajax="true">
+    <form id="assignSpecimenCreateForm" action="{{ route('assign-specimen.store') }}" method="POST"
+        enctype="multipart/form-data" data-ajax="true">
 
         @csrf
 
@@ -176,13 +195,17 @@
                         <label class="form-label text-sm mb-8">Marketing Representative <span
                                 class="text-danger">*</span></label>
                         @php
-                            $userRep = auth()->user()->representative ?? \App\Models\backend\MarketingRepresentative::where('user_id', auth()->id())->first();
+                            $userRep =
+                                auth()->user()->representative ??
+                                \App\Models\backend\MarketingRepresentative::where('user_id', auth()->id())->first();
                         @endphp
                         <select class="form-control form-control-sm js-s2-ajax" name="user_id" id="specimenRepSelect"
                             data-url="{{ route('marketing-representative.marketing-representatives.select2') }}"
                             data-placeholder="Select Representative" required>
                             @if ($userRep)
-                                <option value="{{ $userRep->user_id ?? auth()->id() }}" selected>{{ $userRep->user?->name ?? auth()->user()->name }} ({{ $userRep->employee_id }})</option>
+                                <option value="{{ $userRep->user_id ?? auth()->id() }}" selected>
+                                    {{ $userRep->user?->name ?? auth()->user()->name }} ({{ $userRep->employee_id }})
+                                </option>
                             @endif
                         </select>
                     </div>
@@ -220,13 +243,15 @@
                             <div class="col-md-4 mb-12">
                                 <label class="form-label text-sm mb-8">District</label>
                                 <input type="text" id="specimenDistrictDisplay"
-                                    class="form-control form-control-sm radius-8 bg-light" placeholder="District" readonly>
+                                    class="form-control form-control-sm radius-8 bg-light" placeholder="District"
+                                    readonly>
                             </div>
 
                             <div class="col-md-4 mb-12">
                                 <label class="form-label text-sm mb-8">Division</label>
                                 <input type="text" id="specimenDivisionDisplay"
-                                    class="form-control form-control-sm radius-8 bg-light" placeholder="Division" readonly>
+                                    class="form-control form-control-sm radius-8 bg-light" placeholder="Division"
+                                    readonly>
                             </div>
 
                             {{-- Row 2: Institution & Teacher/Phone --}}
@@ -238,10 +263,10 @@
                             </div>
 
                             <div class="col-md-6 mb-12">
-                                <label class="form-label text-sm mb-8">Search / Select Teacher <span class="text-danger">*</span></label>
+                                <label class="form-label text-sm mb-8">Search / Select Teacher <span
+                                        class="text-danger">*</span></label>
                                 <select class="form-control form-control-sm" name="teacher_id"
-                                    id="specimenTeacherPhoneSelect"
-                                    data-placeholder="Search by Phone or Name">
+                                    id="specimenTeacherPhoneSelect" data-placeholder="Search by Phone or Name">
                                 </select>
                             </div>
 
@@ -249,14 +274,15 @@
                             <div class="col-md-4 mb-12">
                                 <label class="form-label text-sm mb-8">Teacher Name</label>
                                 <input type="text" id="specimenTeacherName"
-                                    class="form-control form-control-sm radius-8 bg-light" placeholder="Teacher Name" readonly>
+                                    class="form-control form-control-sm radius-8 bg-light" placeholder="Teacher Name"
+                                    readonly>
                             </div>
 
                             <div class="col-md-4 mb-12">
                                 <label class="form-label text-sm mb-8">Institution Name</label>
                                 <input type="text" id="specimenInstitutionName"
-                                    class="form-control form-control-sm radius-8 bg-light" placeholder="Institution Name"
-                                    readonly>
+                                    class="form-control form-control-sm radius-8 bg-light"
+                                    placeholder="Institution Name" readonly>
                             </div>
 
                             <div class="col-md-4 mb-12">
@@ -274,17 +300,28 @@
                             {{-- Row 4: Address --}}
                             <div class="col-12 mb-12">
                                 <label class="form-label text-sm mb-8">Address</label>
-                                <input type="text" name="address" id="specimenAddress" class="form-control form-control-sm radius-8"
-                                    placeholder="Address">
+                                <input type="text" name="address" id="specimenAddress"
+                                    class="form-control form-control-sm radius-8" placeholder="Address">
                             </div>
                         </div>
                     </div>
 
-                    <div class="col-md-12">
+                    <div class="col-md-6">
                         <label class="form-label text-sm">Note</label>
                         <input type="text" name="note" class="form-control form-control-sm radius-8"
                             placeholder="Optional note">
                     </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-sm">Attachment <span class="text-danger d-none"
+                                id="specimenAttachmentReqStar">*</span></label>
+                        <input type="file" name="attachment" id="specimenAttachmentInput"
+                            class="form-control form-control-sm radius-8 p-1"
+                            accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt">
+                        <small class="text-danger d-none mt-1" id="specimenAttachmentReqHint">Attachment is required
+                            for Library.</small>
+                        <div class="invalid-feedback d-block attachment-error" style="display:none"></div>
+                    </div>
+
                 </div>
 
             </div>
@@ -298,8 +335,7 @@
                     <div class="col-md-6 mb-12">
                         <label class="form-label text-sm mb-8">Category <span class="text-danger">*</span></label>
                         <select id="specimenCategorySelect" class="form-control form-control-sm js-s2-ajax"
-                            data-url="{{ route('category.cat.select2') }}"
-                            data-placeholder="Select Category">
+                            data-url="{{ route('category.cat.select2') }}" data-placeholder="Select Category">
                         </select>
                     </div>
 
@@ -318,7 +354,8 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-12">
                     <h6 class="mb-0 fw-semibold">Products</h6>
-                    <span class="text-xs text-muted" id="specimenSelectionHint">Please select a Category and Subcategory above to enable products</span>
+                    <span class="text-xs text-muted" id="specimenSelectionHint">Please select a Category and
+                        Subcategory above to enable products</span>
                 </div>
 
                 <div class="table-responsive">
@@ -335,23 +372,24 @@
                                 <td>
                                     <select name="items[0][product_id]"
                                         class="form-control form-control-sm specimen-product"
-                                        data-placeholder="Select Product"
-                                        disabled required></select>
+                                        data-placeholder="Select Product" disabled required></select>
                                 </td>
                                 <td>
                                     <input type="number" step="1" min="1" value="1"
-                                        name="items[0][quantity]" class="form-control form-control-sm text-end specimen-qty"
-                                        required>
+                                        name="items[0][quantity]"
+                                        class="form-control form-control-sm text-end specimen-qty" required>
                                 </td>
                                 <td class="text-center">
-                                    <button type="button" class="btn btn-sm btn-outline-danger btnRemoveRow">✕</button>
+                                    <button type="button"
+                                        class="btn btn-sm btn-outline-danger btnRemoveRow">✕</button>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
                 <div class="d-flex justify-content-end mt-12">
-                    <button type="button" id="btnAddSpecimenItem" class="btn btn-sm btn-outline-primary" disabled>+ Add Item</button>
+                    <button type="button" id="btnAddSpecimenItem" class="btn btn-sm btn-outline-primary" disabled>+
+                        Add Item</button>
                 </div>
             </div>
         </div>
@@ -422,7 +460,8 @@
 
             if (lower.includes('college') || lower.includes('কলেজ')) {
                 $type.val('college');
-            } else if (lower.includes('school') || lower.includes('স্কুল') || lower.includes('বিদ্যালয়') || lower.includes('মাদ্রাসা') || lower.includes('madrasah')) {
+            } else if (lower.includes('school') || lower.includes('স্কুল') || lower.includes('বিদ্যালয়') || lower
+                .includes('মাদ্রাসা') || lower.includes('madrasah')) {
                 $type.val('school');
             } else if (lower.includes('coaching') || lower.includes('কোচিং')) {
                 $type.val('coaching');
@@ -505,7 +544,8 @@
                 data: function(params) {
                     return {
                         q: params.term || '',
-                        upazila_id: $('#specimenHiddenUpazilaId').val() || $('#specimenUpazilaSelect').val() || ''
+                        upazila_id: $('#specimenHiddenUpazilaId').val() || $('#specimenUpazilaSelect')
+                            .val() || ''
                     };
                 },
                 processResults: data => data
@@ -554,7 +594,8 @@
                 data: function(params) {
                     return {
                         q: params.term || '',
-                        upazila_id: $('#specimenHiddenUpazilaId').val() || $('#specimenUpazilaSelect').val() || '',
+                        upazila_id: $('#specimenHiddenUpazilaId').val() || $('#specimenUpazilaSelect')
+                            .val() || '',
                         institution_id: $('#specimenInstitutionSelect').val() || ''
                     };
                 },
@@ -638,15 +679,17 @@
                     url: subcategoryUrl,
                     dataType: 'json',
                     delay: 250,
-                    data: function (params) {
+                    data: function(params) {
                         return {
                             q: params.term || '',
                             category_id: $categorySelect.val(),
                             type: $categorySelect.val()
                         };
                     },
-                    processResults: function (data) {
-                        return { results: Array.isArray(data?.results) ? data.results : [] };
+                    processResults: function(data) {
+                        return {
+                            results: Array.isArray(data?.results) ? data.results : []
+                        };
                     }
                 }
             });
@@ -673,15 +716,17 @@
                     url: productUrl,
                     dataType: 'json',
                     delay: 250,
-                    data: function (params) {
+                    data: function(params) {
                         return {
                             q: params.term || '',
                             category_id: $categorySelect.val(),
                             subcategory_id: $subcategorySelect.val()
                         };
                     },
-                    processResults: function (data) {
-                        return { results: Array.isArray(data?.results) ? data.results : [] };
+                    processResults: function(data) {
+                        return {
+                            results: Array.isArray(data?.results) ? data.results : []
+                        };
                     }
                 }
             });
@@ -691,14 +736,16 @@
             const hasSubcategory = !!$subcategorySelect.val();
             if (hasSubcategory) {
                 $btnAddItem.prop('disabled', false);
-                $hint.text('Showing products for selected subcategory').removeClass('text-muted').addClass('text-success');
-                $table.find('.specimen-product').each(function () {
+                $hint.text('Showing products for selected subcategory').removeClass('text-muted').addClass(
+                    'text-success');
+                $table.find('.specimen-product').each(function() {
                     initProductSelect2($(this));
                 });
             } else {
                 $btnAddItem.prop('disabled', true);
-                $hint.text('Please select a Category and Subcategory above to enable products').removeClass('text-success').addClass('text-muted');
-                $table.find('.specimen-product').each(function () {
+                $hint.text('Please select a Category and Subcategory above to enable products').removeClass(
+                    'text-success').addClass('text-muted');
+                $table.find('.specimen-product').each(function() {
                     if ($(this).hasClass('select2-hidden-accessible')) {
                         $(this).select2('destroy');
                     }
@@ -708,7 +755,7 @@
         }
 
         // On Category change -> reset Subcategory & Products
-        $categorySelect.on('change', function () {
+        $categorySelect.on('change', function() {
             const catId = $(this).val();
 
             if ($subcategorySelect.hasClass('select2-hidden-accessible')) {
@@ -734,7 +781,7 @@
         });
 
         // On Subcategory change -> reload product selects
-        $subcategorySelect.on('change', function () {
+        $subcategorySelect.on('change', function() {
             $table.find('tr:gt(0)').remove();
             const $firstRowProduct = $table.find('tr:first .specimen-product');
             if ($firstRowProduct.hasClass('select2-hidden-accessible')) {
@@ -748,7 +795,7 @@
         });
 
         // Add Item row
-        $('#btnAddSpecimenItem').on('click', function () {
+        $('#btnAddSpecimenItem').on('click', function() {
             if (!$subcategorySelect.val()) {
                 if (window.Swal) {
                     Swal.fire({
@@ -784,7 +831,7 @@
             calculateTotal();
         });
 
-        $table.on('click', '.btnRemoveRow', function () {
+        $table.on('click', '.btnRemoveRow', function() {
             if ($table.find('tr').length === 1) {
                 const $firstRowProduct = $table.find('tr:first .specimen-product');
                 $firstRowProduct.val(null).trigger('change');
@@ -795,13 +842,13 @@
             calculateTotal();
         });
 
-        $table.on('input', '.specimen-qty', function () {
+        $table.on('input', '.specimen-qty', function() {
             calculateTotal();
         });
 
         function calculateTotal() {
             let total = 0;
-            $('.specimen-qty').each(function () {
+            $('.specimen-qty').each(function() {
                 total += parseInt($(this).val() || 0, 10);
             });
             $('#specimenTotalText').text(total);
@@ -812,5 +859,19 @@
         if (window.S2 && typeof window.S2.auto === 'function') {
             window.S2.auto($modal.length ? $modal : undefined);
         }
+    })();
+</script>
+
+<script>
+    (function() {
+        function syncSpecimenAttachmentRequired() {
+            const isLib = $('#specimenCustomerType').val() === 'library';
+            $('#specimenAttachmentReqStar').toggleClass('d-none', !isLib);
+            $('#specimenAttachmentReqHint').toggleClass('d-none', !isLib).toggleClass('d-block', isLib);
+            $('#specimenAttachmentInput').prop('required', isLib);
+        }
+        $(document).off('change.specAtt', '#specimenCustomerType').on('change.specAtt', '#specimenCustomerType',
+            syncSpecimenAttachmentRequired);
+        syncSpecimenAttachmentRequired();
     })();
 </script>

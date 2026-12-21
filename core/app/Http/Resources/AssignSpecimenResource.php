@@ -43,6 +43,8 @@ class AssignSpecimenResource extends JsonResource
             'library_id'       => $this->library_id ? (int) $this->library_id : null,
             'institution_id'   => isset($this->institution_id) && $this->institution_id ? (int) $this->institution_id : null,
             'assign_inst_type' => $this->assign_inst_type,
+            'attachment'       => !empty($this->attachment) ? asset($this->attachment) : null,
+            'attachment_path'  => $this->attachment ?? null,
             'category_id'      => $firstItemProduct?->category_id ? (int) $firstItemProduct->category_id : null,
             'subcategory_id'   => $firstItemProduct?->subcategory_id ? (int) $firstItemProduct->subcategory_id : null,
             'total_quantity'   => $totalQuantity,

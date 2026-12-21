@@ -1,10 +1,10 @@
-{{-- ================= MODAL HEADER ================= --}}
+{{-- MODAL HEADER --}}
 <div class="modal-header py-16 px-24">
     <h5 class="modal-title fw-semibold">Assignment #{{ $assignSpecimen->id }} Details</h5>
     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
 </div>
 
-{{-- ================= MODAL BODY ================= --}}
+{{-- MODAL BODY --}}
 <div class="modal-body px-24 py-16">
 
     @php
@@ -16,7 +16,7 @@
                 : '—');
     @endphp
 
-    {{-- ================= SUMMARY ================= --}}
+    {{-- SUMMARY --}}
     <div class="card mb-16">
         <div class="card-body">
             <div class="row g-3">
@@ -107,6 +107,18 @@
                     <span>{{ $assignSpecimen->note ?? '—' }}</span>
                 </div>
                 <div class="col-md-6">
+                    <small class="text-muted d-block">Attachment</small>
+                    @if (!empty($assignSpecimen->attachment))
+                        <a href="{{ asset($assignSpecimen->attachment) }}" target="_blank"
+                            class="d-inline-flex align-items-center gap-1 text-primary text-decoration-none">
+                            <iconify-icon icon="mdi:file-download-outline"></iconify-icon>
+                            <span>View Attachment</span>
+                        </a>
+                    @else
+                        <span>—</span>
+                    @endif
+                </div>
+                <div class="col-md-6">
                     <small class="text-muted d-block">Visit Date</small>
                     <span>{{ $assignSpecimen->visit_date ? \Illuminate\Support\Carbon::parse($assignSpecimen->visit_date)->format('d M Y') : ($assignSpecimen->created_at?->format('d M Y') ?? '—') }}</span>
                 </div>
@@ -124,7 +136,7 @@
         </div>
     </div>
 
-    {{-- ================= ITEMS ================= --}}
+    {{-- ITEMS --}}
     @if ($assignSpecimen->isVisitOnly() && $assignSpecimen->items->isEmpty())
         <div class="alert alert-light border text-muted text-sm mb-0">
             <strong>Visit Only (No Product):</strong> Representative visited for meeting / discussion without assigning any specimen products.

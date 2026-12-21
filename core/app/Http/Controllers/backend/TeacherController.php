@@ -607,7 +607,13 @@ class TeacherController extends Controller
         }
         $query->orderBy($orderBy, $orderDirection);
 
-        $data = $query->skip($start)->take($length)->get()->map(function ($teacher) {
+        $rows = $query->skip($start)->take($length)->get();
+        $ratingMap = \App\Models\backend\MrRating::summaryMapFor(
+            \App\Models\backend\MrRating::TYPE_TEACHER,
+            $rows->pluck('id')->all()
+        );
+
+        $data = $rows->map(function ($teacher) use ($ratingMap) {
             $status = $teacher->status
                 ? '<span class="bg-success-focus text-success-600 border border-success-main px-12 py-4 radius-4 fw-medium text-sm">Active</span>'
                 : '<span class="bg-danger-focus text-danger-600 border border-danger-main px-12 py-4 radius-4 fw-medium text-sm">Inactive</span>';
@@ -626,6 +632,7 @@ class TeacherController extends Controller
 
             $teacherName = $teacher->teacher_name;
             $institutionName = Str::limit($teacher->institution_name ?: $teacher->inst_name ?: $teacher->inst_name2, 20, '...');
+            $ratingCell = \App\Models\backend\MrRating::columnHtmlFor((int) $teacher->id, $ratingMap);
 
             return [
                 (int) $teacher->id,
@@ -640,6 +647,7 @@ class TeacherController extends Controller
                 e($teacher->display_district ?: '-'),
                 e($teacher->display_division ?: '-'),
                 e($teacher->display_address ?: '-'),
+                $ratingCell,
                 $status,
                 $actions,
             ];

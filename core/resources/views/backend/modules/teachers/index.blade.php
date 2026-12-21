@@ -143,6 +143,7 @@
                         <th>District</th>
                         <th>Division</th>
                         <th>Address</th>
+                        <th>Rating</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
