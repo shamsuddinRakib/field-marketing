@@ -228,7 +228,8 @@ class AssignSpecimenController extends Controller
             'latitude'           => ['nullable', 'numeric'],
             'longitude'          => ['nullable', 'numeric'],
             'note'               => ['nullable', 'string', 'max:255'],
-            'attachment'         => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
+            // 'attachment'      => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
+            'attachment'         => ['required', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
             'items'              => $itemsRules,
             'items.*.product_id' => ['required_with:items', 'integer', 'exists:products,id'],
             'items.*.quantity'   => ['required_with:items', 'integer', 'min:1'],
@@ -265,15 +266,15 @@ class AssignSpecimenController extends Controller
             return $this->recipientError('Exactly one recipient is required: existing ID (teacher_id, library_id, institution_id) or new customer details (new_teacher, new_library, new_institution).');
         }
 
-        if ($hasLibrary && !$request->hasFile('attachment')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Attachment is required when recipient type is library.',
-                'errors'  => [
-                    'attachment' => ['Attachment is required when recipient type is library.'],
-                ],
-            ], 422);
-        }
+        // if ($hasLibrary && !$request->hasFile('attachment')) {
+        //     return response()->json([
+        //         'success' => false,
+        //         'message' => 'Attachment is required when recipient type is library.',
+        //         'errors'  => [
+        //             'attachment' => ['Attachment is required when recipient type is library.'],
+        //         ],
+        //     ], 422);
+        // }
 
         if ($territoryError = $this->validateTerritoryAccess($data, $mr)) {
             return $territoryError;
@@ -530,7 +531,8 @@ class AssignSpecimenController extends Controller
             'latitude'           => ['nullable', 'numeric'],
             'longitude'          => ['nullable', 'numeric'],
             'note'               => ['nullable', 'string', 'max:255'],
-            'attachment'         => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
+            // 'attachment'      => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
+            'attachment'         => [!empty($specimen->attachment) ? 'nullable' : 'required', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
             'items'              => $itemsRules,
             'items.*.product_id' => ['required_with:items', 'integer', 'exists:products,id'],
             'items.*.quantity'   => ['required_with:items', 'integer', 'min:1'],
@@ -628,15 +630,15 @@ class AssignSpecimenController extends Controller
             }
         }
 
-        if ($libraryId && !$request->hasFile('attachment') && empty($specimen->attachment)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Attachment is required when recipient type is library.',
-                'errors'  => [
-                    'attachment' => ['Attachment is required when recipient type is library.'],
-                ],
-            ], 422);
-        }
+        // if ($libraryId && !$request->hasFile('attachment') && empty($specimen->attachment)) {
+        //     return response()->json([
+        //         'success' => false,
+        //         'message' => 'Attachment is required when recipient type is library.',
+        //         'errors'  => [
+        //             'attachment' => ['Attachment is required when recipient type is library.'],
+        //         ],
+        //     ], 422);
+        // }
 
         // Verify MR has sufficient stock in hand
         $userId = auth()->id();

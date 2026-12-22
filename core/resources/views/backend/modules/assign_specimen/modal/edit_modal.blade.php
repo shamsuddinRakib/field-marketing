@@ -370,14 +370,13 @@
                             value="{{ $assignSpecimen->note }}" placeholder="Optional note">
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label text-sm">Attachment <span class="text-danger d-none"
+                        <label class="form-label text-sm">Attachment <span class="text-danger"
                                 id="specimenAttachmentReqStar">*</span></label>
                         <input type="file" name="attachment" id="specimenAttachmentInput"
                             data-has-existing="{{ !empty($assignSpecimen->attachment) ? '1' : '0' }}"
                             class="form-control form-control-sm radius-8 p-1"
-                            accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt">
-                        <small class="text-danger d-none mt-1" id="specimenAttachmentReqHint">Attachment is required
-                            for Library.</small>
+                            accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                            {{ empty($assignSpecimen->attachment) ? 'required' : '' }}>
                         <div class="invalid-feedback d-block attachment-error" style="display:none"></div>
                         @if (!empty($assignSpecimen->attachment))
                             <small class="d-block mt-1 text-muted">
@@ -753,7 +752,7 @@
             $('#specimenHiddenDivisionId').val('');
         });
 
-        // ================= CASCADING CATEGORY -> SUBCATEGORY -> PRODUCT =================
+        // CASCADING CATEGORY -> SUBCATEGORY -> PRODUCT 
         const $categorySelect = $('#specimenCategorySelect');
         const $subcategorySelect = $('#specimenSubcategorySelect');
         const $btnAddItem = $('#btnAddSpecimenItem');
@@ -977,17 +976,9 @@
 
 <script>
     (function() {
-        function syncSpecimenAttachmentRequired() {
-            const isLib = $('#specimenCustomerType').val() === 'library';
-            const $inp = $('#specimenAttachmentInput');
-            const hasExisting = $inp.attr('data-has-existing') === '1';
-            $('#specimenAttachmentReqStar').toggleClass('d-none', !isLib);
-            $('#specimenAttachmentReqHint').toggleClass('d-none', !(isLib && !hasExisting)).toggleClass('d-block',
-                isLib && !hasExisting);
-            $inp.prop('required', isLib && !hasExisting);
-        }
-        $(document).off('change.specAtt', '#specimenCustomerType').on('change.specAtt', '#specimenCustomerType',
-            syncSpecimenAttachmentRequired);
-        syncSpecimenAttachmentRequired();
+        const $inp = $('#specimenAttachmentInput');
+        const hasExisting = $inp.attr('data-has-existing') === '1';
+        $('#specimenAttachmentReqStar').removeClass('d-none');
+        $inp.prop('required', !hasExisting);
     })();
 </script>

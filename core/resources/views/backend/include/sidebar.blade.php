@@ -141,6 +141,17 @@
 
                 {{-- Submenu items --}}
                 <ul class="sidebar-submenu">
+
+                    @perm('cost-per-result.index')
+                        <li class="{{ Route::is('cost-per-result.*') ? 'active' : '' }}">
+                            <a class="{{ Route::is('cost-per-result.index') ? 'active' : '' }}"
+                                href="{{ route('cost-per-result.index') }}">
+                                <iconify-icon icon="mdi:cash-usd" class="menu-icon"></iconify-icon>
+                                <span>Cost Per Result</span>
+                            </a>
+                        </li>
+                    @endperm
+                    
                     <li class="{{ Route::is('report.sale-amounts.*') ? 'active' : '' }}">
                         <a href="{{ route('report.sale-amounts.index') }}">
                             <iconify-icon icon="solar:wallet-money-outline" class="menu-icon"></iconify-icon>
@@ -171,15 +182,7 @@
                         </li>
                     @endperm
 
-                    @perm('cost-per-result.index')
-                        <li class="{{ Route::is('cost-per-result.*') ? 'active' : '' }}">
-                            <a class="{{ Route::is('cost-per-result.index') ? 'active' : '' }}"
-                                href="{{ route('cost-per-result.index') }}">
-                                <iconify-icon icon="mdi:cash-usd" class="menu-icon"></iconify-icon>
-                                <span>Cost Per Result</span>
-                            </a>
-                        </li>
-                    @endperm
+
 
                     <li class="{{ Route::is('report.leaderboard.*') ? 'active' : '' }}">
                         <a class="{{ Route::is('report.leaderboard.index') ? 'active' : '' }}"
@@ -385,7 +388,7 @@
                 'locations.map',
                 'product-distribution.index',
                 'assign-specimen.index'
-                ])
+            ])
 
                 <li class="sidebar-menu-group-title">Representative Management</li>
 

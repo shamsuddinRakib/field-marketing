@@ -272,14 +272,16 @@
                             value="{{ $assignSpecimen->note }}" placeholder="Optional note">
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label text-sm mb-8">Attachment <span class="text-danger d-none"
+                        <label class="form-label text-sm mb-8">Attachment <span class="text-danger"
                                 id="specimenAttachmentReqStar">*</span></label>
                         <input type="file" name="attachment" id="specimenAttachmentInput"
                             data-has-existing="{{ !empty($assignSpecimen->attachment) ? '1' : '0' }}"
                             class="form-control form-control-sm radius-8 p-1"
-                            accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt">
-                        <small class="text-danger d-none mt-1" id="specimenAttachmentReqHint">Attachment is required for
-                            Library.</small>
+                            accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                            {{ empty($assignSpecimen->attachment) ? 'required' : '' }}>
+                        @error('attachment')
+                            <div class="text-danger text-xs mt-1">{{ $message }}</div>
+                        @enderror
                         @if (!empty($assignSpecimen->attachment))
                             <small class="d-block mt-1 text-muted">
                                 Current file: <a href="{{ asset($assignSpecimen->attachment) }}" target="_blank"
@@ -577,23 +579,11 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            const sel = document.getElementById('specimenCustomerType');
             const star = document.getElementById('specimenAttachmentReqStar');
-            const hint = document.getElementById('specimenAttachmentReqHint');
             const inp = document.getElementById('specimenAttachmentInput');
-
-            function sync() {
-                const isLib = sel && sel.value === 'library';
-                const hasExisting = inp && inp.getAttribute('data-has-existing') === '1';
-                if (star) star.classList.toggle('d-none', !isLib);
-                if (hint) {
-                    hint.classList.toggle('d-none', !(isLib && !hasExisting));
-                    hint.classList.toggle('d-block', isLib && !hasExisting);
-                }
-                if (inp) inp.required = isLib && !hasExisting;
-            }
-            if (sel) sel.addEventListener('change', sync);
-            sync();
+            const hasExisting = inp && inp.getAttribute('data-has-existing') === '1';
+            if (star) star.classList.remove('d-none');
+            if (inp) inp.required = !hasExisting;
         });
     </script>
 @endsection

@@ -312,13 +312,11 @@
                             placeholder="Optional note">
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label text-sm">Attachment <span class="text-danger d-none"
+                        <label class="form-label text-sm">Attachment <span class="text-danger"
                                 id="specimenAttachmentReqStar">*</span></label>
                         <input type="file" name="attachment" id="specimenAttachmentInput"
                             class="form-control form-control-sm radius-8 p-1"
-                            accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt">
-                        <small class="text-danger d-none mt-1" id="specimenAttachmentReqHint">Attachment is required
-                            for Library.</small>
+                            accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" required>
                         <div class="invalid-feedback d-block attachment-error" style="display:none"></div>
                     </div>
 
@@ -864,14 +862,7 @@
 
 <script>
     (function() {
-        function syncSpecimenAttachmentRequired() {
-            const isLib = $('#specimenCustomerType').val() === 'library';
-            $('#specimenAttachmentReqStar').toggleClass('d-none', !isLib);
-            $('#specimenAttachmentReqHint').toggleClass('d-none', !isLib).toggleClass('d-block', isLib);
-            $('#specimenAttachmentInput').prop('required', isLib);
-        }
-        $(document).off('change.specAtt', '#specimenCustomerType').on('change.specAtt', '#specimenCustomerType',
-            syncSpecimenAttachmentRequired);
-        syncSpecimenAttachmentRequired();
+        $('#specimenAttachmentReqStar').removeClass('d-none');
+        $('#specimenAttachmentInput').prop('required', true);
     })();
 </script>

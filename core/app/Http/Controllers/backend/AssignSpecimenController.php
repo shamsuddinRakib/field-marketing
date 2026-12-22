@@ -32,7 +32,7 @@ class AssignSpecimenController extends Controller
         $searchVal = trim($request->input('search.value', ''));
 
         $base = AssignSpecimen::query()
-            ->select(['id', 'user_id', 'teacher_id', 'library_id', 'assign_inst_type', 'upazila_id', 'district_id', 'division_id', 'address', 'visit_type', 'visit_date', 'latitude', 'longitude', 'note', 'status', 'created_at'])
+            ->select(['id', 'user_id', 'teacher_id', 'library_id', 'assign_inst_type', 'upazila_id', 'district_id', 'division_id', 'address', 'visit_type', 'visit_date', 'latitude', 'longitude', 'note', 'attachment', 'status', 'created_at'])
             ->with([
                 'user:id,name,phone',
                 'upazila',
@@ -244,12 +244,13 @@ class AssignSpecimenController extends Controller
             'latitude'            => ['nullable', 'numeric'],
             'longitude'           => ['nullable', 'numeric'],
             'note'                => ['nullable', 'string', 'max:255'],
-            'attachment'          => ['nullable', 'required_if:customer_type,library', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
+            // 'attachment'       => ['nullable', 'required_if:customer_type,library', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
+            'attachment'          => ['required', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
             'items'               => $itemsRules,
             'items.*.product_id'  => ['required_with:items', 'integer', 'exists:products,id'],
             'items.*.quantity'    => ['required_with:items', 'integer', 'min:1'],
-        ], [
-            'attachment.required_if' => 'Attachment is required when recipient type is library.',
+        // ], [
+        //     'attachment.required_if' => 'Attachment is required when recipient type is library.',
         ]);
 
         $data = $this->validateAndResolveLibraryLocation($data);
@@ -440,12 +441,13 @@ class AssignSpecimenController extends Controller
             'latitude'            => ['nullable', 'numeric'],
             'longitude'           => ['nullable', 'numeric'],
             'note'                => ['nullable', 'string', 'max:255'],
-            'attachment'          => [$assignSpecimen->attachment ? 'nullable' : 'required_if:customer_type,library', 'nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
+            // 'attachment'       => [$assignSpecimen->attachment ? 'nullable' : 'required_if:customer_type,library', 'nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
+            'attachment'          => [$assignSpecimen->attachment ? 'nullable' : 'required', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
             'items'               => $itemsRules,
             'items.*.product_id'  => ['required_with:items', 'integer', 'exists:products,id'],
             'items.*.quantity'    => ['required_with:items', 'integer', 'min:1'],
-        ], [
-            'attachment.required_if' => 'Attachment is required when recipient type is library.',
+        // ], [
+        //     'attachment.required_if' => 'Attachment is required when recipient type is library.',
         ]);
 
         $data = $this->validateAndResolveLibraryLocation($data);

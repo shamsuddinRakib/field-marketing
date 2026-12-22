@@ -39,6 +39,16 @@
         enctype="multipart/form-data">
         @csrf
 
+        @if ($errors->any())
+            <div class="alert alert-danger mb-16">
+                <ul class="mb-0 ps-3">
+                    @foreach ($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         {{-- 1. ASSIGNMENT INFORMATION --}}
         <div class="card mb-16">
             <div class="card-body">
@@ -216,13 +226,14 @@
                             placeholder="Optional note">
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label text-sm mb-8">Attachment <span class="text-danger d-none"
+                        <label class="form-label text-sm mb-8">Attachment <span class="text-danger"
                                 id="specimenAttachmentReqStar">*</span></label>
                         <input type="file" name="attachment" id="specimenAttachmentInput"
                             class="form-control form-control-sm radius-8 p-1"
-                            accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt">
-                        <small class="text-danger d-none mt-1" id="specimenAttachmentReqHint">Attachment is required for
-                            Library.</small>
+                            accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" required>
+                        @error('attachment')
+                            <div class="text-danger text-xs mt-1">{{ $message }}</div>
+                        @enderror
                     </div>
 
 
@@ -516,22 +527,10 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            const sel = document.getElementById('specimenCustomerType');
             const star = document.getElementById('specimenAttachmentReqStar');
-            const hint = document.getElementById('specimenAttachmentReqHint');
             const inp = document.getElementById('specimenAttachmentInput');
-
-            function sync() {
-                const isLib = sel && sel.value === 'library';
-                if (star) star.classList.toggle('d-none', !isLib);
-                if (hint) {
-                    hint.classList.toggle('d-none', !isLib);
-                    hint.classList.toggle('d-block', isLib);
-                }
-                if (inp) inp.required = isLib;
-            }
-            if (sel) sel.addEventListener('change', sync);
-            sync();
+            if (star) star.classList.remove('d-none');
+            if (inp) inp.required = true;
         });
     </script>
 @endsection
