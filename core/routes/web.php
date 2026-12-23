@@ -29,6 +29,7 @@ use App\Http\Controllers\backend\DistrictController;
 use App\Http\Controllers\backend\DivisionController;
 use App\Http\Controllers\backend\ExpenseCategoryController;
 use App\Http\Controllers\backend\ExpenseController;
+use App\Http\Controllers\backend\FieldMarketingReportController;
 use App\Http\Controllers\backend\FiscalYearController;
 use App\Http\Controllers\backend\JournalEntryController;
 use App\Http\Controllers\backend\LeaderboardReportController;
@@ -694,6 +695,21 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('leaderboard', [LeaderboardReportController::class, 'index'])->name('leaderboard.index');
         Route::post('leaderboard/list-ajax', [LeaderboardReportController::class, 'listAjax'])->name('leaderboard.list');
         Route::get('expenses/details/{user}', [ExpenseReportController::class, 'detailsModal'])->whereNumber('user')->name('expenses.details');
+
+        // Field Marketing Reports Hub & Reports
+        Route::get('field-marketing', [FieldMarketingReportController::class, 'index'])->name('field-marketing.index');
+        Route::get('field-marketing/monthly', [FieldMarketingReportController::class, 'monthly'])->name('field-marketing.monthly');
+        Route::post('field-marketing/monthly-ajax', [FieldMarketingReportController::class, 'monthlyAjax'])->name('field-marketing.monthly.ajax');
+        Route::get('field-marketing/quarterly', [FieldMarketingReportController::class, 'quarterly'])->name('field-marketing.quarterly');
+        Route::post('field-marketing/quarterly-ajax', [FieldMarketingReportController::class, 'quarterlyAjax'])->name('field-marketing.quarterly.ajax');
+        Route::get('field-marketing/mr-performance', [FieldMarketingReportController::class, 'mrPerformance'])->name('field-marketing.mr-performance');
+        Route::post('field-marketing/mr-performance-ajax', [FieldMarketingReportController::class, 'mrPerformanceAjax'])->name('field-marketing.mr-performance.ajax');
+        Route::get('field-marketing/category-average', [FieldMarketingReportController::class, 'categoryAverage'])->name('field-marketing.category-average');
+        Route::post('field-marketing/category-average-ajax', [FieldMarketingReportController::class, 'categoryAverageAjax'])->name('field-marketing.category-average.ajax');
+        Route::get('field-marketing/average-cpv', [FieldMarketingReportController::class, 'averageCpv'])->name('field-marketing.average-cpv');
+        Route::post('field-marketing/average-cpv-ajax', [FieldMarketingReportController::class, 'averageCpvAjax'])->name('field-marketing.average-cpv.ajax');
+        Route::get('field-marketing/division-performance', [FieldMarketingReportController::class, 'divisionPerformance'])->name('field-marketing.division-performance');
+        Route::post('field-marketing/division-performance-ajax', [FieldMarketingReportController::class, 'divisionPerformanceAjax'])->name('field-marketing.division-performance.ajax');
     });
 });
 

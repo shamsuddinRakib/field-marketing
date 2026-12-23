@@ -191,6 +191,13 @@
                             <span>Leaderboard</span>
                         </a>
                     </li>
+                    <li class="{{ Route::is('report.field-marketing.*') ? 'active' : '' }}">
+                        <a class="{{ Route::is('report.field-marketing.*') ? 'active' : '' }}"
+                            href="{{ route('report.field-marketing.index') }}">
+                            <iconify-icon icon="solar:document-text-outline" class="menu-icon"></iconify-icon>
+                            <span>Field Marketing Reports</span>
+                        </a>
+                    </li>
                 </ul>
             </li>
             {{-- Report Management module end --}}

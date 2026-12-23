@@ -28,7 +28,22 @@
         .lb-kpi-card {
             border-radius: 14px;
             border: 1px solid #e5e7eb;
+            overflow: hidden;
             transition: transform .18s ease, box-shadow .18s ease;
+        }
+
+        .lb-kpi-card .min-w-0 {
+            min-width: 0 !important;
+            flex: 1 1 auto;
+            overflow: hidden;
+        }
+
+        .lb-kpi-card .text-truncate {
+            display: block;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .lb-kpi-card:hover {
@@ -88,7 +103,8 @@
         <div>
             <h6 class="fw-semibold mb-1">Leaderboard Report</h6>
             <p class="text-sm text-secondary-light mb-0">
-                Top performing Schools, Colleges, Coaching/Batch, Libraries, and Teachers ranked by visits, specimens, or spot sales.
+                Top performing Schools, Colleges, Coaching/Batch, Libraries, and Teachers ranked by visits, specimens, or
+                spot sales.
             </p>
         </div>
         <div class="d-flex align-items-center gap-2 d-print-none">
@@ -107,10 +123,11 @@
                 @csrf
                 <input type="hidden" name="tab" id="lbTabInput" value="institutions">
                 <div class="row g-3 align-items-end">
-                    <div class="col-xl-3 col-lg-4 col-md-6">
+                    <div class="col-xl-2 col-lg-4 col-md-6">
                         <label class="form-label fw-medium mb-1">Quarter / Period</label>
                         <select id="lbPeriodSelect" name="period" class="form-select">
-                            <option value="current_quarter" selected>Current Quarter ({{ $currentYear }} Q{{ $currentQuarter }})</option>
+                            <option value="current_quarter" selected>Current Quarter ({{ $currentYear }}
+                                Q{{ $currentQuarter }})</option>
                             <option value="last_quarter">Last Quarter</option>
                             <option value="q1">Q1 (Jan – Mar)</option>
                             <option value="q2">Q2 (Apr – Jun)</option>
@@ -128,7 +145,8 @@
                         <label class="form-label fw-medium mb-1">Year</label>
                         <select id="lbYearSelect" name="year" class="form-select">
                             @foreach ($years as $yr)
-                                <option value="{{ $yr }}" @selected((int) $yr === (int) $currentYear)>{{ $yr }}</option>
+                                <option value="{{ $yr }}" @selected((int) $yr === (int) $currentYear)>{{ $yr }}
+                                </option>
                             @endforeach
                         </select>
                     </div>
@@ -185,7 +203,8 @@
                     </div>
 
                     <div class="col-xl-2 col-lg-3 col-md-6 d-flex gap-2">
-                        <button type="button" id="btnLbApply" class="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-1">
+                        <button type="button" id="btnLbApply"
+                            class="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-1">
                             <iconify-icon icon="solar:filter-outline"></iconify-icon> Apply
                         </button>
                         <button type="button" id="btnLbReset" class="btn btn-light border px-12">Reset</button>
@@ -206,7 +225,8 @@
                             <h6 class="fw-semibold mb-4 text-truncate" id="topSchoolName">—</h6>
                             <p class="text-xs text-secondary-light mb-0" id="topSchoolMeta">No data</p>
                         </div>
-                        <span class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-primary-100 text-primary-600 flex-shrink-0">
+                        <span
+                            class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-primary-100 text-primary-600 flex-shrink-0">
                             <iconify-icon icon="solar:buildings-2-bold-duotone" class="text-2xl"></iconify-icon>
                         </span>
                     </div>
@@ -223,7 +243,8 @@
                             <h6 class="fw-semibold mb-4 text-truncate" id="topCollegeName">—</h6>
                             <p class="text-xs text-secondary-light mb-0" id="topCollegeMeta">No data</p>
                         </div>
-                        <span class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-info-focus text-info-main flex-shrink-0">
+                        <span
+                            class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-info-focus text-info-main flex-shrink-0">
                             <iconify-icon icon="solar:square-academic-cap-bold-duotone" class="text-2xl"></iconify-icon>
                         </span>
                     </div>
@@ -240,7 +261,8 @@
                             <h6 class="fw-semibold mb-4 text-truncate" id="topLibraryName">—</h6>
                             <p class="text-xs text-secondary-light mb-0" id="topLibraryMeta">No data</p>
                         </div>
-                        <span class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-warning-focus text-warning-600 flex-shrink-0">
+                        <span
+                            class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-warning-focus text-warning-600 flex-shrink-0">
                             <iconify-icon icon="solar:book-bookmark-bold-duotone" class="text-2xl"></iconify-icon>
                         </span>
                     </div>
@@ -257,7 +279,8 @@
                             <h6 class="fw-semibold mb-4 text-truncate" id="topTeacherName">—</h6>
                             <p class="text-xs text-secondary-light mb-0" id="topTeacherMeta">No data</p>
                         </div>
-                        <span class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-success-100 text-success-600 flex-shrink-0">
+                        <span
+                            class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-success-100 text-success-600 flex-shrink-0">
                             <iconify-icon icon="solar:user-check-rounded-bold-duotone" class="text-2xl"></iconify-icon>
                         </span>
                     </div>
@@ -272,17 +295,20 @@
             <div class="d-flex flex-wrap align-items-center gap-3">
                 <ul class="nav lb-nav-tabs gap-2" id="leaderboardTabs" role="tablist">
                     <li class="nav-item">
-                        <button type="button" class="nav-link active d-inline-flex align-items-center gap-1" data-tab="institutions">
+                        <button type="button" class="nav-link active d-inline-flex align-items-center gap-1"
+                            data-tab="institutions">
                             <iconify-icon icon="solar:buildings-2-outline"></iconify-icon> Institutions
                         </button>
                     </li>
                     <li class="nav-item">
-                        <button type="button" class="nav-link d-inline-flex align-items-center gap-1" data-tab="libraries">
+                        <button type="button" class="nav-link d-inline-flex align-items-center gap-1"
+                            data-tab="libraries">
                             <iconify-icon icon="solar:book-2-outline"></iconify-icon> Libraries
                         </button>
                     </li>
                     <li class="nav-item">
-                        <button type="button" class="nav-link d-inline-flex align-items-center gap-1" data-tab="teachers">
+                        <button type="button" class="nav-link d-inline-flex align-items-center gap-1"
+                            data-tab="teachers">
                             <iconify-icon icon="solar:users-group-rounded-outline"></iconify-icon> Teachers
                         </button>
                     </li>
@@ -292,7 +318,13 @@
                 </span>
             </div>
 
-            <div class="d-flex align-items-center gap-2 d-print-none">
+            <div class="d-flex align-items-center gap-2 d-print-none flex-wrap">
+                <select id="lbPerPage" class="form-select form-select-sm" style="width: 90px;">
+                    <option value="10" selected>10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="all">All</option>
+                </select>
                 <input type="text" id="lbSearchInput" class="form-control form-control-sm" style="width: 210px;"
                     placeholder="Search name, location...">
                 <button type="button" id="btnLbExportCsv"
@@ -317,6 +349,12 @@
                     </tbody>
                 </table>
             </div>
+
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-16 d-print-none"
+                id="lbPaginationBar">
+                <div class="text-xs text-muted" id="lbPageInfo"></div>
+                <div class="d-flex gap-1 flex-wrap" id="lbPageButtons"></div>
+            </div>
         </div>
     </div>
 @endsection
@@ -327,6 +365,8 @@
             window.S2 && window.S2.auto && window.S2.auto();
 
             const dataUrl = "{{ route('report.leaderboard.list') }}";
+            let lbCurrentPage = 1;
+            let lbCurrentTab = 'institutions';
             const $form = $('#leaderboardFilterForm');
             const $tabInput = $('#lbTabInput');
             const $typeWrap = $('#lbTypeFilterWrap');
@@ -336,18 +376,43 @@
             let currentRows = [];
 
             const TYPE_OPTIONS = {
-                institutions: [
-                    { val: 'all', text: 'All Types' },
-                    { val: 'school', text: 'School' },
-                    { val: 'college', text: 'College' },
-                    { val: 'coaching', text: 'Coaching' },
-                    { val: 'batch', text: 'Batch' }
+                institutions: [{
+                        val: 'all',
+                        text: 'All Types'
+                    },
+                    {
+                        val: 'school',
+                        text: 'School'
+                    },
+                    {
+                        val: 'college',
+                        text: 'College'
+                    },
+                    {
+                        val: 'coaching',
+                        text: 'Coaching'
+                    },
+                    {
+                        val: 'batch',
+                        text: 'Batch'
+                    }
                 ],
-                libraries: [
-                    { val: 'all', text: 'All Types' },
-                    { val: 'wholesaler', text: 'Wholesaler' },
-                    { val: 'retailer', text: 'Retailer' },
-                    { val: 'agent', text: 'Agent' }
+                libraries: [{
+                        val: 'all',
+                        text: 'All Types'
+                    },
+                    {
+                        val: 'wholesaler',
+                        text: 'Wholesaler'
+                    },
+                    {
+                        val: 'retailer',
+                        text: 'Retailer'
+                    },
+                    {
+                        val: 'agent',
+                        text: 'Agent'
+                    }
                 ]
             };
 
@@ -453,11 +518,34 @@
                 }
 
                 if (!rows || !rows.length) {
-                    $body.html('<tr><td colspan="9" class="text-center text-muted py-24">No records found for the selected filter.</td></tr>');
+                    $body.html(
+                        '<tr><td colspan="9" class="text-center text-muted py-24">No records found for the selected filter.</td></tr>'
+                        );
+                    $('#lbPageInfo').text('');
+                    $('#lbPageButtons').html('');
                     return;
                 }
 
-                $body.html(rows.map(r => {
+                const perPageVal = $('#lbPerPage').val() || '10';
+                const perPage = perPageVal === 'all' ? Math.max(1, rows.length) : parseInt(perPageVal, 10);
+                const totalPages = Math.max(1, Math.ceil(rows.length / perPage));
+                if (lbCurrentPage > totalPages) lbCurrentPage = totalPages;
+
+                const startIdx = (lbCurrentPage - 1) * perPage;
+                const pageRows = rows.slice(startIdx, startIdx + perPage);
+
+                $('#lbPageInfo').text(
+                    `Showing ${startIdx + 1} to ${startIdx + pageRows.length} of ${rows.length} entries`
+                );
+
+                let pageBtns = '';
+                for (let p = 1; p <= totalPages; p++) {
+                    const cls = p === lbCurrentPage ? 'btn-primary' : 'btn-outline-secondary';
+                    pageBtns += `<button type="button" class="btn btn-sm ${cls} lb-page-btn" data-page="${p}">${p}</button>`;
+                }
+                $('#lbPageButtons').html(pageBtns);
+
+                $body.html(pageRows.map(r => {
                     if (tab === 'institutions') {
                         return `
                             <tr>
@@ -506,7 +594,10 @@
 
             function loadLeaderboard() {
                 const payload = $form.serializeArray();
-                payload.push({ name: 'search', value: $('#lbSearchInput').val() || '' });
+                payload.push({
+                    name: 'search',
+                    value: $('#lbSearchInput').val() || ''
+                });
 
                 $.ajax({
                     url: dataUrl,
@@ -515,12 +606,24 @@
                     success: function(res) {
                         if (!res || !res.ok) return;
                         currentRows = res.rows || [];
+                        lbCurrentTab = res.tab || 'institutions';
+                        lbCurrentPage = 1;
                         $('#lbPeriodBadge').text(res.period_label || 'All Time');
                         updateHighlights(res.highlights || {});
-                        renderTable(res.tab, currentRows);
+                        renderTable(lbCurrentTab, currentRows);
                     }
                 });
             }
+
+            $('#lbPerPage').on('change', function() {
+                lbCurrentPage = 1;
+                renderTable(lbCurrentTab, currentRows);
+            });
+
+            $(document).on('click', '.lb-page-btn', function() {
+                lbCurrentPage = parseInt($(this).data('page'), 10) || 1;
+                renderTable(lbCurrentTab, currentRows);
+            });
 
             $('#leaderboardTabs').on('click', 'button[data-tab]', function() {
                 const tab = $(this).data('tab');
@@ -560,23 +663,37 @@
             $('#btnLbExportCsv').on('click', function() {
                 if (!currentRows.length) return;
                 const tab = $tabInput.val();
-                const headers = tab === 'institutions'
-                    ? ['Rank', 'Institution', 'Type', 'Location', 'Unique Teachers', 'Total Visits', 'Specimen Copies', 'Spot Sale (BDT)', 'Last Visit']
-                    : (tab === 'libraries'
-                        ? ['Rank', 'Library', 'Type', 'Phone', 'Location', 'Total Visits', 'Specimen Copies', 'Spot Sale (BDT)', 'Last Visit']
-                        : ['Rank', 'Teacher', 'Institution', 'Phone', 'Location', 'Total Visits', 'Specimen Copies', 'Spot Sale (BDT)', 'Last Visit']);
+                const headers = tab === 'institutions' ?
+                    ['Rank', 'Institution', 'Type', 'Location', 'Unique Teachers', 'Total Visits',
+                        'Specimen Copies', 'Spot Sale (BDT)', 'Last Visit'
+                    ] :
+                    (tab === 'libraries' ?
+                        ['Rank', 'Library', 'Type', 'Phone', 'Location', 'Total Visits', 'Specimen Copies',
+                            'Spot Sale (BDT)', 'Last Visit'
+                        ] :
+                        ['Rank', 'Teacher', 'Institution', 'Phone', 'Location', 'Total Visits',
+                            'Specimen Copies', 'Spot Sale (BDT)', 'Last Visit'
+                        ]);
 
                 const csvRows = [headers.join(',')];
                 currentRows.forEach(r => {
-                    const cols = tab === 'institutions'
-                        ? [r.rank, r.name, r.sub_type, r.location, r.unique_teachers, r.total_visits, r.specimen_qty, r.spot_sale_total, r.last_visit_date]
-                        : (tab === 'libraries'
-                            ? [r.rank, r.name, r.sub_type, r.phone, r.location, r.total_visits, r.specimen_qty, r.spot_sale_total, r.last_visit_date]
-                            : [r.rank, r.name, r.institution_name, r.phone, r.location, r.total_visits, r.specimen_qty, r.spot_sale_total, r.last_visit_date]);
+                    const cols = tab === 'institutions' ?
+                        [r.rank, r.name, r.sub_type, r.location, r.unique_teachers, r.total_visits, r
+                            .specimen_qty, r.spot_sale_total, r.last_visit_date
+                        ] :
+                        (tab === 'libraries' ?
+                            [r.rank, r.name, r.sub_type, r.phone, r.location, r.total_visits, r
+                                .specimen_qty, r.spot_sale_total, r.last_visit_date
+                            ] :
+                            [r.rank, r.name, r.institution_name, r.phone, r.location, r.total_visits, r
+                                .specimen_qty, r.spot_sale_total, r.last_visit_date
+                            ]);
                     csvRows.push(cols.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
                 });
 
-                const blob = new Blob(["\uFEFF" + csvRows.join("\n")], { type: 'text/csv;charset=utf-8;' });
+                const blob = new Blob(["\uFEFF" + csvRows.join("\n")], {
+                    type: 'text/csv;charset=utf-8;'
+                });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;

@@ -27,7 +27,7 @@ class CostPerResultController extends Controller
         $endDate   = now()->toDateString();
         $types     = self::INSTITUTION_TYPES;
 
-        return view('backend.modules.report.cost_per_result', compact('startDate', 'endDate', 'types'));
+        return view('backend.modules.reports.cost_per_result.cost_per_result', compact('startDate', 'endDate', 'types'));
     }
 
     public function costPerResult(Request $request)
