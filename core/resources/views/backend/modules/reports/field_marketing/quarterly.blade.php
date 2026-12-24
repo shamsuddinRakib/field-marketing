@@ -314,10 +314,10 @@
                         $('#quarterlyPeriodBadge').text(`${curLabel} vs ${prevLabel}`);
                         $('#thCurrentQuarter').html(
                             `THIS QUARTER<div class="text-xs fw-normal text-muted">${esc(curLabel)}</div>`
-                            );
+                        );
                         $('#thPreviousQuarter').html(
                             `PREVIOUS QUARTER<div class="text-xs fw-normal text-muted">${esc(prevLabel)}</div>`
-                            );
+                        );
 
                         const cm = res.current_metrics || {};
                         $('#kpiInstTotal').text(fmt((cm.school_college || 0) + (cm.coaching_batch || 0),
@@ -362,7 +362,48 @@
             });
 
             $('#btnPrintQuarterly').on('click', function() {
-                window.print();
+                const rowsToPrint = currentRows.map(r => {
+                    const pct = Number(r.pct_change || 0).toFixed(2);
+                    const chgHtml = r.direction === 'up' ?
+                        `<span class="rp-up">&#9650; ${Math.abs(pct)} %</span>` :
+                        (r.direction === 'down' ?
+                            `<span class="rp-down">&#9660; ${Math.abs(pct)} %</span>` :
+                            '0.00 %');
+                    return [{
+                            text: r.particular,
+                            align: 'left',
+                            className: 'fw-bold'
+                        },
+                        {
+                            text: fmt(r.current, r.is_currency),
+                            align: 'center',
+                            className: 'fw-bold'
+                        },
+                        {
+                            text: fmt(r.previous, r.is_currency),
+                            align: 'center'
+                        },
+                        {
+                            html: chgHtml,
+                            align: 'center'
+                        }
+                    ];
+                });
+
+                window.ReportPrint.print({
+                    title: 'QUARTERLY TEAM PERFORMANCE',
+                    subtitle: `${curLabel} vs ${prevLabel}`,
+                    orientation: 'portrait',
+                    columns: [
+                        'PARTICULARS',
+                        `THIS QUARTER (${curLabel})`,
+                        `PREVIOUS QUARTER (${prevLabel})`,
+                        'INCREASED / DECREASED'
+                    ],
+                    rows: rowsToPrint,
+                    note: "NOTE: This is computer-generated data. Current quarter records are unique, while previous quarter records may contain repetitions or duplicates."
+
+                });
             });
 
             $('#btnExportQuarterlyCsv').on('click', function() {

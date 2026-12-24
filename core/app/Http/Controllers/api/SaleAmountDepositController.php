@@ -100,7 +100,7 @@ class SaleAmountDepositController extends Controller
             trim(($request->user()?->name ?: 'MR') . ' submitted a sale deposit of ' . number_format((float) $deposit->amount, 2) . ' BDT.'),
             'sale_deposit',
             (int) $deposit->id,
-            '/admin/sale-deposits'
+            route('sale-deposits.index')
         );
 
         return response()->json([

@@ -99,7 +99,7 @@ class FundRequestController extends Controller
             trim(($request->user()?->name ?: 'MR') . ' requested ' . number_format((float) $fundRequest->amount, 2) . ' BDT.'),
             'fund_request',
             (int) $fundRequest->id,
-            '/admin/fund-request/fund-requests'
+            route('fund-request.index')
         );
 
         return response()->json([
@@ -459,7 +459,7 @@ class FundRequestController extends Controller
                     trim(($request->user()?->name ?: 'MR') . ' confirmed ' . number_format($actualAmount, 2) . ' BDT for fund request #' . $fundRequest->id . '.'),
                     'fund_request',
                     (int) $fundRequest->id,
-                    '/admin/fund-request/fund-requests'
+                    route('fund-request.index')
                 );
 
                 $currentBalance = (float) (CurrentFund::where('user_id', $userId)->value('balance') ?? 0.0);

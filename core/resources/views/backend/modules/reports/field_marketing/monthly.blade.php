@@ -477,7 +477,43 @@
             });
 
             $('#btnPrintMonthly').on('click', function() {
-                window.print();
+                const rowsToPrint = (filteredRows.length ? filteredRows : allRows).map((r, idx) => {
+                    const name = r.employee_id ? `${r.mr_name} (${r.employee_id})` : r.mr_name;
+                    return [
+                        { text: idx + 1, align: 'center' },
+                        { text: name, align: 'left', className: 'fw-bold' },
+                        { text: r.designation, align: 'left' },
+                        { text: fmt(r.da), align: 'right' },
+                        { text: fmt(r.hr), align: 'right' },
+                        { text: fmt(r.total_da), align: 'right', className: 'fw-bold' },
+                        { text: fmt(r.ta), align: 'right' },
+                        { text: fmt(r.ma), align: 'right' },
+                        { text: fmt(r.tob), align: 'right' },
+                        { text: fmt(r.o_exp), align: 'right' },
+                        { text: fmt(r.total), align: 'right', className: 'fw-bold' }
+                    ];
+                });
+
+                window.ReportPrint.print({
+                    title: currentLabel,
+                    orientation: 'landscape',
+                    columns: [
+                        'SL', 'Employee Name', 'Designation',
+                        'D.A', 'H.R', 'Total D.A', 'T.A', 'M.A', 'TOB', 'O.Exp', 'Total'
+                    ],
+                    rows: rowsToPrint,
+                    footerRows: [[
+                        { text: 'Total', colspan: 3, align: 'center' },
+                        { text: fmt(currentTotals.da), align: 'right' },
+                        { text: fmt(currentTotals.hr), align: 'right' },
+                        { text: fmt(currentTotals.total_da), align: 'right' },
+                        { text: fmt(currentTotals.ta), align: 'right' },
+                        { text: fmt(currentTotals.ma), align: 'right' },
+                        { text: fmt(currentTotals.tob), align: 'right' },
+                        { text: fmt(currentTotals.o_exp), align: 'right' },
+                        { text: fmt(currentTotals.total), align: 'right' }
+                    ]]
+                });
             });
 
             $('#btnExportMonthlyCsv').on('click', function() {

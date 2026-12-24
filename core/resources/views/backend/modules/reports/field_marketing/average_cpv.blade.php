@@ -407,7 +407,22 @@
             });
 
             $('#btnPrintAc').on('click', function() {
-                window.print();
+                const rowsToPrint = (filteredRows.length ? filteredRows : allRows).map(r => {
+                    const name = r.employee_id ? `${r.mr_name} (${r.employee_id})` : r.mr_name;
+                    return [
+                        { text: String(r.sl).padStart(2, '0'), align: 'center', className: 'fw-bold' },
+                        { text: name, align: 'left', className: 'fw-bold' },
+                        { text: fmt(r.cpv, 2), align: 'center', className: 'fw-bold' }
+                    ];
+                });
+
+                window.ReportPrint.print({
+                    title: 'AVERAGE COST PER VISIT',
+                    subtitle: `AVERAGE COST PER VISIT: ${fmt(currentFirst10Avg, 2)} (${currentPeriodLabel})`,
+                    orientation: 'portrait',
+                    columns: ['SL', "MARKETING OFFICER'S NAME", 'MIN. CPV'],
+                    rows: rowsToPrint
+                });
             });
 
             $('#btnExportAcCsv').on('click', function() {

@@ -142,7 +142,7 @@ class BookRequestController extends Controller
             trim(($request->user()?->name ?: 'MR') . ' submitted book request #' . $bookRequest->id . '.'),
             'book_request',
             (int) $bookRequest->id,
-            '/admin/book-request/book-requests'
+            route('book-request.book-requests.index')
         );
 
         return response()->json([
@@ -561,7 +561,7 @@ class BookRequestController extends Controller
                 trim(($request->user()?->name ?: 'MR') . ' confirmed receipt of book request #' . $bookRequest->id . '.'),
                 'book_request',
                 (int) $bookRequest->id,
-                '/admin/book-request/book-requests'
+                route('book-request.book-requests.index')
             );
 
             $bookRequest->refresh()->load($this->bookRequestRelations());

@@ -884,3 +884,4 @@
         };
     })(jQuery);
 </script>
+@include('backend.modules.reports.partials.global_print')

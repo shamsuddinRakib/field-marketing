@@ -130,7 +130,7 @@ class BookReturnController extends Controller
                 trim(($request->user()?->name ?: 'MR') . ' submitted ' . $created->count() . ' book return item(s).'),
                 'book_return',
                 (int) ($created->first()?->id ?? 0),
-                '/admin/book-return/book-returns'
+                route('book-return.book-returns.index')
             );
 
             return response()->json([
@@ -189,7 +189,7 @@ class BookReturnController extends Controller
             trim(($request->user()?->name ?: 'MR') . ' submitted book return #' . $bookReturn->id . '.'),
             'book_return',
             (int) $bookReturn->id,
-            '/admin/book-return/book-returns'
+            route('book-return.book-returns.index')
         );
 
         return response()->json([

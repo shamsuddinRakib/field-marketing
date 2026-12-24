@@ -439,7 +439,22 @@
             });
 
             $('#btnPrintCa').on('click', function() {
-                window.print();
+                const rowsToPrint = (filteredRows.length ? filteredRows : allRows).map(r => {
+                    const name = r.employee_id ? `${r.mr_name} (${r.employee_id})` : r.mr_name;
+                    return [
+                        { text: String(r.sl).padStart(2, '0'), align: 'center', className: 'fw-bold' },
+                        { text: name, align: 'left', className: 'fw-bold' },
+                        { text: fmt(r.visit_count), align: 'center', className: 'fw-bold' }
+                    ];
+                });
+
+                window.ReportPrint.print({
+                    title: 'CATEGORY WISE AVERAGE VISITING PERFORMANCE',
+                    subtitle: `AVERAGE ${currentCatLabel} VISIT: ${fmt(currentTop10Avg, 2)} (${currentPeriodLabel})`,
+                    orientation: 'portrait',
+                    columns: ['SL', "MARKETING OFFICER'S NAME", currentCatLabel],
+                    rows: rowsToPrint
+                });
             });
 
             $('#btnExportCaCsv').on('click', function() {

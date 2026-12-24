@@ -53,8 +53,7 @@
                     <div class="dropdown">
                         <button
                             class="bg-success-focus text-success-600 border border-success-main px-2 px-md-24 py-4 radius-4 fw-medium text-xs text-sm-sm dropdown-toggle text-truncate"
-                            style="max-width: 120px;"
-                            data-bs-toggle="dropdown">
+                            style="max-width: 120px;" data-bs-toggle="dropdown">
                             {{ $currentBranchName }}
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
@@ -92,7 +91,7 @@
         <div class="col-12 col-sm-auto">
             <div class="d-flex align-items-center justify-content-center justify-content-sm-end gap-2 gap-md-3">
                 <!-- POS link -->
-              
+
                 <!-- POS link end -->
                 <button type="button" data-theme-toggle
                     class="w-32-px h-32-px w-md-40-px h-md-40-px bg-neutral-200 rounded-circle d-flex justify-content-center align-items-center"></button>
@@ -165,8 +164,7 @@
                                 <input class="form-check-input" type="radio" name="crypto" id="germany">
                             </div>
 
-                            <div
-                                class="form-check style-check d-flex align-items-center justify-content-between mb-16">
+                            <div class="form-check style-check d-flex align-items-center justify-content-between mb-16">
                                 <label class="form-check-label line-height-1 fw-medium text-secondary-light"
                                     for="korea">
                                     <span
@@ -357,11 +355,10 @@
                                 Message</a>
                         </div>
                     </div>
-                </div><!-- Message dropdown end --> 
+                </div><!-- Message dropdown end -->
 
                 <div class="dropdown" id="adminNotifDropdown">
-                    <button
-                        id="adminNotifBellBtn"
+                    <button id="adminNotifBellBtn"
                         class="has-indicator w-40-px h-40-px bg-neutral-200 rounded-circle d-flex justify-content-center align-items-center position-relative"
                         type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         <iconify-icon icon="iconoir:bell" class="text-primary-light text-xl"></iconify-icon>
@@ -386,7 +383,8 @@
                         </div>
 
                         <div class="text-center py-12 px-16 border-top">
-                            <a href="{{ route('notifications.index') }}" class="text-primary-600 fw-semibold text-md">See All
+                            <a href="{{ route('notifications.index') }}"
+                                class="text-primary-600 fw-semibold text-md">See All
                                 Notifications</a>
                         </div>
 
@@ -428,16 +426,19 @@
                             if (!list) return;
 
                             if (!items || !items.length) {
-                                list.innerHTML = '<div class="px-24 py-20 text-center text-sm text-secondary-light">No notifications yet.</div>';
+                                list.innerHTML =
+                                    '<div class="px-24 py-20 text-center text-sm text-secondary-light">No notifications yet.</div>';
                                 return;
                             }
 
                             list.innerHTML = items.map(function(item) {
                                 const unreadBg = item.is_read ? '' : 'bg-neutral-50';
-                                const iconColor = item.priority === 'urgent'
-                                    ? 'bg-danger-subtle text-danger-main'
-                                    : (item.priority === 'important' ? 'bg-warning-subtle text-warning-main' : 'bg-primary-50 text-primary-600');
-                                const dot = item.is_read ? '' : '<span class="w-8-px h-8-px rounded-circle bg-primary-600 d-inline-block ms-1"></span>';
+                                const iconColor = item.priority === 'urgent' ?
+                                    'bg-danger-subtle text-danger-main' :
+                                    (item.priority === 'important' ? 'bg-warning-subtle text-warning-main' :
+                                        'bg-primary-50 text-primary-600');
+                                const dot = item.is_read ? '' :
+                                    '<span class="admin-notif-dot w-8-px h-8-px rounded-circle bg-primary-600 d-inline-block ms-1"></span>';
 
                                 return `
                                     <a href="javascript:void(0)"
@@ -460,7 +461,11 @@
                         }
 
                         window.refreshAdminNotifications = function() {
-                            fetch(feedUrl, { headers: { 'Accept': 'application/json' } })
+                            fetch(feedUrl, {
+                                    headers: {
+                                        'Accept': 'application/json'
+                                    }
+                                })
                                 .then(r => r.ok ? r.json() : null)
                                 .then(res => {
                                     if (!res || !res.status) return;
@@ -473,6 +478,7 @@
                         document.addEventListener('click', function(e) {
                             const itemEl = e.target.closest('.admin-notif-item');
                             if (itemEl) {
+                                e.preventDefault();
                                 const id = itemEl.getAttribute('data-id');
                                 const actionUrl = itemEl.getAttribute('data-url');
                                 const url = readUrlTemplate.replace('__ID__', id);
@@ -488,6 +494,8 @@
                                         updateBadge(Number(res.unread_count || 0));
                                     }
                                     itemEl.classList.remove('bg-neutral-50');
+                                    const dotEl = itemEl.querySelector('.admin-notif-dot');
+                                    if (dotEl) dotEl.remove();
                                     if (actionUrl) {
                                         window.location.href = actionUrl;
                                     }
@@ -523,7 +531,7 @@
                 </script>
 
                 <div class="dropdown">
-          
+
                     <button class="d-flex justify-content-center align-items-center rounded-circle" type="button"
                         data-bs-toggle="dropdown">
                         <img src="{{ Auth::check() && !empty(Auth::user()->image)

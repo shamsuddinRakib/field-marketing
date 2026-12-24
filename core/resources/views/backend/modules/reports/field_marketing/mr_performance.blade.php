@@ -422,7 +422,33 @@
             $('#mpSearchInput').on('input', applySearch);
 
             $('#btnPrintMp').on('click', function() {
-                window.print();
+                const rowsToPrint = allRows.map((r, idx) => {
+                    const name = r.employee_id ? `${r.mr_name} (${r.employee_id})` : r.mr_name;
+                    return [
+                        { text: idx + 1, align: 'center' },
+                        { text: name, align: 'left', className: 'fw-bold' },
+                        { text: fmt(r.school), align: 'center' },
+                        { text: fmt(r.college), align: 'center' },
+                        { text: fmt(r.coaching), align: 'center' },
+                        { text: fmt(r.batch), align: 'center' },
+                        { text: fmt(r.unique_teacher), align: 'center', className: 'fw-bold' },
+                        { text: fmt(r.raw_teacher), align: 'center' },
+                        { text: fmt(r.cpv, 2), align: 'right', className: 'fw-bold' },
+                        { text: fmt(r.cptv, 2), align: 'right', className: 'fw-bold' },
+                        { text: '', align: 'center' }
+                    ];
+                });
+
+                window.ReportPrint.print({
+                    title: 'MARKETING REPRESENTATIVES PERFORMANCE',
+                    subtitle: currentLabel,
+                    orientation: 'landscape',
+                    columns: [
+                        'SL', "MARKETING OFFICER'S NAME", 'School', 'College', 'Coaching', 'Batch',
+                        'Teacher (Unique)', 'Raw Teacher', 'CPV', 'CPTV', 'Teachers Feedback'
+                    ],
+                    rows: rowsToPrint
+                });
             });
 
             $('#btnExportMpCsv').on('click', function() {

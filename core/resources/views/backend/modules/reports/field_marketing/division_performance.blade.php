@@ -468,7 +468,76 @@
             });
 
             $('#btnPrintDp').on('click', function() {
-                window.print();
+                const sections = currentSections.map(sec => {
+                    const progHtml = p => {
+                        if (!p) return '0%';
+                        if (p.direction === 'up') return `<span class="rp-up">&#9650; ${p.pct}%</span>`;
+                        if (p.direction === 'down') return `<span class="rp-down">&#9660; ${p.pct}%</span>`;
+                        return '0%';
+                    };
+
+                    return {
+                        sectionTitle: sec.division_name,
+                        headerRows: [
+                            [
+                                { text: `PREVIOUS QUARTER (${prevLabel})`, colspan: 5 },
+                                { text: 'PARTICULARS' },
+                                { text: `THIS QUARTER (${curLabel})`, colspan: 5 }
+                            ],
+                            [
+                                'School-College', 'Coaching-Batch', 'Teacher', 'CPV', 'CPTV',
+                                "Marketing Officer's Name",
+                                'School-College', 'Coaching-Batch', 'Teacher', 'CPV', 'CPTV'
+                            ]
+                        ],
+                        rows: sec.rows.map(r => {
+                            const name = r.employee_id ? `${r.mr_name} (${r.employee_id})` : r.mr_name;
+                            return [
+                                { text: fmt(r.prev.school_college), align: 'center' },
+                                { text: fmt(r.prev.coaching_batch), align: 'center' },
+                                { text: fmt(r.prev.teacher), align: 'center' },
+                                { text: fmt(r.prev.cpv, 2), align: 'center' },
+                                { text: fmt(r.prev.cptv, 2), align: 'center' },
+                                { text: name, align: 'center', className: 'fw-bold' },
+                                { text: fmt(r.cur.school_college), align: 'center' },
+                                { text: fmt(r.cur.coaching_batch), align: 'center' },
+                                { text: fmt(r.cur.teacher), align: 'center' },
+                                { text: fmt(r.cur.cpv, 2), align: 'center' },
+                                { text: fmt(r.cur.cptv, 2), align: 'center' }
+                            ];
+                        }),
+                        footerRows: [
+                            [
+                                { text: fmt(sec.prev_totals.school_college), align: 'center' },
+                                { text: fmt(sec.prev_totals.coaching_batch), align: 'center' },
+                                { text: fmt(sec.prev_totals.teacher), align: 'center' },
+                                { text: 'Total', colspan: 3, align: 'center' },
+                                { text: fmt(sec.cur_totals.school_college), align: 'center' },
+                                { text: fmt(sec.cur_totals.coaching_batch), align: 'center' },
+                                { text: fmt(sec.cur_totals.teacher), align: 'center' },
+                                { text: '', colspan: 2 }
+                            ],
+                            {
+                                className: 'rp-progress-row',
+                                cells: [
+                                    { text: 'DIVISIONALLY PROGRESS', colspan: 6, align: 'center' },
+                                    { html: progHtml(sec.progress?.school_college), align: 'center' },
+                                    { html: progHtml(sec.progress?.coaching_batch), align: 'center' },
+                                    { html: progHtml(sec.progress?.teacher), align: 'center' },
+                                    { text: '', colspan: 2 }
+                                ]
+                            }
+                        ]
+                    };
+                });
+
+                window.ReportPrint.print({
+                    title: 'DIVISION-WISE REPRESENTATIVES PERFORMANCE',
+                    subtitle: `${prevLabel} vs ${curLabel}`,
+                    orientation: 'landscape',
+                    sections: sections,
+                    note: "NOTE: ALL DATA IN THIS QUARTER ARE UNIQUE. ON THE OTHER HAND, PREVIOUS QUARTER'S DATA WERE REPEATED / DUPLICATED."
+                });
             });
 
             $('#btnExportDpCsv').on('click', function() {
