@@ -37,7 +37,8 @@
             <span>Period: <strong>{{ $filters['period_label'] }}</strong> ({{ $filters['start_date'] }} to
                 {{ $filters['end_date'] }})</span>
             <span>Target: <strong>{{ ucfirst($filters['type']) }}</strong></span>
-            <span>Mode: <strong>{{ ($filters['visit_type'] ?? 'all') === 'visit_only' ? 'Visit Only' : (($filters['visit_type'] ?? 'all') === 'specimen' ? 'With Product' : 'All') }}</strong></span>
+            <span>Mode:
+                <strong>{{ ($filters['visit_type'] ?? 'all') === 'visit_only' ? 'Visit Only' : (($filters['visit_type'] ?? 'all') === 'specimen' ? 'With Product' : 'All') }}</strong></span>
             <span>Status: <strong>{{ ucfirst($filters['status']) }}</strong></span>
         </div>
     </div>
@@ -184,5 +185,184 @@
 </div>
 
 <div class="modal-footer border-top px-24 py-12">
+    <button type="button" id="btnPrintSpecimenDetails"
+        class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
+        <i class="ri-printer-line text-lg"></i>
+        Print Details
+    </button>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
 </div>
+
+@php
+    $printItems = $items
+        ->values()
+        ->map(function ($item, $index) {
+            $target = $item->target_name;
+            if (!empty($item->owner_name)) {
+                $target .= ' (Owner: ' . $item->owner_name . ')';
+            }
+            $lastDate = $item->last_visit_at
+                ? \Illuminate\Support\Carbon::parse($item->last_visit_at)->format('d M Y')
+                : '—';
+
+            return [
+                ['text' => $index + 1, 'align' => 'center'],
+                [
+                    'text' => $item->visit_type === 'teacher' ? 'Teacher' : 'Library',
+                    'align' => 'center',
+                    'className' => 'fw-bold',
+                ],
+                ['text' => $target, 'align' => 'left', 'className' => 'fw-bold'],
+                ['text' => $item->quarters_visited ?: '—', 'align' => 'center'],
+                [
+                    'text' =>
+                        (int) $item->raw_visits .
+                        ' (Prod: ' .
+                        (int) ($item->specimen_raw_visits ?? 0) .
+                        ' | Visit: ' .
+                        (int) ($item->visit_only_raw_visits ?? 0) .
+                        ')',
+                    'align' => 'center',
+                ],
+                ['text' => (int) $item->unique_visits, 'align' => 'center', 'className' => 'fw-bold'],
+                ['text' => (int) $item->books_given . ' copies', 'align' => 'center'],
+                ['text' => $lastDate, 'align' => 'center'],
+            ];
+        })
+        ->all();
+
+    $specPrintPayload = [
+        'title' =>
+            'Specimen Visit Details — ' . $user->name . (!empty($mr->employee_id) ? ' (' . $mr->employee_id . ')' : ''),
+        'subtitle' =>
+            'Period: ' .
+            ($filters['period_label'] ?? '') .
+            ' (' .
+            ($filters['start_date'] ?? '') .
+            ' to ' .
+            ($filters['end_date'] ?? '') .
+            ') | Target: ' .
+            ucfirst($filters['type'] ?? 'all'),
+        'orientation' => 'landscape',
+        'columns' => [
+            '#',
+            'Type',
+            'Teacher / Library Target',
+            'Quarters Visited',
+            'Raw Visits',
+            'Unique Count',
+            'Books Given',
+            'Last Visit',
+        ],
+        'rows' => $printItems,
+        'footerRows' => [
+            [
+                ['text' => 'Total:', 'colspan' => 4, 'align' => 'right'],
+                ['text' => (int) $totals['total_raw'], 'align' => 'center'],
+                ['text' => (int) $totals['total_unique'], 'align' => 'center'],
+                ['text' => (int) $totals['total_books'] . ' copies', 'align' => 'center'],
+                ['text' => ''],
+            ],
+        ],
+        'note' =>
+            'Quarter Counting Rule: Multiple specimen deliveries to the same Teacher or Library within the same 3-month calendar quarter count as 1 unique visit.',
+    ];
+@endphp
+
+<script>
+    (function() {
+        const specPayload = @json($specPrintPayload);
+        $('#btnPrintSpecimenDetails').off('click').on('click', function() {
+            if (window.ReportPrint) {
+                window.ReportPrint.print(specPayload);
+            }
+        });
+    })();
+</script>
+
+@php
+    $printItems = $items
+        ->values()
+        ->map(function ($item, $index) {
+            $target = $item->target_name;
+            if (!empty($item->owner_name)) {
+                $target .= ' (Owner: ' . $item->owner_name . ')';
+            }
+            $lastDate = $item->last_visit_at
+                ? \Illuminate\Support\Carbon::parse($item->last_visit_at)->format('d M Y')
+                : '—';
+
+            return [
+                ['text' => $index + 1, 'align' => 'center'],
+                [
+                    'text' => $item->visit_type === 'teacher' ? 'Teacher' : 'Library',
+                    'align' => 'center',
+                    'className' => 'fw-bold',
+                ],
+                ['text' => $target, 'align' => 'left', 'className' => 'fw-bold'],
+                ['text' => $item->quarters_visited ?: '—', 'align' => 'center'],
+                [
+                    'text' =>
+                        (int) $item->raw_visits .
+                        ' (Prod: ' .
+                        (int) ($item->specimen_raw_visits ?? 0) .
+                        ' | Visit: ' .
+                        (int) ($item->visit_only_raw_visits ?? 0) .
+                        ')',
+                    'align' => 'center',
+                ],
+                ['text' => (int) $item->unique_visits, 'align' => 'center', 'className' => 'fw-bold'],
+                ['text' => (int) $item->books_given . ' copies', 'align' => 'center'],
+                ['text' => $lastDate, 'align' => 'center'],
+            ];
+        })
+        ->all();
+
+    $specPrintPayload = [
+        'title' =>
+            'Specimen Visit Details — ' . $user->name . (!empty($mr->employee_id) ? ' (' . $mr->employee_id . ')' : ''),
+        'subtitle' =>
+            'Period: ' .
+            ($filters['period_label'] ?? '') .
+            ' (' .
+            ($filters['start_date'] ?? '') .
+            ' to ' .
+            ($filters['end_date'] ?? '') .
+            ') | Target: ' .
+            ucfirst($filters['type'] ?? 'all'),
+        'orientation' => 'landscape',
+        'columns' => [
+            '#',
+            'Type',
+            'Teacher / Library Target',
+            'Quarters Visited',
+            'Raw Visits',
+            'Unique Count',
+            'Books Given',
+            'Last Visit',
+        ],
+        'rows' => $printItems,
+        'footerRows' => [
+            [
+                ['text' => 'Total:', 'colspan' => 4, 'align' => 'right'],
+                ['text' => (int) $totals['total_raw'], 'align' => 'center'],
+                ['text' => (int) $totals['total_unique'], 'align' => 'center'],
+                ['text' => (int) $totals['total_books'] . ' copies', 'align' => 'center'],
+                ['text' => ''],
+            ],
+        ],
+        'note' =>
+            'Quarter Counting Rule: Multiple specimen deliveries to the same Teacher or Library within the same 3-month calendar quarter count as 1 unique visit.',
+    ];
+@endphp
+
+<script>
+    (function() {
+        const specPayload = @json($specPrintPayload);
+        $('#btnPrintSpecimenDetails').off('click').on('click', function() {
+            if (window.ReportPrint) {
+                window.ReportPrint.print(specPayload);
+            }
+        });
+    })();
+</script>

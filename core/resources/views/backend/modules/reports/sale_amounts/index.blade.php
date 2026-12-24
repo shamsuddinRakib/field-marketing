@@ -203,7 +203,7 @@
                     Export CSV
                 </button>
                 <button type="button" id="btnPrintReport"
-                    class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" onclick="window.print()">
+                    class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
                     <iconify-icon icon="solar:printer-outline" class="text-lg"></iconify-icon>
                     Print
                 </button>
@@ -282,7 +282,7 @@
                     type: 'POST',
                     data: data,
                     headers: {
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') || '{{ csrf_token() }}'
                     },
                     dataType: 'json',
                     success: function(res) {
@@ -321,8 +321,9 @@
                         renderRows(currentRows);
                     },
                     error: function(xhr) {
+                        const msg = xhr.responseJSON?.message || (xhr.status ? `Error (${xhr.status}) while loading the report.` : 'An error occurred while loading the report.');
                         $tbody.html(
-                            '<tr><td colspan="10" class="text-center py-4 text-danger">An error occurred while loading the report.</td></tr>'
+                            '<tr><td colspan="10" class="text-center py-4 text-danger">' + escapeHtml(msg) + '</td></tr>'
                         );
                     }
                 });
@@ -424,16 +425,87 @@
                 renderRows(currentRows);
             });
 
+            let isResetting = false;
+
+            // Auto-fetch when Representative, Customer Type, or dates change
+            $('#filterUserId, #filterType, #filterFromDate, #filterToDate').on('change', function() {
+                if (!isResetting) {
+                    loadReportData();
+                }
+            });
+
             // Filter Apply & Reset
             $('#btnApplyFilter').on('click', function() {
                 loadReportData();
             });
 
             $('#btnResetFilter').on('click', function() {
+                isResetting = true;
                 $filterForm[0].reset();
                 $('#filterUserId').val(null).trigger('change');
                 $('#filterType').val('all');
+                isResetting = false;
                 loadReportData();
+            });
+
+            // Print using global ReportPrint format
+            $('#btnPrintReport').on('click', function() {
+                const search = ($searchInput.val() || '').trim().toLowerCase();
+                const filtered = !search ? currentRows : currentRows.filter(function(r) {
+                    return (r.mr_name && r.mr_name.toLowerCase().includes(search)) ||
+                           (r.mr_phone && r.mr_phone.toLowerCase().includes(search)) ||
+                           (r.employee_id && r.employee_id.toLowerCase().includes(search));
+                });
+
+                let footSpotSale = 0, footTransfer = 0, footCurrent = 0, footBooks = 0;
+                let footTeacher = 0, footLibrary = 0, footStudent = 0;
+
+                const rowsToPrint = filtered.map(function(r, idx) {
+                    footSpotSale += parseFloat(r.total_spot_sale || 0);
+                    footTransfer += parseFloat(r.sale_amt_transfer || 0);
+                    footCurrent  += parseFloat(r.current_spot_sale_amount || 0);
+                    footBooks    += parseInt(r.total_books_sold || 0, 10);
+                    footTeacher  += parseFloat(r.teacher_sales_amt || 0);
+                    footLibrary  += parseFloat(r.library_sales_amt || 0);
+                    footStudent  += parseFloat(r.student_sales_amt || 0);
+
+                    const mrLabel = r.employee_id && r.employee_id !== '—'
+                        ? `${r.mr_name} (${r.employee_id})`
+                        : r.mr_name;
+
+                    return [
+                        { text: idx + 1, align: 'center' },
+                        { text: mrLabel, align: 'left', className: 'fw-bold' },
+                        { text: formatMoney(r.total_spot_sale), align: 'right', className: 'fw-bold' },
+                        { text: formatMoney(r.sale_amt_transfer), align: 'right' },
+                        { text: formatMoney(r.current_spot_sale_amount), align: 'right', className: 'fw-bold' },
+                        { text: (r.total_books_sold || 0).toLocaleString(), align: 'center' },
+                        { text: formatMoney(r.teacher_sales_amt), align: 'right' },
+                        { text: formatMoney(r.library_sales_amt), align: 'right' },
+                        { text: formatMoney(r.student_sales_amt), align: 'right' }
+                    ];
+                });
+
+                window.ReportPrint.print({
+                    title: 'Sale Amount Report (Spot Sale & Cash Tracking)',
+                    subtitle: $('#activePeriodBadge').text() || 'All Time',
+                    orientation: 'landscape',
+                    columns: [
+                        '#', 'Marketing Representative', 'Total Spot Sale', 'Transfer to Admin',
+                        'Current Amount (Hand)', 'Books Sold', 'Teacher Sales', 'Library Sales', 'Student Sales'
+                    ],
+                    rows: rowsToPrint,
+                    footerRows: [[
+                        { text: `Total (${filtered.length} MRs):`, colspan: 2, align: 'right' },
+                        { text: formatMoney(footSpotSale), align: 'right' },
+                        { text: formatMoney(footTransfer), align: 'right' },
+                        { text: formatMoney(footCurrent), align: 'right' },
+                        { text: footBooks.toLocaleString(), align: 'center' },
+                        { text: formatMoney(footTeacher), align: 'right' },
+                        { text: formatMoney(footLibrary), align: 'right' },
+                        { text: formatMoney(footStudent), align: 'right' }
+                    ]]
+                });
             });
 
             // Export CSV

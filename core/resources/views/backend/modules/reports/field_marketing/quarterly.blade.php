@@ -59,17 +59,22 @@
                 onsubmit="return false;">
                 @csrf
                 <div class="row g-3 align-items-end">
-                    <div class="col-xl-3 col-lg-3 col-md-4">
-                        <label for="qQuarter" class="form-label fw-medium mb-1">Quarter</label>
-                        <select id="qQuarter" name="quarter" class="form-select">
-                            <option value="1" {{ $currentQuarter === 1 ? 'selected' : '' }}>Q1 (Jan – Mar)</option>
-                            <option value="2" {{ $currentQuarter === 2 ? 'selected' : '' }}>Q2 (Apr – Jun)</option>
-                            <option value="3" {{ $currentQuarter === 3 ? 'selected' : '' }}>Q3 (Jul – Sep)</option>
-                            <option value="4" {{ $currentQuarter === 4 ? 'selected' : '' }}>Q4 (Oct – Dec)</option>
+                    <div class="col-xl-3 col-lg-4 col-md-6">
+                        <label for="qPeriod" class="form-label fw-medium mb-1">Quarter / Period</label>
+                        <select id="qPeriod" name="period" class="form-select">
+                            <option value="current_quarter" selected>Current Quarter ({{ $currentYear }}
+                                Q{{ $currentQuarter }})</option>
+                            <option value="last_quarter">Last Quarter</option>
+                            <option value="q1">Q1 (Jan – Mar)</option>
+                            <option value="q2">Q2 (Apr – Jun)</option>
+                            <option value="q3">Q3 (Jul – Sep)</option>
+                            <option value="q4">Q4 (Oct – Dec)</option>
+                            <option value="all_quarters">Full Year (All Quarters)</option>
+                            <option value="custom">Custom Date Range</option>
                         </select>
                     </div>
 
-                    <div class="col-xl-2 col-lg-2 col-md-4">
+                    <div class="col-xl-2 col-lg-2 col-md-6 d-none" id="qYearWrap">
                         <label for="qYear" class="form-label fw-medium mb-1">Year</label>
                         <select id="qYear" name="year" class="form-select">
                             @foreach ($years as $yr)
@@ -80,7 +85,19 @@
                         </select>
                     </div>
 
-                    <div class="col-xl-4 col-lg-4 col-md-4">
+                    <div class="col-xl-2 col-lg-3 col-md-6 d-none q-custom-wrap">
+                        <label for="qStartDate" class="form-label fw-medium mb-1">Start Date</label>
+                        <input type="date" id="qStartDate" name="start_date" class="form-control"
+                            value="{{ now()->firstOfQuarter()->toDateString() }}">
+                    </div>
+
+                    <div class="col-xl-2 col-lg-3 col-md-6 d-none q-custom-wrap">
+                        <label for="qEndDate" class="form-label fw-medium mb-1">End Date</label>
+                        <input type="date" id="qEndDate" name="end_date" class="form-control"
+                            value="{{ now()->lastOfQuarter()->toDateString() }}">
+                    </div>
+
+                    <div class="col-xl-3 col-lg-4 col-md-6">
                         <label for="qUserFilter" class="form-label fw-medium mb-1">Representative</label>
                         <select id="qUserFilter" name="user_id" class="form-select js-s2-ajax"
                             data-url="{{ route('marketing-representative.marketing-representatives.select2') }}"
@@ -198,13 +215,13 @@
 
             <div class="d-flex align-items-center gap-2 d-print-none flex-wrap">
                 <button type="button" id="btnExportQuarterlyCsv"
-                    class="btn btn-outline-success btn-sm px-12 py-6 radius-8 d-inline-flex align-items-center gap-1">
-                    <iconify-icon icon="solar:file-download-outline" class="text-base"></iconify-icon>
+                    class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1">
+                    <iconify-icon icon="mdi:file-excel-outline" class="text-lg"></iconify-icon>
                     Export CSV
                 </button>
                 <button type="button" id="btnPrintQuarterly"
-                    class="btn btn-outline-warning btn-sm px-12 py-6 radius-8 d-inline-flex align-items-center gap-1">
-                    <iconify-icon icon="solar:printer-outline" class="text-base"></iconify-icon>
+                    class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
+                    <iconify-icon icon="solar:printer-outline" class="text-lg"></iconify-icon>
                     Print
                 </button>
             </div>
@@ -268,13 +285,24 @@
     <script>
         (function() {
             window.S2 && window.S2.auto && window.S2.auto();
+            if ($.fn.select2) {
+                $('#qPeriod').select2({
+                    width: '100%'
+                });
+            }
 
             const $form = $('#quarterlyReportForm');
-            const defaultQuarter = '{{ $currentQuarter }}';
-            const defaultYear = '{{ $currentYear }}';
             let currentRows = [];
             let curLabel = 'THIS QUARTER';
             let prevLabel = 'PREVIOUS QUARTER';
+
+            function syncPeriodVisibility() {
+                const p = $('#qPeriod').val();
+                const showYear = ['q1', 'q2', 'q3', 'q4', 'all_quarters'].includes(p);
+                const showCustom = p === 'custom';
+                $('#qYearWrap').toggleClass('d-none', !showYear);
+                $('.q-custom-wrap').toggleClass('d-none', !showCustom);
+            }
 
             function fmt(v, isCurrency) {
                 return Number(v || 0).toLocaleString(undefined, {
@@ -350,14 +378,19 @@
                 loadQuarterlyReport();
             });
 
-            $('#qQuarter, #qYear, #qUserFilter').on('change', function() {
+            $('#qPeriod').on('change', function() {
+                syncPeriodVisibility();
+                loadQuarterlyReport();
+            });
+
+            $('#qYear, #qUserFilter').on('change', function() {
                 loadQuarterlyReport();
             });
 
             $('#btnResetQuarterly').on('click', function() {
-                $('#qQuarter').val(defaultQuarter);
-                $('#qYear').val(defaultYear);
+                $('#qPeriod').val('current_quarter').trigger('change.select2');
                 $('#qUserFilter').val(null).trigger('change.select2');
+                syncPeriodVisibility();
                 loadQuarterlyReport();
             });
 
@@ -438,6 +471,7 @@
                 URL.revokeObjectURL(url);
             });
 
+            syncPeriodVisibility();
             loadQuarterlyReport();
         })();
     </script>

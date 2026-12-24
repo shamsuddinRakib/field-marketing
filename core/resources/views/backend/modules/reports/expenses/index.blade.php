@@ -233,7 +233,7 @@
                     Export CSV
                 </button>
                 <button type="button" id="btnPrintReport"
-                    class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" onclick="window.print()">
+                    class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
                     <iconify-icon icon="solar:printer-outline" class="text-lg"></iconify-icon>
                     Print
                 </button>
@@ -397,13 +397,12 @@
                             </td>
                             <td class="text-end fw-bold text-success-main">${formatMoney(r.current_fund_balance)}</td>
                             <td class="text-end d-print-none">
-                                <button type="button"
-                                    class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 AjaxModal"
+                                <a href="#"
+                                    class="btn btn-sm btn-outline-primary px-12 py-6 radius-8 d-inline-flex align-items-center gap-1 text-nowrap AjaxModal"
                                     data-ajax-modal="${escapeHtml(r.details_url)}"
-                                    data-size="xl">
-                                    <iconify-icon icon="solar:eye-outline" class="text-base"></iconify-icon>
-                                    Details
-                                </button>
+                                    data-size="xl" title="View Details">
+                                    <i class="ri-eye-line"></i> Details
+                                </a>
                             </td>
                         </tr>
                     `;
@@ -431,6 +430,64 @@
                 $('#filterUserId').val(null).trigger('change');
                 $searchInput.val('');
                 loadReportData();
+            });
+
+            // Print using global ReportPrint format
+            $('#btnPrintReport').on('click', function() {
+                const search = $.trim($searchInput.val()).toLowerCase();
+                const filtered = !search ? currentRows : currentRows.filter(function(r) {
+                    return (r.mr_name && String(r.mr_name).toLowerCase().includes(search)) ||
+                           (r.employee_id && String(r.employee_id).toLowerCase().includes(search)) ||
+                           (r.mr_phone && String(r.mr_phone).toLowerCase().includes(search));
+                });
+
+                let sumEntries = 0, sumPosted = 0, sumDraft = 0, sumFundRec = 0, sumFundBal = 0;
+                const rowsToPrint = filtered.map(function(r, idx) {
+                    const ent = Number(r.total_entries || 0);
+                    const pos = Number(r.posted_amount || 0);
+                    const drf = Number(r.draft_amount || 0);
+                    const rec = Number(r.fund_received || 0);
+                    const bal = Number(r.current_fund_balance || 0);
+
+                    sumEntries += ent;
+                    sumPosted  += pos;
+                    sumDraft   += drf;
+                    sumFundRec += rec;
+                    sumFundBal += bal;
+
+                    const mrLabel = r.employee_id && r.employee_id !== '—'
+                        ? `${r.mr_name} (${r.employee_id})`
+                        : r.mr_name;
+
+                    return [
+                        { text: idx + 1, align: 'center' },
+                        { text: mrLabel, align: 'left', className: 'fw-bold' },
+                        { text: `${ent} (P: ${r.posted_count || 0} | D: ${r.draft_count || 0})`, align: 'center' },
+                        { text: formatMoney(pos), align: 'right', className: 'fw-bold' },
+                        { text: formatMoney(drf), align: 'right' },
+                        { text: `${formatMoney(rec)} (${r.fund_count || 0} dist.)`, align: 'right' },
+                        { text: formatMoney(bal), align: 'right', className: 'fw-bold' }
+                    ];
+                });
+
+                window.ReportPrint.print({
+                    title: 'Expense & Fund Report',
+                    subtitle: $('#activePeriodBadge').text() || 'All Time',
+                    orientation: 'landscape',
+                    columns: [
+                        '#', 'Marketing Representative', 'Entries', 'Posted Expense',
+                        'Draft / Pending', 'Fund Received', 'Current Fund Balance'
+                    ],
+                    rows: rowsToPrint,
+                    footerRows: [[
+                        { text: `Total (${filtered.length} MRs):`, colspan: 2, align: 'right' },
+                        { text: sumEntries, align: 'center' },
+                        { text: formatMoney(sumPosted), align: 'right' },
+                        { text: formatMoney(sumDraft), align: 'right' },
+                        { text: formatMoney(sumFundRec), align: 'right' },
+                        { text: formatMoney(sumFundBal), align: 'right' }
+                    ]]
+                });
             });
 
             $('#btnExportCsv').on('click', function() {

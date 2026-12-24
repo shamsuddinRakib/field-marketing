@@ -276,5 +276,110 @@
 </div>
 
 <div class="modal-footer border-top px-24 py-12">
+    <button type="button" id="btnPrintExpenseDetails"
+        class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
+        <i class="ri-printer-line text-lg"></i>
+        Print Details
+    </button>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
 </div>
+
+@php
+    $expBaseTitle = 'Expense & Fund Details — ' . $user->name . (!empty($mr->employee_id) ? ' (' . $mr->employee_id . ')' : '');
+    $expBaseSub   = 'Period: ' . ($filters['period_label'] ?? 'All Time') . ' | Status: ' . ucfirst($filters['status'] ?? 'all');
+
+    $catGrandTotalForPrint = max(0.01, (float) $categoryBreakdown->sum('total_amount'));
+    $printCatRows = $categoryBreakdown->values()->map(function ($cat, $idx) use ($catGrandTotalForPrint) {
+        $sharePct = round(((float) ($cat->total_amount ?? 0) / $catGrandTotalForPrint) * 100, 1);
+        return [
+            ['text' => $idx + 1, 'align' => 'center'],
+            ['text' => $cat->category_name ?? 'Uncategorized', 'align' => 'left', 'className' => 'fw-bold'],
+            ['text' => (int) ($cat->item_count ?? 0), 'align' => 'center'],
+            ['text' => '৳ ' . number_format((float) ($cat->posted_amount ?? 0), 2), 'align' => 'right'],
+            ['text' => '৳ ' . number_format((float) ($cat->draft_amount ?? 0), 2), 'align' => 'right'],
+            ['text' => '৳ ' . number_format((float) ($cat->total_amount ?? 0), 2), 'align' => 'right', 'className' => 'fw-bold'],
+            ['text' => $sharePct . '%', 'align' => 'center'],
+        ];
+    })->all();
+
+    $printExpRows = $expenses->values()->map(function ($exp) {
+        $itemsSummary = $exp->items->map(function ($it) {
+            $loc = (!empty($it->from_location) || !empty($it->to_location))
+                ? ' (' . ($it->from_location ?: '—') . ' → ' . ($it->to_location ?: '—') . ')'
+                : '';
+            return ($it->category?->name ?? 'Category') . ': ৳' . number_format((float) $it->amount, 2) . $loc;
+        })->implode(' | ');
+        $routeNote = trim(($exp->from_location || $exp->to_location ? ($exp->from_location ?: '—') . ' → ' . ($exp->to_location ?: '—') . ' ' : '') . ($exp->description ?: ''));
+        return [
+            ['text' => '#' . $exp->id, 'align' => 'center', 'className' => 'fw-bold'],
+            ['text' => $exp->expense_date ? \Illuminate\Support\Carbon::parse($exp->expense_date)->format('d M Y') : '—', 'align' => 'center'],
+            ['text' => $itemsSummary ?: '—', 'align' => 'left'],
+            ['text' => $routeNote ?: '—', 'align' => 'left'],
+            ['text' => ucfirst($exp->status ?? '—'), 'align' => 'center'],
+            ['text' => '৳ ' . number_format((float) $exp->total_amount, 2), 'align' => 'right', 'className' => 'fw-bold'],
+        ];
+    })->all();
+
+    $printFundRows = $fundDistributions->values()->map(function ($fd) {
+        return [
+            ['text' => '#' . $fd->id, 'align' => 'center', 'className' => 'fw-bold'],
+            ['text' => ($fd->received_at ?? $fd->created_at)?->format('d M Y') ?? '—', 'align' => 'center'],
+            ['text' => $fd->resolvedSourceDisplay() ?: 'Direct / Admin', 'align' => 'left'],
+            ['text' => $fd->note ?: '—', 'align' => 'left'],
+            ['text' => '৳ ' . number_format((float) $fd->amount, 2), 'align' => 'right'],
+            ['text' => '৳ ' . number_format($fd->effectiveReceivedAmount(), 2), 'align' => 'right', 'className' => 'fw-bold'],
+        ];
+    })->all();
+
+    $expPrintByTab = [
+        '#tabExpCategories' => [
+            'title' => $expBaseTitle . ' — Category Breakdown',
+            'subtitle' => $expBaseSub,
+            'orientation' => 'landscape',
+            'columns' => ['#', 'Expense Category', 'Items', 'Posted Amount', 'Draft Amount', 'Total Amount', 'Share'],
+            'rows' => $printCatRows,
+            'footerRows' => [[
+                ['text' => 'Total:', 'colspan' => 2, 'align' => 'right'],
+                ['text' => (int) $categoryBreakdown->sum('item_count'), 'align' => 'center'],
+                ['text' => '৳ ' . number_format((float) $categoryBreakdown->sum('posted_amount'), 2), 'align' => 'right'],
+                ['text' => '৳ ' . number_format((float) $categoryBreakdown->sum('draft_amount'), 2), 'align' => 'right'],
+                ['text' => '৳ ' . number_format((float) $categoryBreakdown->sum('total_amount'), 2), 'align' => 'right'],
+                ['text' => '100%', 'align' => 'center'],
+            ]],
+        ],
+        '#tabExpEntries' => [
+            'title' => $expBaseTitle . ' — Expense Entries',
+            'subtitle' => $expBaseSub,
+            'orientation' => 'landscape',
+            'columns' => ['Exp #', 'Date', 'Items Breakdown', 'Route / Note', 'Status', 'Total Amount'],
+            'rows' => $printExpRows,
+            'footerRows' => [[
+                ['text' => 'Total (' . $expenses->count() . ' Entries):', 'colspan' => 5, 'align' => 'right'],
+                ['text' => '৳ ' . number_format((float) $expenses->sum('total_amount'), 2), 'align' => 'right'],
+            ]],
+        ],
+        '#tabExpFunds' => [
+            'title' => $expBaseTitle . ' — Fund Received',
+            'subtitle' => $expBaseSub,
+            'orientation' => 'landscape',
+            'columns' => ['Dist #', 'Received At', 'Collection Source', 'Note', 'Assigned', 'Received'],
+            'rows' => $printFundRows,
+            'footerRows' => [[
+                ['text' => 'Total Received in Period:', 'colspan' => 5, 'align' => 'right'],
+                ['text' => '৳ ' . number_format((float) $totals['fund_received'], 2), 'align' => 'right'],
+            ]],
+        ],
+    ];
+@endphp
+
+<script>
+    (function() {
+        const expPrintByTab = @json($expPrintByTab);
+        $('#btnPrintExpenseDetails').off('click').on('click', function() {
+            if (!window.ReportPrint) return;
+            const activeTarget = $('#expenseDetailTabs .nav-link.active').attr('data-bs-target') || '#tabExpCategories';
+            const payload = expPrintByTab[activeTarget] || expPrintByTab['#tabExpCategories'];
+            window.ReportPrint.print(payload);
+        });
+    })();
+</script>

@@ -143,13 +143,16 @@ class FieldMarketingReportController extends Controller
     public function quarterlyAjax(Request $request)
     {
         $data = $request->validate([
-            'quarter' => ['nullable', 'integer', 'between:1,4'],
-            'year'    => ['nullable', 'integer', 'between:2020,2100'],
-            'user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'period'     => ['nullable', 'string', 'in:current_quarter,last_quarter,q1,q2,q3,q4,all_quarters,custom'],
+            'quarter'    => ['nullable', 'integer', 'between:1,4'],
+            'year'       => ['nullable', 'integer', 'between:2020,2100'],
+            'start_date' => ['nullable', 'date'],
+            'end_date'   => ['nullable', 'date', 'after_or_equal:start_date'],
+            'user_id'    => ['nullable', 'integer', 'exists:users,id'],
         ]);
 
-        [$curQ, $curY, $curStart, $curEnd, $curLabel, $prevQ, $prevY, $prevStart, $prevEnd, $prevLabel] =
-            $this->resolveQuarterPair($data);
+        [$curStart, $curEnd, $curLabel, $prevStart, $prevEnd, $prevLabel] =
+            $this->resolveComparisonPeriodPair($data);
 
         $filterUserId = !empty($data['user_id']) ? (int) $data['user_id'] : null;
 
@@ -165,11 +168,7 @@ class FieldMarketingReportController extends Controller
         ];
 
         return response()->json([
-            'current_quarter'  => $curQ,
-            'current_year'     => $curY,
             'current_label'    => $curLabel,
-            'previous_quarter' => $prevQ,
-            'previous_year'    => $prevY,
             'previous_label'   => $prevLabel,
             'current_metrics'  => $current,
             'previous_metrics' => $previous,

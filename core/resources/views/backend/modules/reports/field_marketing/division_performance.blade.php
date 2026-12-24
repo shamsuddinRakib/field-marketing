@@ -219,13 +219,13 @@
         </span>
         <div class="d-flex align-items-center gap-2">
             <button type="button" id="btnExportDpCsv"
-                class="btn btn-outline-success btn-sm px-12 py-6 radius-8 d-inline-flex align-items-center gap-1">
-                <iconify-icon icon="solar:file-download-outline" class="text-base"></iconify-icon>
+                class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1">
+                <iconify-icon icon="mdi:file-excel-outline" class="text-lg"></iconify-icon>
                 Export CSV
             </button>
             <button type="button" id="btnPrintDp"
-                class="btn btn-outline-warning btn-sm px-12 py-6 radius-8 d-inline-flex align-items-center gap-1">
-                <iconify-icon icon="solar:printer-outline" class="text-base"></iconify-icon>
+                class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
+                <iconify-icon icon="solar:printer-outline" class="text-lg"></iconify-icon>
                 Print
             </button>
         </div>

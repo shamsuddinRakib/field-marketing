@@ -328,12 +328,12 @@
                 <input type="text" id="lbSearchInput" class="form-control form-control-sm" style="width: 210px;"
                     placeholder="Search name, location...">
                 <button type="button" id="btnLbExportCsv"
-                    class="btn btn-outline-success btn-sm px-12 py-8 radius-8 d-inline-flex align-items-center gap-1">
-                    <iconify-icon icon="lucide:file-spreadsheet" class="text-base"></iconify-icon> Export CSV
+                    class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1">
+                    <iconify-icon icon="mdi:file-excel-outline" class="text-lg"></iconify-icon> Export CSV
                 </button>
-                <button type="button" onclick="window.print()"
-                    class="btn btn-outline-secondary btn-sm px-12 py-8 radius-8 d-inline-flex align-items-center gap-1">
-                    <iconify-icon icon="solar:printer-outline" class="text-base"></iconify-icon> Print
+                <button type="button" id="btnLbPrint"
+                    class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
+                    <iconify-icon icon="solar:printer-outline" class="text-lg"></iconify-icon> Print
                 </button>
             </div>
         </div>
@@ -623,6 +623,68 @@
             $(document).on('click', '.lb-page-btn', function() {
                 lbCurrentPage = parseInt($(this).data('page'), 10) || 1;
                 renderTable(lbCurrentTab, currentRows);
+            });
+
+            $('#btnLbPrint').on('click', function() {
+                if (!window.ReportPrint) return;
+                const periodLabel = $('#lbPeriodBadge').text() || 'All Time';
+                const tabTitles = {
+                    institutions: 'Leaderboard Report — Top Institutions',
+                    libraries: 'Leaderboard Report — Top Libraries',
+                    teachers: 'Leaderboard Report — Top Teachers'
+                };
+
+                let columns = [];
+                let rowsToPrint = [];
+
+                if (lbCurrentTab === 'institutions') {
+                    columns = ['Rank', 'Institution', 'Type', 'Location', 'Unique Teachers', 'Total Visits', 'Specimen Copies', 'Spot Sale (BDT)', 'Last Visit'];
+                    rowsToPrint = currentRows.map(r => [
+                        { text: '#' + r.rank, align: 'center', className: 'fw-bold' },
+                        { text: r.name, align: 'left', className: 'fw-bold' },
+                        { text: r.sub_type || '—', align: 'center' },
+                        { text: r.location || '—', align: 'left' },
+                        { text: r.unique_teachers || 0, align: 'center' },
+                        { text: r.total_visits || 0, align: 'center', className: 'fw-bold' },
+                        { text: r.specimen_qty || 0, align: 'center' },
+                        { text: formatMoney(r.spot_sale_total), align: 'right', className: 'fw-bold' },
+                        { text: r.last_visit_date || '—', align: 'center' }
+                    ]);
+                } else if (lbCurrentTab === 'libraries') {
+                    columns = ['Rank', 'Library', 'Type', 'Phone', 'Location', 'Total Visits', 'Specimen Copies', 'Spot Sale (BDT)', 'Last Visit'];
+                    rowsToPrint = currentRows.map(r => [
+                        { text: '#' + r.rank, align: 'center', className: 'fw-bold' },
+                        { text: r.name, align: 'left', className: 'fw-bold' },
+                        { text: r.sub_type || '—', align: 'center' },
+                        { text: r.phone || '—', align: 'center' },
+                        { text: r.location || '—', align: 'left' },
+                        { text: r.total_visits || 0, align: 'center', className: 'fw-bold' },
+                        { text: r.specimen_qty || 0, align: 'center' },
+                        { text: formatMoney(r.spot_sale_total), align: 'right', className: 'fw-bold' },
+                        { text: r.last_visit_date || '—', align: 'center' }
+                    ]);
+                } else {
+                    columns = ['Rank', 'Teacher', 'Institution', 'Phone', 'Location', 'Total Visits', 'Specimen Copies', 'Spot Sale (BDT)', 'Last Visit'];
+                    rowsToPrint = currentRows.map(r => [
+                        { text: '#' + r.rank, align: 'center', className: 'fw-bold' },
+                        { text: r.name, align: 'left', className: 'fw-bold' },
+                        { text: r.institution_name || '—', align: 'left' },
+                        { text: r.phone || '—', align: 'center' },
+                        { text: r.location || '—', align: 'left' },
+                        { text: r.total_visits || 0, align: 'center', className: 'fw-bold' },
+                        { text: r.specimen_qty || 0, align: 'center' },
+                        { text: formatMoney(r.spot_sale_total), align: 'right', className: 'fw-bold' },
+                        { text: r.last_visit_date || '—', align: 'center' }
+                    ]);
+                }
+
+                window.ReportPrint.print({
+                    title: tabTitles[lbCurrentTab] || 'Leaderboard Report',
+                    subtitle: `Period: ${periodLabel} | Sort By: ${$('#lbSortSelect option:selected').text()}`,
+                    orientation: 'landscape',
+                    columns: columns,
+                    rows: rowsToPrint
+                });
             });
 
             $('#leaderboardTabs').on('click', 'button[data-tab]', function() {

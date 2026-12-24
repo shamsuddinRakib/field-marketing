@@ -260,6 +260,117 @@
     </div>
 
     <div class="d-flex justify-content-end gap-2 mt-20">
+        <button type="button" id="btnPrintSaleDetails"
+            class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
+            <i class="ri-printer-line text-lg"></i>
+            Print Details
+        </button>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
     </div>
 </div>
+
+@php
+    $printProducts = $productBreakdown->values()->map(function ($p, $idx) {
+        return [
+            ['text' => $idx + 1, 'align' => 'center'],
+            ['text' => $p->product_name . ' (ID #' . $p->product_id . ')', 'align' => 'left', 'className' => 'fw-bold'],
+            ['text' => number_format((int) $p->total_quantity) . ' copies', 'align' => 'center'],
+            ['text' => '৳ ' . number_format((float) $p->avg_price, 2), 'align' => 'right'],
+            ['text' => '৳ ' . number_format((float) $p->total_amount, 2), 'align' => 'right', 'className' => 'fw-bold'],
+        ];
+    })->all();
+
+    $printSales = $sales->values()->map(function ($sale) {
+        $itemsText = $sale->items->map(function ($it) {
+            return ($it->product?->name ?? 'Product #' . $it->product_id) . ' (' . $it->quantity . ' × ৳' . number_format((float) $it->price, 2) . ')';
+        })->implode(', ');
+        $cust = $sale->customerName();
+        if ($sale->customerPhone() && $sale->customerPhone() !== '—') {
+            $cust .= ' (' . $sale->customerPhone() . ')';
+        }
+        return [
+            ['text' => '#' . $sale->id, 'align' => 'center', 'className' => 'fw-bold'],
+            ['text' => $sale->created_at?->format('d M Y h:i A') ?? '—', 'align' => 'center'],
+            ['text' => ucfirst($sale->customerType() ?: '—'), 'align' => 'center'],
+            ['text' => $cust, 'align' => 'left'],
+            ['text' => $itemsText ?: '—', 'align' => 'left'],
+            ['text' => '৳ ' . number_format((float) $sale->subtotal, 2), 'align' => 'right'],
+            ['text' => (float) $sale->discount > 0 ? '-৳ ' . number_format((float) $sale->discount, 2) : '—', 'align' => 'right'],
+            ['text' => '৳ ' . number_format((float) $sale->total, 2), 'align' => 'right', 'className' => 'fw-bold'],
+        ];
+    })->all();
+
+    $printCustomers = [
+        [
+            ['text' => 'Teachers', 'align' => 'left', 'className' => 'fw-bold'],
+            ['text' => (int) $totals['teacher_count'], 'align' => 'center'],
+            ['text' => '৳ ' . number_format((float) $totals['teacher_amount'], 2), 'align' => 'right', 'className' => 'fw-bold'],
+        ],
+        [
+            ['text' => 'Libraries', 'align' => 'left', 'className' => 'fw-bold'],
+            ['text' => (int) $totals['library_count'], 'align' => 'center'],
+            ['text' => '৳ ' . number_format((float) $totals['library_amount'], 2), 'align' => 'right', 'className' => 'fw-bold'],
+        ],
+        [
+            ['text' => 'Students', 'align' => 'left', 'className' => 'fw-bold'],
+            ['text' => (int) $totals['student_count'], 'align' => 'center'],
+            ['text' => '৳ ' . number_format((float) $totals['student_amount'], 2), 'align' => 'right', 'className' => 'fw-bold'],
+        ],
+    ];
+
+    $baseTitle = 'Sale Amount Details — ' . $user->name . (!empty($mr->employee_id) ? ' (' . $mr->employee_id . ')' : '');
+    $baseSubtitle = 'Period: ' . ($filters['period_label'] ?? 'All Time') . ' | Customer Filter: ' . ucfirst($filters['type'] ?? 'all');
+
+    $printByTab = [
+        '#tabProducts' => [
+            'title' => $baseTitle . ' — Products Sold',
+            'subtitle' => $baseSubtitle,
+            'orientation' => 'portrait',
+            'columns' => ['#', 'Product / Book Title', 'Quantity Sold', 'Unit Price (Avg)', 'Total Sale Amount'],
+            'rows' => $printProducts,
+            'footerRows' => [[
+                ['text' => 'Total:', 'colspan' => 2, 'align' => 'right'],
+                ['text' => number_format($totals['total_books_sold']) . ' copies', 'align' => 'center'],
+                ['text' => ''],
+                ['text' => '৳ ' . number_format((float) $productBreakdown->sum('total_amount'), 2), 'align' => 'right'],
+            ]],
+        ],
+        '#tabSales' => [
+            'title' => $baseTitle . ' — Sales Transactions',
+            'subtitle' => $baseSubtitle,
+            'orientation' => 'landscape',
+            'columns' => ['Sale #', 'Date & Time', 'Type', 'Customer Details', 'Products Sold', 'Subtotal', 'Discount', 'Net Total'],
+            'rows' => $printSales,
+            'footerRows' => [[
+                ['text' => 'Total (' . $sales->count() . ' Sales):', 'colspan' => 5, 'align' => 'right'],
+                ['text' => '৳ ' . number_format((float) $sales->sum('subtotal'), 2), 'align' => 'right'],
+                ['text' => '-৳ ' . number_format((float) $sales->sum('discount'), 2), 'align' => 'right'],
+                ['text' => '৳ ' . number_format((float) $sales->sum('total'), 2), 'align' => 'right'],
+            ]],
+        ],
+        '#tabCustomers' => [
+            'title' => $baseTitle . ' — Customer Breakdown',
+            'subtitle' => $baseSubtitle,
+            'orientation' => 'portrait',
+            'columns' => ['Customer Type', 'Transactions', 'Total Amount'],
+            'rows' => $printCustomers,
+            'footerRows' => [[
+                ['text' => 'Total:', 'align' => 'right'],
+                ['text' => (int) ($totals['teacher_count'] + $totals['library_count'] + $totals['student_count']), 'align' => 'center'],
+                ['text' => '৳ ' . number_format((float) ($totals['teacher_amount'] + $totals['library_amount'] + $totals['student_amount']), 2), 'align' => 'right'],
+            ]],
+        ],
+    ];
+@endphp
+
+<script>
+    (function() {
+        const printByTab = @json($printByTab);
+        $('#btnPrintSaleDetails').off('click').on('click', function() {
+            if (!window.ReportPrint) return;
+            const activeTarget = $('#saleDetailTabs .nav-link.active').attr('data-bs-target') || '#tabProducts';
+            const payload = printByTab[activeTarget] || printByTab['#tabProducts'];
+            window.ReportPrint.print(payload);
+        });
+    })();
+</script>

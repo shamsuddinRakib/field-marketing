@@ -217,13 +217,13 @@
                 <input type="text" id="mpSearchInput" class="form-control form-control-sm" style="width: 210px;"
                     placeholder="Search MR or ID...">
                 <button type="button" id="btnExportMpCsv"
-                    class="btn btn-outline-success btn-sm px-12 py-6 radius-8 d-inline-flex align-items-center gap-1">
-                    <iconify-icon icon="solar:file-download-outline" class="text-base"></iconify-icon>
+                    class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1">
+                    <iconify-icon icon="mdi:file-excel-outline" class="text-lg"></iconify-icon>
                     Export CSV
                 </button>
                 <button type="button" id="btnPrintMp"
-                    class="btn btn-outline-warning btn-sm px-12 py-6 radius-8 d-inline-flex align-items-center gap-1">
-                    <iconify-icon icon="solar:printer-outline" class="text-base"></iconify-icon>
+                    class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
+                    <iconify-icon icon="solar:printer-outline" class="text-lg"></iconify-icon>
                     Print
                 </button>
             </div>
@@ -299,6 +299,11 @@
     <script>
         (function() {
             window.S2 && window.S2.auto && window.S2.auto();
+            if ($.fn.select2) {
+                $('#mpPeriod').select2({
+                    width: '100%'
+                });
+            }
 
             const $form = $('#mrPerfForm');
             let allRows = [];
@@ -412,7 +417,7 @@
             });
 
             $('#btnResetMp').on('click', function() {
-                $('#mpPeriod').val('current_quarter');
+                $('#mpPeriod').val('current_quarter').trigger('change.select2');
                 $('#mpUserFilter').val(null).trigger('change.select2');
                 $('#mpSearchInput').val('');
                 syncPeriodVisibility();

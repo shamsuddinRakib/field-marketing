@@ -266,7 +266,7 @@
                     Export CSV
                 </button>
                 <button type="button" id="btnPrintReport"
-                    class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" onclick="window.print()">
+                    class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
                     <iconify-icon icon="solar:printer-outline" class="text-lg"></iconify-icon>
                     Print
                 </button>
@@ -463,13 +463,12 @@
                                 <div class="text-xs text-secondary-light mt-1">Prod: ${r.specimen_raw_visits || 0} | Visit: ${r.visit_only_raw_visits || 0}</div>
                             </td>
                             <td class="text-end d-print-none">
-                                <button type="button"
-                                    class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 AjaxModal"
+                                <a href="#"
+                                    class="btn btn-sm btn-outline-primary px-12 py-6 radius-8 d-inline-flex align-items-center gap-1 text-nowrap AjaxModal"
                                     data-ajax-modal="${escapeHtml(r.details_url)}"
-                                    data-size="xl">
-                                    <iconify-icon icon="solar:eye-outline" class="text-base"></iconify-icon>
-                                    View Details
-                                </button>
+                                    data-size="xl" title="View Details">
+                                    <i class="ri-eye-line"></i> Details
+                                </a>
                             </td>
                         </tr>
                     `;
@@ -521,6 +520,60 @@
                 syncPeriodVisibility();
                 $searchInput.val('');
                 loadReportData();
+            });
+
+            // Print using global ReportPrint format
+            $('#btnPrintReport').on('click', function() {
+                const search = $.trim($searchInput.val()).toLowerCase();
+                const filtered = !search ? currentRows : currentRows.filter(function(r) {
+                    return (r.mr_name && r.mr_name.toLowerCase().includes(search)) ||
+                           (r.mr_phone && r.mr_phone.toLowerCase().includes(search)) ||
+                           (r.employee_id && r.employee_id.toLowerCase().includes(search));
+                });
+
+                let sumTeachers = 0, sumLibraries = 0, sumUnique = 0, sumRaw = 0;
+                const rowsToPrint = filtered.map(function(r, idx) {
+                    const uT = parseInt(r.unique_teacher_visits || 0, 10);
+                    const uL = parseInt(r.unique_library_visits || 0, 10);
+                    const tU = parseInt(r.total_unique_visits || 0, 10);
+                    const tR = parseInt(r.total_raw_visits || 0, 10);
+
+                    sumTeachers += uT;
+                    sumLibraries += uL;
+                    sumUnique += tU;
+                    sumRaw += tR;
+
+                    const mrLabel = r.employee_id && r.employee_id !== '—'
+                        ? `${r.mr_name} (${r.employee_id})`
+                        : r.mr_name;
+
+                    return [
+                        { text: idx + 1, align: 'center' },
+                        { text: mrLabel, align: 'left', className: 'fw-bold' },
+                        { text: `${uT} (Raw: ${r.raw_teacher_visits || 0})`, align: 'center' },
+                        { text: `${uL} (Raw: ${r.raw_library_visits || 0})`, align: 'center' },
+                        { text: tU, align: 'center', className: 'fw-bold' },
+                        { text: `${tR} (Prod: ${r.specimen_raw_visits || 0} | Visit: ${r.visit_only_raw_visits || 0})`, align: 'center' }
+                    ];
+                });
+
+                window.ReportPrint.print({
+                    title: 'Specimen Visit Report (Quarter-Based Unique Count)',
+                    subtitle: $('#activePeriodBadge').text() || 'Current Quarter',
+                    orientation: 'landscape',
+                    columns: [
+                        '#', 'Marketing Representative', 'Unique Teacher Visits',
+                        'Unique Library Visits', 'Total Unique Visits', 'Total Actual Visits (Raw)'
+                    ],
+                    rows: rowsToPrint,
+                    footerRows: [[
+                        { text: `Total (${filtered.length} MRs):`, colspan: 2, align: 'right' },
+                        { text: sumTeachers, align: 'center' },
+                        { text: sumLibraries, align: 'center' },
+                        { text: sumUnique, align: 'center' },
+                        { text: sumRaw, align: 'center' }
+                    ]]
+                });
             });
 
             // Export CSV
