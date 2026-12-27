@@ -71,6 +71,7 @@ class AssignSpecimenController extends Controller
         $data = [];
         foreach ($rows as $b) {
             //$nameCol = '<strong>' . e(optional($b->user)->name ?? ('#' . $b->user_id)) . '</strong>';
+            $instTypeLabel = !empty($b->assign_inst_type) ? ucfirst($b->assign_inst_type) : '—';
             $nameCol = '<div>
                 <div><strong>Name:</strong> ' .
                 e(optional($b->user)->name ?? ('#' . $b->user_id)) .
@@ -78,6 +79,10 @@ class AssignSpecimenController extends Controller
                 <div class="text-secondary" style="font-size:12px;">
                     <strong>Phone:</strong> ' .
                 e(optional($b->user)->phone ?? '—') .
+                '</div>
+                <div class="text-secondary" style="font-size:12px;">
+                    <strong>Institution Type:</strong> ' .
+                e($instTypeLabel) .
                 '</div>
             </div>';
 

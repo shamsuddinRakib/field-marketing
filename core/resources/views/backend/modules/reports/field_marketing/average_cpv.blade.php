@@ -4,30 +4,6 @@
     <title>Average Cost Per Visit - Field Marketing | {{ config('app.name', 'Field Marketing') }}</title>
 @endsection
 
-@section('style')
-    <style>
-        @media print {
-            .d-print-none,
-            .no-print,
-            .sidebar,
-            .navbar-header,
-            .d-footer {
-                display: none !important;
-            }
-
-            .dashboard-main {
-                margin-left: 0 !important;
-                padding: 0 !important;
-            }
-
-            .card {
-                border: none !important;
-                box-shadow: none !important;
-            }
-        }
-    </style>
-@endsection
-
 @section('content')
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-24">
         <div>
@@ -160,7 +136,7 @@
                         </div>
                     </div>
                     <p class="fw-medium text-xs text-primary-light mt-12 mb-0">
-                        Total Expense ÷ Total Unique Teachers
+                        Total Expense ÷ Total Unique Institutions
                     </p>
                 </div>
             </div>
@@ -176,7 +152,8 @@
                         </div>
                         <div
                             class="w-44-px h-44-px bg-success-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
-                            <iconify-icon icon="solar:users-group-rounded-outline" class="text-white text-2xl"></iconify-icon>
+                            <iconify-icon icon="solar:users-group-rounded-outline"
+                                class="text-white text-2xl"></iconify-icon>
                         </div>
                     </div>
                     <p class="fw-medium text-xs text-primary-light mt-12 mb-0">
@@ -194,8 +171,8 @@
                 <h6 class="card-title mb-0 fw-semibold">Cost Per Visit Ranking (Low to High)</h6>
                 <span class="badge bg-danger-focus text-danger-main px-10 py-4 radius-6 text-xs fw-semibold"
                     id="acAvgBadge">AVERAGE COST PER VISIT: 0</span>
-                <span class="badge bg-primary-50 text-primary-600 px-10 py-4 radius-6 text-xs"
-                    id="acPeriodBadge">Current Quarter</span>
+                <span class="badge bg-primary-50 text-primary-600 px-10 py-4 radius-6 text-xs" id="acPeriodBadge">Current
+                    Quarter</span>
             </div>
 
             <div class="d-flex align-items-center gap-2 d-print-none flex-wrap">
@@ -251,6 +228,31 @@
             </div>
         </div>
     </div>
+@endsection
+
+@section('style')
+    <style>
+        @media print {
+
+            .d-print-none,
+            .no-print,
+            .sidebar,
+            .navbar-header,
+            .d-footer {
+                display: none !important;
+            }
+
+            .dashboard-main {
+                margin-left: 0 !important;
+                padding: 0 !important;
+            }
+
+            .card {
+                border: none !important;
+                box-shadow: none !important;
+            }
+        }
+    </style>
 @endsection
 
 @section('script')
@@ -326,7 +328,8 @@
                 let btns = '';
                 for (let p = 1; p <= totalPages; p++) {
                     const cls = p === currentPage ? 'btn-primary' : 'btn-outline-secondary';
-                    btns += `<button type="button" class="btn btn-sm ${cls} ac-page-btn" data-page="${p}">${p}</button>`;
+                    btns +=
+                    `<button type="button" class="btn btn-sm ${cls} ac-page-btn" data-page="${p}">${p}</button>`;
                 }
                 $('#acPageButtons').html(btns);
             }
@@ -358,7 +361,8 @@
                         $('#kpiAcTotalMrs').text(fmt(res.total_mrs));
 
                         if (res.lowest_mr) {
-                            const lowEmp = res.lowest_mr.employee_id ? ` (${res.lowest_mr.employee_id})` : '';
+                            const lowEmp = res.lowest_mr.employee_id ? ` (${res.lowest_mr.employee_id})` :
+                                '';
                             $('#kpiAcLowestMr').text(`${res.lowest_mr.mr_name}${lowEmp}`);
                             $('#kpiAcLowestVal').text(fmt(res.lowest_mr.cpv, 2));
                         } else {
@@ -409,10 +413,21 @@
             $('#btnPrintAc').on('click', function() {
                 const rowsToPrint = (filteredRows.length ? filteredRows : allRows).map(r => {
                     const name = r.employee_id ? `${r.mr_name} (${r.employee_id})` : r.mr_name;
-                    return [
-                        { text: String(r.sl).padStart(2, '0'), align: 'center', className: 'fw-bold' },
-                        { text: name, align: 'left', className: 'fw-bold' },
-                        { text: fmt(r.cpv, 2), align: 'center', className: 'fw-bold' }
+                    return [{
+                            text: String(r.sl).padStart(2, '0'),
+                            align: 'center',
+                            className: 'fw-bold'
+                        },
+                        {
+                            text: name,
+                            align: 'left',
+                            className: 'fw-bold'
+                        },
+                        {
+                            text: fmt(r.cpv, 2),
+                            align: 'center',
+                            className: 'fw-bold'
+                        }
                     ];
                 });
 
@@ -449,7 +464,8 @@
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `average_cost_per_visit_${currentPeriodLabel.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`;
+                a.download =
+                    `average_cost_per_visit_${currentPeriodLabel.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`;
                 a.click();
                 URL.revokeObjectURL(url);
             });

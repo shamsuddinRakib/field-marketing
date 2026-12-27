@@ -2,6 +2,7 @@
 
 @section('meta')
     <title>Division-Wise Representatives Performance - Field Marketing | {{ config('app.name', 'Field Marketing') }}</title>
+    
     <style>
         #divPerfForm .select2-container {
             width: 100% !important;
@@ -32,7 +33,6 @@
         }
     </style>
 @endsection
-
 
 
 @section('content')

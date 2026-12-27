@@ -17,12 +17,110 @@ class TeacherController extends Controller
     /**
      * Active teachers list (dropdown / search for the app).
      */
+    // public function index(Request $request)
+    // {
+    //     // $query = Teacher::query()
+    //     //     ->with('institution:id,institution_name,code')
+    //     //     ->where('status', 1);
+
+    //     $perPage = min(max((int) $request->input('per_page', 20), 1), 100);
+
+    //     $query = Teacher::query()
+    //         ->with([
+    //             'institution.upazila',
+    //             'institution.district',
+    //             'institution.division',
+    //             'upazila',
+    //             'district',
+    //             'division',
+    //         ])
+    //         ->where('status', 1);
+
+    //     if ($request->filled('institution_id')) {
+    //         $query->where('institution_id', $request->institution_id);
+    //     }
+
+    //     if ($request->filled('upazila_id')) {
+    //         $upazilaId = $request->upazila_id;
+    //         $query->where(function ($sub) use ($upazilaId) {
+    //             $sub->where('upazila_id', $upazilaId)
+    //                 ->orWhereHas('institution', fn($inst) => $inst->where('upazila_id', $upazilaId));
+    //         });
+    //     }
+
+    //     if ($request->filled('district_id')) {
+    //         $districtId = $request->district_id;
+    //         $query->where(function ($sub) use ($districtId) {
+    //             $sub->where('district_id', $districtId)
+    //                 ->orWhereHas('institution', fn($inst) => $inst->where('district_id', $districtId));
+    //         });
+    //     }
+
+    //     if ($request->filled('division_id')) {
+    //         $divisionId = $request->division_id;
+    //         $query->where(function ($sub) use ($divisionId) {
+    //             $sub->where('division_id', $divisionId)
+    //                 ->orWhereHas('institution', fn($inst) => $inst->where('division_id', $divisionId));
+    //         });
+    //     }
+
+    //     // if ($request->filled('search')) {
+    //     //     $search = $request->input('search');
+    //     //     $query->where(function ($q) use ($search) {
+    //     //         $q->where('teacher_name', 'like', "%{$search}%")
+    //     //             ->orWhere('designation', 'like', "%{$search}%")
+    //     //             ->orWhere('subject', 'like', "%{$search}%")
+    //     //             ->orWhere('department', 'like', "%{$search}%");
+    //     //     });
+    //     // }
+    //     if ($request->filled('search')) {
+    //         $search = trim($request->input('search'));
+
+    //         $query->where(function ($q) use ($search) {
+    //             $q->where('teacher_name', 'like', "%{$search}%")
+    //                 ->orWhere('phone', 'like', "%{$search}%")
+    //                 ->orWhere('designation', 'like', "%{$search}%")
+    //                 ->orWhere('subject', 'like', "%{$search}%")
+    //                 ->orWhere('department', 'like', "%{$search}%")
+    //                 ->orWhere('class_name', 'like', "%{$search}%")
+    //                 ->orWhere('address', 'like', "%{$search}%")
+    //                 ->orWhereHas('institution', function ($institutionQuery) use ($search) {
+    //                     $institutionQuery->where('institution_name', 'like', "%{$search}%")
+    //                         ->orWhere('code', 'like', "%{$search}%");
+    //                 })
+    //                 ->orWhereHas('upazila', function ($locationQuery) use ($search) {
+    //                     $locationQuery->where('upazila_name', 'like', "%{$search}%");
+    //                 })
+    //                 ->orWhereHas('district', function ($locationQuery) use ($search) {
+    //                     $locationQuery->where('district_name', 'like', "%{$search}%");
+    //                 })
+    //                 ->orWhereHas('division', function ($locationQuery) use ($search) {
+    //                     $locationQuery->where('name', 'like', "%{$search}%");
+    //                 });
+    //         });
+    //     }
+
+    //     // $teachers = $query->orderBy('teacher_name')->get();
+    //     $teachers = $query->orderBy('teacher_name')->paginate($perPage);
+
+
+    //     return response()->json([
+    //         'success' => true,
+    //         'message' => 'Teachers fetched successfully.',
+    //         'data' => TeacherResource::collection($teachers->items()),
+    //         'pagination' => [
+    //             'current_page' => $teachers->currentPage(),
+    //             'last_page' => $teachers->lastPage(),
+    //             'per_page' => $teachers->perPage(),
+    //             'total' => $teachers->total(),
+    //             'next_page_url' => $teachers->nextPageUrl(),
+    //             'prev_page_url' => $teachers->previousPageUrl(),
+    //         ],
+    //     ]);
+    // }
+
     public function index(Request $request)
     {
-        // $query = Teacher::query()
-        //     ->with('institution:id,institution_name,code')
-        //     ->where('status', 1);
-
         $perPage = min(max((int) $request->input('per_page', 20), 1), 100);
 
         $query = Teacher::query()
@@ -40,39 +138,21 @@ class TeacherController extends Controller
             $query->where('institution_id', $request->institution_id);
         }
 
-        if ($request->filled('upazila_id')) {
-            $upazilaId = $request->upazila_id;
-            $query->where(function ($sub) use ($upazilaId) {
-                $sub->where('upazila_id', $upazilaId)
-                    ->orWhereHas('institution', fn($inst) => $inst->where('upazila_id', $upazilaId));
-            });
+        // Only fall back to institution location when the teacher's own column is null
+        // so shared institutions (e.g. Private Batch) do not leak teachers from other territories.
+        foreach (['upazila_id', 'district_id', 'division_id'] as $locationColumn) {
+            if ($request->filled($locationColumn)) {
+                $locationId = $request->input($locationColumn);
+                $query->where(function ($sub) use ($locationColumn, $locationId) {
+                    $sub->where($locationColumn, $locationId)
+                        ->orWhere(function ($fallback) use ($locationColumn, $locationId) {
+                            $fallback->whereNull($locationColumn)
+                                ->whereHas('institution', fn ($inst) => $inst->where($locationColumn, $locationId));
+                        });
+                });
+            }
         }
 
-        if ($request->filled('district_id')) {
-            $districtId = $request->district_id;
-            $query->where(function ($sub) use ($districtId) {
-                $sub->where('district_id', $districtId)
-                    ->orWhereHas('institution', fn($inst) => $inst->where('district_id', $districtId));
-            });
-        }
-
-        if ($request->filled('division_id')) {
-            $divisionId = $request->division_id;
-            $query->where(function ($sub) use ($divisionId) {
-                $sub->where('division_id', $divisionId)
-                    ->orWhereHas('institution', fn($inst) => $inst->where('division_id', $divisionId));
-            });
-        }
-
-        // if ($request->filled('search')) {
-        //     $search = $request->input('search');
-        //     $query->where(function ($q) use ($search) {
-        //         $q->where('teacher_name', 'like', "%{$search}%")
-        //             ->orWhere('designation', 'like', "%{$search}%")
-        //             ->orWhere('subject', 'like', "%{$search}%")
-        //             ->orWhere('department', 'like', "%{$search}%");
-        //     });
-        // }
         if ($request->filled('search')) {
             $search = trim($request->input('search'));
 
@@ -100,27 +180,7 @@ class TeacherController extends Controller
             });
         }
 
-        // $teachers = $query->orderBy('teacher_name')->get();
         $teachers = $query->orderBy('teacher_name')->paginate($perPage);
-
-        // return response()->json([
-        //     'success' => true,
-        //     'message' => 'Teachers fetched successfully.',
-        //     'data' => $teachers->map(fn($teacher) => [
-        //         'id' => $teacher->id,
-        //         'name' => $teacher->teacher_name,
-        //         'designation' => $teacher->designation,
-        //         'department' => $teacher->department,
-        //         'subject' => $teacher->subject,
-        //         'class_name' => $teacher->class_name,
-        //         'institution' => $teacher->institution ? [
-        //             'id' => $teacher->institution->id,
-        //             'name' => $teacher->institution->institution_name,
-        //             'code' => $teacher->institution->code,
-        //         ] : null,
-        //     ]),
-        // ]);
-
 
         return response()->json([
             'success' => true,

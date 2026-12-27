@@ -2,6 +2,7 @@
 
 @section('meta')
     <title>MR Performance List - Field Marketing | {{ config('app.name', 'Field Marketing') }}</title>
+    
     <style>
         #mrPerfForm .select2-container {
             width: 100% !important;
@@ -127,7 +128,7 @@
                 <div class="card-body p-20">
                     <div class="d-flex align-items-center justify-content-between gap-2">
                         <div>
-                            <p class="fw-medium text-primary-light mb-1">Total Institutions</p>
+                            <p class="fw-medium text-primary-light mb-1">Unique Institutions</p>
                             <h5 class="mb-0 fw-bold" id="kpiMpInst">0</h5>
                         </div>
                         <div
@@ -136,7 +137,7 @@
                         </div>
                     </div>
                     <p class="fw-medium text-xs text-primary-light mt-12 mb-0">
-                        School + College + Coaching + Batch
+                        Unique institutions (excl. Library)
                     </p>
                 </div>
             </div>
@@ -177,7 +178,7 @@
                         </div>
                     </div>
                     <p class="fw-medium text-xs text-primary-light mt-12 mb-0">
-                        Posted Expense ÷ Unique Teachers
+                        Posted Expense ÷ Unique Institutions
                     </p>
                 </div>
             </div>
@@ -387,7 +388,7 @@
                         $('#mpPeriodBadge').text(currentLabel);
 
                         const s = res.summary || {};
-                        $('#kpiMpInst').text(fmt(s.total_institutions));
+                        $('#kpiMpInst').text(fmt(s.total_unique_institutions ?? s.total_institutions));
                         $('#kpiMpUniqueT').text(fmt(s.total_unique_teachers));
                         $('#kpiMpRawT').text(fmt(s.total_raw_teachers));
                         $('#kpiMpAvgCpv').text(fmt(s.avg_cpv, 2));

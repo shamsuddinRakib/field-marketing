@@ -128,7 +128,7 @@
                         <div>
                             <p class="text-secondary-light fw-medium mb-6 text-sm">CPV (Cost Per Visit)</p>
                             <h4 class="fw-semibold mb-6" id="costPerResult">—</h4>
-                            <span class="text-xs text-muted">Posted Expense ÷ Unique Teacher</span>
+                            <span class="text-xs text-muted">Posted Expense ÷ Unique Institution</span>
                         </div>
                         <span
                             class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-success-100 text-success-600 flex-shrink-0">
@@ -192,6 +192,8 @@
                             <th class="text-center">College</th>
                             <th class="text-center">Coaching</th>
                             <th class="text-center">Batch</th>
+                            <th class="text-center">Raw.Ins</th>
+                            <th class="text-center">U.Ins</th>
                             <th class="text-center">Unique Teacher</th>
                             <th class="text-center">Raw Teacher</th>
                             <th class="text-center">Library</th>
@@ -204,7 +206,7 @@
                     </thead>
                     <tbody id="cprTableBody">
                         <tr>
-                            <td colspan="14" class="text-center text-muted py-24">Loading...</td>
+                            <td colspan="16" class="text-center text-muted py-24">Loading...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -298,6 +300,8 @@
                         $('#typeBreakdownBadges').html(`
                             <span class="badge bg-primary-50 text-primary-600">Raw Teacher: ${tb.teacher || 0}</span>
                             <span class="badge bg-success-100 text-success-600">Unique Teacher: ${tb.unique_teacher || 0}</span>
+                            <span class="badge bg-primary-50 text-primary-600">Raw.Ins: ${res.raw_institution_visits ?? 0}</span>
+                            <span class="badge bg-warning-focus text-warning-main">U.Ins: ${res.unique_institution_visits ?? 0}</span>
                             <span class="badge bg-purple-focus text-purple-main bg-neutral-100 text-dark">Library: ${tb.library || 0}</span>
                             <span class="badge bg-info-focus text-info-main">School: ${tb.school || 0}</span>
                             <span class="badge bg-info-focus text-info-main">College: ${tb.college || 0}</span>
@@ -308,7 +312,7 @@
                         const rows = res.rows || [];
                         if (!rows.length) {
                             $('#cprTableBody').html(
-                                '<tr><td colspan="14" class="text-center text-muted py-24">No visits or posted expenses found for the selected filter.</td></tr>'
+                                '<tr><td colspan="16" class="text-center text-muted py-24">No visits or posted expenses found for the selected filter.</td></tr>'
                                 );
                             return;
                         }
@@ -328,6 +332,8 @@
                                     <td class="text-center">${row.college_visits}</td>
                                     <td class="text-center">${row.coaching_visits}</td>
                                     <td class="text-center">${row.batch_visits}</td>
+                                    <td class="text-center fw-medium text-primary">${row.raw_institution_visits ?? 0}</td>
+                                    <td class="text-center fw-semibold text-warning">${row.unique_institution_visits ?? 0}</td>
                                     <td class="text-center fw-semibold text-success">${row.unique_teacher_visits ?? 0}</td>
                                     <td class="text-center fw-medium text-primary">${row.teacher_visits}</td>
                                     <td class="text-center fw-medium text-info">${row.library_visits}</td>

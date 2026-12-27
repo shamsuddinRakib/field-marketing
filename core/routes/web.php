@@ -710,6 +710,8 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::post('field-marketing/average-cpv-ajax', [FieldMarketingReportController::class, 'averageCpvAjax'])->name('field-marketing.average-cpv.ajax');
         Route::get('field-marketing/division-performance', [FieldMarketingReportController::class, 'divisionPerformance'])->name('field-marketing.division-performance');
         Route::post('field-marketing/division-performance-ajax', [FieldMarketingReportController::class, 'divisionPerformanceAjax'])->name('field-marketing.division-performance.ajax');
+        Route::get('field-marketing/quarterly-cost', [FieldMarketingReportController::class, 'quarterlyCost'])->name('field-marketing.quarterly-cost');
+        Route::post('field-marketing/quarterly-cost-ajax', [FieldMarketingReportController::class, 'quarterlyCostAjax'])->name('field-marketing.quarterly-cost.ajax');
     });
 });
 

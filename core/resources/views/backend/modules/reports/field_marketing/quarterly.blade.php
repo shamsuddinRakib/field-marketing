@@ -2,6 +2,7 @@
 
 @section('meta')
     <title>Quarterly Team Performance - Field Marketing | {{ config('app.name', 'Field Marketing') }}</title>
+    
     <style>
         #quarterlyReportForm .select2-container {
             width: 100% !important;
@@ -32,8 +33,6 @@
         }
     </style>
 @endsection
-
-
 
 @section('content')
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-24">
@@ -137,7 +136,7 @@
                         </div>
                     </div>
                     <p class="fw-medium text-xs text-primary-light mt-12 mb-0">
-                        School-College + Coaching-Batch
+                        Present Quarter unique institutions
                     </p>
                 </div>
             </div>
@@ -177,7 +176,7 @@
                         </div>
                     </div>
                     <p class="fw-medium text-xs text-primary-light mt-12 mb-0">
-                        Posted Expense ÷ Unique Teachers
+                        Posted Expense ÷ Unique Institutions
                     </p>
                 </div>
             </div>
@@ -228,13 +227,6 @@
         </div>
 
         <div class="card-body">
-            {{-- Custom Printable Header (kept commented for separate download/print format)
-            <div class="text-center mb-20">
-                <h5 class="fw-bold mb-2">QUARTERLY TEAM PERFORMANCE</h5>
-                <div class="text-secondary fw-medium" id="quarterlyPrintSubtitle">QUARTER</div>
-            </div>
-            --}}
-
             <div class="table-responsive">
                 <table class="table bordered-table mb-0 align-middle">
                     <thead>
@@ -348,7 +340,7 @@
                         );
 
                         const cm = res.current_metrics || {};
-                        $('#kpiInstTotal').text(fmt((cm.school_college || 0) + (cm.coaching_batch || 0),
+                        $('#kpiInstTotal').text(fmt(cm.unique_institutions ?? ((cm.school_college || 0) + (cm.coaching_batch || 0)),
                             false));
                         $('#kpiUniqueTeachers').text(fmt(cm.teachers || 0, false));
                         $('#kpiCpv').text(fmt(cm.cpv || 0, true));

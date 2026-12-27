@@ -4,6 +4,28 @@
     <title>Specimen Assign</title>
 @endsection
 
+@section('style')
+    <style>
+        /* Prevent nested vertical scroll jitter/jumping between DataTables scrollBody and page scroll */
+        #branchesTable_wrapper .dataTables_scrollBody {
+            max-height: none !important;
+            height: auto !important;
+            overflow-y: visible !important;
+            overflow-x: auto !important;
+            overflow-anchor: none;
+        }
+
+        #branchesTable_wrapper .dataTables_scrollHead {
+            overflow: hidden !important;
+        }
+
+        #branchesTable_wrapper table.dataTable thead th:first-child {
+            min-width: 74px;
+            padding-right: 24px !important;
+        }
+    </style>
+@endsection
+
 @section('content')
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-24">
         <div>
@@ -96,6 +118,15 @@
         window.AssignSpecimenIndex = {
             onLoad: function() {}
         };
+
+        $(function() {
+            const $dt = $('#branchesTable');
+            $dt.on('draw.dt', function() {
+                if ($.fn.dataTable && $.fn.dataTable.isDataTable($dt)) {
+                    $dt.DataTable().columns.adjust();
+                }
+            });
+        });
 
 
         $(document).on('click', '.btn-branch-delete', function(e) {

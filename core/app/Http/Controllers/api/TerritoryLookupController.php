@@ -189,9 +189,9 @@ class TerritoryLookupController extends Controller
             ])
             ->where('status', 1);
 
-        if ($institutionId !== null) {
-            $allowedScopeIds = $upazilaId !== null ? [$upazilaId] : $assignedUpazilaIds;
+        $allowedScopeIds = $upazilaId !== null ? [$upazilaId] : $assignedUpazilaIds;
 
+        if ($institutionId !== null) {
             $institutionInTerritory = Institution::query()
                 ->where('id', $institutionId)
                 ->where('status', 1)
@@ -205,19 +205,18 @@ class TerritoryLookupController extends Controller
                 return $this->emptyPaginatedResponse('Selected institution is outside your assigned territory.', $mr->id);
             }
 
-            // Once institution_id is verified, return all active teachers under that institution (matches backend select2).
             $query->where('institution_id', $institutionId);
-        } elseif ($upazilaId !== null) {
-            $query->where(function ($sub) use ($upazilaId) {
-                $sub->where('upazila_id', $upazilaId)
-                    ->orWhereHas('institution', fn ($inst) => $inst->where('upazila_id', $upazilaId));
-            });
-        } else {
-            $query->where(function ($sub) use ($assignedUpazilaIds) {
-                $sub->whereIn('upazila_id', $assignedUpazilaIds)
-                    ->orWhereHas('institution', fn ($inst) => $inst->whereIn('upazila_id', $assignedUpazilaIds));
-            });
         }
+
+        // Scope teachers to the MR's target upazilas; only fall back to institution upazila when teacher.upazila_id is null
+        // so shared institutions (e.g. Private Batch) do not leak teachers from other territories.
+        $query->where(function ($sub) use ($allowedScopeIds) {
+            $sub->whereIn('upazila_id', $allowedScopeIds)
+                ->orWhere(function ($fallback) use ($allowedScopeIds) {
+                    $fallback->whereNull('upazila_id')
+                        ->whereHas('institution', fn ($inst) => $inst->whereIn('upazila_id', $allowedScopeIds));
+                });
+        });
 
         $search = trim((string) $request->input('search', ''));
         if ($search !== '') {

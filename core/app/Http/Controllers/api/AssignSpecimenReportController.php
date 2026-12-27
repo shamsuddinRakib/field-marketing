@@ -17,17 +17,11 @@ class AssignSpecimenReportController extends Controller
     public function report(Request $request)
     {
         $request->validate([
-            /** Reporting period preset (defaults to current_quarter). */
             'period'     => ['nullable', 'string', 'in:current_quarter,last_quarter,q1,q2,q3,q4,all_quarters,custom'],
-            /** Year filter for q1-q4 or all_quarters (e.g. 2026). */
             'year'       => ['nullable', 'integer', 'min:2020', 'max:2030'],
-            /** Custom range start date (YYYY-MM-DD, used when period=custom). */
             'start_date' => ['nullable', 'date'],
-            /** Custom range end date (YYYY-MM-DD, used when period=custom). */
             'end_date'   => ['nullable', 'date'],
-            /** Filter by target type. */
             'type'       => ['nullable', 'string', 'in:all,teacher,library'],
-            /** Filter by visit mode (with specimen product or visit only). */
             'visit_type' => ['nullable', 'string', 'in:all,specimen,visit_only'],
         ]);
 

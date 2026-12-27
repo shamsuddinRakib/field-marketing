@@ -177,6 +177,9 @@ $rawTeacher = (int) ($visitRollup?->raw_teacher_visits ?? 0);
             $uniqueTeacher = (int) ($monthTeacherStats?->unique_teacher_m ?? 0);
             $rawTeacher = (int) ($monthTeacherStats?->raw_teacher_m ?? 0);
 
+            $instStart = $monthStart;
+            $instEnd   = $monthEnd;
+
             $cpvExpense = (float) Expense::where(function ($q) use ($userId) {
                     $q->where('user_id', $userId)
                       ->orWhere('created_by', $userId);
@@ -186,11 +189,34 @@ $rawTeacher = (int) ($visitRollup?->raw_teacher_visits ?? 0);
                 ->whereDate('expense_date', '<=', $monthEnd)
                 ->sum('total_amount');
         } else {
+            $instStart = $request->filled('date') ? $request->date : $request->from_date;
+            $instEnd   = $request->filled('date') ? $request->date : $request->to_date;
             $cpvExpense = $totalExpense;
         }
 
-        // CPV & CPD (excluding library; both use unique teacher count; raw teacher CPD kept commented)
-        $cpv = $uniqueTeacher > 0 ? round($cpvExpense / $uniqueTeacher, 2) : 0.0;
+        $instQuarterAgg = DB::table('assign_specimens as asp')
+            ->leftJoin('teachers as t', 't.id', '=', 'asp.teacher_id')
+            ->where('asp.user_id', $userId)
+            ->whereNotNull('asp.teacher_id')
+            ->whereBetween(DB::raw('COALESCE(asp.visit_date, DATE(asp.created_at))'), [$instStart, $instEnd])
+            ->selectRaw("
+                YEAR(COALESCE(asp.visit_date, DATE(asp.created_at))) AS visit_year,
+                QUARTER(COALESCE(asp.visit_date, DATE(asp.created_at))) AS visit_quarter,
+                COUNT(DISTINCT COALESCE(CAST(t.institution_id AS CHAR), CONCAT('t_', asp.teacher_id))) AS unique_institution_q
+            ")
+            ->groupBy(
+                DB::raw('YEAR(COALESCE(asp.visit_date, DATE(asp.created_at)))'),
+                DB::raw('QUARTER(COALESCE(asp.visit_date, DATE(asp.created_at)))')
+            );
+
+        $uniqueInstitution = (int) (DB::query()
+            ->fromSub($instQuarterAgg, 'iq')
+            ->selectRaw('COALESCE(SUM(iq.unique_institution_q), 0) AS total_inst')
+            ->value('total_inst') ?? 0);
+
+        // CPV & CPD (excluding library; CPV uses unique institution, CPD uses unique teacher; previous formulas kept commented)
+        // $cpv = $uniqueTeacher > 0 ? round($cpvExpense / $uniqueTeacher, 2) : 0.0;
+        $cpv = $uniqueInstitution > 0 ? round($cpvExpense / $uniqueInstitution, 2) : 0.0;
         // $cpd = $rawTeacher > 0 ? round($cpvExpense / $rawTeacher, 2) : 0.0;
         $cpd = $uniqueTeacher > 0 ? round($cpvExpense / $uniqueTeacher, 2) : 0.0;
 

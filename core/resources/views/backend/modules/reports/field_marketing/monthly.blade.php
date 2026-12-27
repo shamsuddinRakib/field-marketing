@@ -2,6 +2,7 @@
 
 @section('meta')
     <title>Monthly Report - Field Marketing | {{ config('app.name', 'Field Marketing') }}</title>
+    
     <style>
         #monthlyReportForm .select2-container {
             width: 100% !important;
@@ -29,35 +30,6 @@
             position: relative;
             z-index: 2;
             margin-right: 4px;
-        }
-    </style>
-
-    <style>
-        @media print {
-
-            .d-print-none,
-            .no-print,
-            .sidebar,
-            .navbar-header,
-            .d-footer {
-                display: none !important;
-            }
-
-            .dashboard-main {
-                margin-left: 0 !important;
-                padding: 0 !important;
-            }
-
-            .card {
-                border: none !important;
-                box-shadow: none !important;
-            }
-
-            table th,
-            table td {
-                font-size: 11px !important;
-                padding: 4px 6px !important;
-            }
         }
     </style>
 @endsection
@@ -304,6 +276,37 @@
     </div>
 @endsection
 
+@section('style')
+    <style>
+        @media print {
+
+            .d-print-none,
+            .no-print,
+            .sidebar,
+            .navbar-header,
+            .d-footer {
+                display: none !important;
+            }
+
+            .dashboard-main {
+                margin-left: 0 !important;
+                padding: 0 !important;
+            }
+
+            .card {
+                border: none !important;
+                box-shadow: none !important;
+            }
+
+            table th,
+            table td {
+                font-size: 11px !important;
+                padding: 4px 6px !important;
+            }
+        }
+    </style>
+@endsection
+
 @section('script')
     <script>
         (function() {
@@ -479,18 +482,53 @@
             $('#btnPrintMonthly').on('click', function() {
                 const rowsToPrint = (filteredRows.length ? filteredRows : allRows).map((r, idx) => {
                     const name = r.employee_id ? `${r.mr_name} (${r.employee_id})` : r.mr_name;
-                    return [
-                        { text: idx + 1, align: 'center' },
-                        { text: name, align: 'left', className: 'fw-bold' },
-                        { text: r.designation, align: 'left' },
-                        { text: fmt(r.da), align: 'right' },
-                        { text: fmt(r.hr), align: 'right' },
-                        { text: fmt(r.total_da), align: 'right', className: 'fw-bold' },
-                        { text: fmt(r.ta), align: 'right' },
-                        { text: fmt(r.ma), align: 'right' },
-                        { text: fmt(r.tob), align: 'right' },
-                        { text: fmt(r.o_exp), align: 'right' },
-                        { text: fmt(r.total), align: 'right', className: 'fw-bold' }
+                    return [{
+                            text: idx + 1,
+                            align: 'center'
+                        },
+                        {
+                            text: name,
+                            align: 'left',
+                            className: 'fw-bold'
+                        },
+                        {
+                            text: r.designation,
+                            align: 'left'
+                        },
+                        {
+                            text: fmt(r.da),
+                            align: 'right'
+                        },
+                        {
+                            text: fmt(r.hr),
+                            align: 'right'
+                        },
+                        {
+                            text: fmt(r.total_da),
+                            align: 'right',
+                            className: 'fw-bold'
+                        },
+                        {
+                            text: fmt(r.ta),
+                            align: 'right'
+                        },
+                        {
+                            text: fmt(r.ma),
+                            align: 'right'
+                        },
+                        {
+                            text: fmt(r.tob),
+                            align: 'right'
+                        },
+                        {
+                            text: fmt(r.o_exp),
+                            align: 'right'
+                        },
+                        {
+                            text: fmt(r.total),
+                            align: 'right',
+                            className: 'fw-bold'
+                        }
                     ];
                 });
 
@@ -502,17 +540,46 @@
                         'D.A', 'H.R', 'Total D.A', 'T.A', 'M.A', 'TOB', 'O.Exp', 'Total'
                     ],
                     rows: rowsToPrint,
-                    footerRows: [[
-                        { text: 'Total', colspan: 3, align: 'center' },
-                        { text: fmt(currentTotals.da), align: 'right' },
-                        { text: fmt(currentTotals.hr), align: 'right' },
-                        { text: fmt(currentTotals.total_da), align: 'right' },
-                        { text: fmt(currentTotals.ta), align: 'right' },
-                        { text: fmt(currentTotals.ma), align: 'right' },
-                        { text: fmt(currentTotals.tob), align: 'right' },
-                        { text: fmt(currentTotals.o_exp), align: 'right' },
-                        { text: fmt(currentTotals.total), align: 'right' }
-                    ]]
+                    footerRows: [
+                        [{
+                                text: 'Total',
+                                colspan: 3,
+                                align: 'center'
+                            },
+                            {
+                                text: fmt(currentTotals.da),
+                                align: 'right'
+                            },
+                            {
+                                text: fmt(currentTotals.hr),
+                                align: 'right'
+                            },
+                            {
+                                text: fmt(currentTotals.total_da),
+                                align: 'right'
+                            },
+                            {
+                                text: fmt(currentTotals.ta),
+                                align: 'right'
+                            },
+                            {
+                                text: fmt(currentTotals.ma),
+                                align: 'right'
+                            },
+                            {
+                                text: fmt(currentTotals.tob),
+                                align: 'right'
+                            },
+                            {
+                                text: fmt(currentTotals.o_exp),
+                                align: 'right'
+                            },
+                            {
+                                text: fmt(currentTotals.total),
+                                align: 'right'
+                            }
+                        ]
+                    ]
                 });
             });
 

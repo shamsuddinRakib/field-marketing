@@ -188,5 +188,32 @@
                 </div>
             </a>
         </div>
+
+        {{-- 7. Quarterly Cost --}}
+        <div class="col-xl-4 col-md-6">
+            <a href="{{ route('report.field-marketing.quarterly-cost') }}" class="text-decoration-none d-block h-100">
+                <div class="card radius-12 h-100 border hover-border-primary shadow-none transition-all">
+                    <div class="card-body p-24 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex align-items-center justify-content-between mb-16">
+                                <span
+                                    class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-danger-100 text-danger-600">
+                                    <iconify-icon icon="solar:calculator-bold-duotone" class="text-2xl"></iconify-icon>
+                                </span>
+                                <span class="badge bg-success-100 text-success-600 px-10 py-4 radius-6 text-xs">Active</span>
+                            </div>
+                            <h6 class="fw-semibold text-dark mb-8">Quarterly Cost</h6>
+                            <p class="text-secondary-light text-sm mb-0">
+                                3-month Quarter cost sheet: Salary, T.A, D.A, House Rent, M.A, Others (incl. H.A), TOB &amp; Specimen Copy.
+                            </p>
+                        </div>
+                        <div class="mt-20 d-flex align-items-center text-primary-600 fw-semibold text-sm gap-1">
+                            <span>Open Report</span>
+                            <iconify-icon icon="solar:arrow-right-outline" class="text-base"></iconify-icon>
+                        </div>
+                    </div>
+                </div>
+            </a>
+        </div>
     </div>
 @endsection

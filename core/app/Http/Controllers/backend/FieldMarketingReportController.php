@@ -177,6 +177,210 @@ class FieldMarketingReportController extends Controller
     }
 
     /**
+     * Display the Quarterly Cost report page (3-month breakdown of Salary, Expenses & Specimen Copy).
+     */
+    public function quarterlyCost()
+    {
+        $now            = Carbon::now();
+        $currentQuarter = $now->quarter;
+        $currentYear    = $now->year;
+        $years          = range(max(2024, $currentYear - 3), $currentYear + 1);
+        rsort($years);
+
+        return view('backend.modules.reports.field_marketing.quarterly_cost', compact(
+            'currentQuarter',
+            'currentYear',
+            'years'
+        ));
+    }
+
+    /**
+     * AJAX JSON provider for Quarterly Cost (Salary + Expense Categories + Specimen Copy per month).
+     */
+    public function quarterlyCostAjax(Request $request)
+    {
+        $data = $request->validate([
+            'period'     => ['nullable', 'string', 'in:current_quarter,last_quarter,q1,q2,q3,q4,all_quarters,custom'],
+            'year'       => ['nullable', 'integer', 'between:2020,2100'],
+            'start_date' => ['nullable', 'date'],
+            'end_date'   => ['nullable', 'date', 'after_or_equal:start_date'],
+            'salary'     => ['nullable', 'numeric', 'min:0'],
+            'user_id'    => ['nullable', 'integer', 'exists:users,id'],
+        ]);
+
+        [$startDate, $endDate, $periodLabel] = $this->resolvePeriodRange($data);
+        $periodType    = $data['period'] ?? 'current_quarter';
+        $startCarbon   = Carbon::parse($startDate)->startOfMonth();
+        $endMonthStart = Carbon::parse($endDate)->startOfMonth();
+
+        if ($periodType === 'all_quarters' || $periodType === 'custom') {
+            $quarterLabel = strtoupper($periodLabel);
+        } else {
+            $quarterNumber = $startCarbon->quarter;
+            $quarterYear   = $startCarbon->year;
+            $quarterLabel  = "QUARTER-{$quarterNumber} ({$quarterYear})";
+        }
+
+        $filterUserId = !empty($data['user_id']) ? (int) $data['user_id'] : null;
+        $monthlySalary = round((float) ($data['salary'] ?? 0), 2);
+
+        $expenseRows = DB::table('expenses as e')
+            ->join('expense_items as ei', 'ei.expense_id', '=', 'e.id')
+            ->leftJoin('expense_categories as ec', 'ec.id', '=', 'ei.expense_category_id')
+            ->where('e.status', 'posted')
+            ->whereBetween('e.expense_date', [$startDate, $endDate])
+            ->when($filterUserId, fn($q) => $q->where('e.user_id', $filterUserId))
+            ->selectRaw("
+                YEAR(e.expense_date) AS yr,
+                MONTH(e.expense_date) AS mo,
+                LOWER(COALESCE(ec.name, '')) AS cat_name,
+                COALESCE(SUM(ei.amount), 0) AS total_amt
+            ")
+            ->groupBy(DB::raw('YEAR(e.expense_date)'), DB::raw('MONTH(e.expense_date)'), DB::raw("LOWER(COALESCE(ec.name, ''))"))
+            ->get();
+
+        // Specimen copy cost from book_requests + book_request_items (only request_type = 'specimen', status = 'received')
+        $specimenRows = DB::table('book_requests as br')
+            ->join('book_request_items as bri', 'bri.book_request_id', '=', 'br.id')
+            ->join('products as p', 'p.id', '=', 'bri.product_id')
+            ->leftJoin('marketing_representatives as mr', 'mr.id', '=', 'br.marketing_representative_id')
+            ->whereNull('br.deleted_at')
+            ->whereNull('bri.deleted_at')
+            ->whereNull('p.deleted_at')
+            ->where('br.request_type', 'specimen')
+            ->where('br.status', 'received')
+            ->whereBetween(DB::raw('COALESCE(br.request_date, DATE(br.created_at))'), [$startDate, $endDate])
+            ->when($filterUserId, fn($q) => $q->where('mr.user_id', $filterUserId))
+            ->selectRaw("
+                YEAR(COALESCE(br.request_date, DATE(br.created_at))) AS yr,
+                MONTH(COALESCE(br.request_date, DATE(br.created_at))) AS mo,
+                COALESCE(SUM(bri.quantity * COALESCE(p.price, 0)), 0) AS specimen_amt
+            ")
+            ->groupBy(
+                DB::raw('YEAR(COALESCE(br.request_date, DATE(br.created_at)))'),
+                DB::raw('MONTH(COALESCE(br.request_date, DATE(br.created_at)))')
+            )
+            ->get()
+            ->keyBy(fn($r) => sprintf('%04d-%02d', $r->yr, $r->mo));
+
+        $specimenStatusTotals = DB::table('book_requests as br')
+            ->join('book_request_items as bri', 'bri.book_request_id', '=', 'br.id')
+            ->join('products as p', 'p.id', '=', 'bri.product_id')
+            ->leftJoin('marketing_representatives as mr', 'mr.id', '=', 'br.marketing_representative_id')
+            ->whereNull('br.deleted_at')
+            ->whereNull('bri.deleted_at')
+            ->whereNull('p.deleted_at')
+            ->where('br.request_type', 'specimen')
+            ->whereBetween(DB::raw('COALESCE(br.request_date, DATE(br.created_at))'), [$startDate, $endDate])
+            ->when($filterUserId, fn($q) => $q->where('mr.user_id', $filterUserId))
+            ->selectRaw("
+                LOWER(COALESCE(br.status, '')) AS st,
+                COALESCE(SUM(bri.quantity), 0) AS total_qty,
+                COALESCE(SUM(bri.quantity * COALESCE(p.price, 0)), 0) AS total_amt
+            ")
+            ->groupBy(DB::raw("LOWER(COALESCE(br.status, ''))"))
+            ->get()
+            ->keyBy('st');
+
+        $specimenPendingTotal   = round((float) ($specimenStatusTotals->get('pending')->total_amt ?? 0), 2);
+        $specimenPendingQty     = (int) ($specimenStatusTotals->get('pending')->total_qty ?? 0);
+        $specimenApprovedTotal  = round((float) ($specimenStatusTotals->get('approved')->total_amt ?? 0), 2);
+        $specimenApprovedQty    = (int) ($specimenStatusTotals->get('approved')->total_qty ?? 0);
+        $specimenReceivedQty    = (int) ($specimenStatusTotals->get('received')->total_qty ?? 0);
+        $specimenRejectedTotal  = round((float) ($specimenStatusTotals->get('rejected')->total_amt ?? 0), 2);
+        $specimenRejectedQty    = (int) ($specimenStatusTotals->get('rejected')->total_qty ?? 0);
+        $specimenRequestedTotal = round((float) $specimenStatusTotals->sum('total_amt'), 2);
+        $specimenRequestedQty   = (int) $specimenStatusTotals->sum('total_qty');
+
+        $months       = [];
+        $sumSalary    = 0.0;
+        $sumExpenses  = 0.0;
+        $sumSpecimen  = 0.0;
+        $sumGrand     = 0.0;
+
+        for ($mCursor = $startCarbon->copy(); $mCursor->lte($endMonthStart); $mCursor->addMonthNoOverflow()) {
+            $mCarbon  = $mCursor->copy();
+            $monthKey = $mCarbon->format('Y-m');
+
+            $cats = [
+                'ta'         => 0.0,
+                'da'         => 0.0,
+                'house_rent' => 0.0,
+                'ma'         => 0.0,
+                'others'     => 0.0,
+                'tob'        => 0.0,
+            ];
+
+            foreach ($expenseRows as $row) {
+                if (sprintf('%04d-%02d', $row->yr, $row->mo) !== $monthKey) {
+                    continue;
+                }
+                $amt  = (float) $row->total_amt;
+                $name = $row->cat_name;
+
+                if (str_contains($name, 'transport') || str_contains($name, '(ta)')) {
+                    $cats['ta'] += $amt;
+                } elseif (str_contains($name, 'daily') || str_contains($name, '(da)')) {
+                    $cats['da'] += $amt;
+                } elseif (str_contains($name, 'house rent')) {
+                    $cats['house_rent'] += $amt;
+                } elseif (str_contains($name, 'mobile')) {
+                    $cats['ma'] += $amt;
+                } elseif (str_contains($name, 'tob') || str_contains($name, 'trainee')) {
+                    $cats['tob'] += $amt;
+                } else {
+                    // Includes Other, Hotel Allowance (H.A), and any additional categories
+                    $cats['others'] += $amt;
+                }
+            }
+
+            foreach ($cats as $k => $v) {
+                $cats[$k] = round($v, 2);
+            }
+
+            $expenseSubtotal = round(array_sum($cats), 2);
+            $specimenCopy    = round((float) ($specimenRows->get($monthKey)->specimen_amt ?? 0), 2);
+            $grandTotal      = round($monthlySalary + $expenseSubtotal + $specimenCopy, 2);
+
+            $sumSalary   = round($sumSalary + $monthlySalary, 2);
+            $sumExpenses = round($sumExpenses + $expenseSubtotal, 2);
+            $sumSpecimen = round($sumSpecimen + $specimenCopy, 2);
+            $sumGrand    = round($sumGrand + $grandTotal, 2);
+
+            $months[] = [
+                'month_key'     => $monthKey,
+                'month_name'    => strtoupper($mCarbon->format('F')),
+                'salary'        => $monthlySalary,
+                'expenses'      => array_merge($cats, ['subtotal' => $expenseSubtotal]),
+                'specimen_copy' => $specimenCopy,
+                'grand_total'   => $grandTotal,
+            ];
+        }
+
+        return response()->json([
+            'quarter_label' => $quarterLabel,
+            'start_date'    => $startDate,
+            'end_date'      => $endDate,
+            'months'        => $months,
+            'summary'       => [
+                'salary_total'             => $sumSalary,
+                'expense_total'            => $sumExpenses,
+                'specimen_total'           => $sumSpecimen,
+                'specimen_received_qty'    => $specimenReceivedQty,
+                'specimen_requested_total' => $specimenRequestedTotal,
+                'specimen_requested_qty'   => $specimenRequestedQty,
+                'specimen_approved_total'  => $specimenApprovedTotal,
+                'specimen_approved_qty'    => $specimenApprovedQty,
+                'specimen_pending_total'   => $specimenPendingTotal,
+                'specimen_pending_qty'     => $specimenPendingQty,
+                'specimen_rejected_total'  => $specimenRejectedTotal,
+                'specimen_rejected_qty'    => $specimenRejectedQty,
+                'grand_total'              => $sumGrand,
+            ],
+        ]);
+    }
+
+    /**
      * Display the Marketing Representatives Performance List page.
      */
     public function mrPerformance()
@@ -759,6 +963,7 @@ class FieldMarketingReportController extends Controller
                     WHEN LOWER(COALESCE(asp.assign_inst_type, '')) IN ('coaching', 'batch')
                     THEN COALESCE(CAST(t.institution_id AS CHAR), CONCAT('t_', asp.teacher_id))
                 END) AS coaching_batch,
+                COUNT(DISTINCT COALESCE(CAST(t.institution_id AS CHAR), CONCAT('t_', asp.teacher_id))) AS unique_institutions,
                 COUNT(DISTINCT asp.teacher_id) AS teachers
             ")
             ->first();
@@ -769,18 +974,21 @@ class FieldMarketingReportController extends Controller
             ->when($filterUserId, fn($q) => $q->where('user_id', $filterUserId))
             ->sum('total_amount');
 
-        $schoolCollege = (int) ($visitStats->school_college ?? 0);
-        $coachingBatch = (int) ($visitStats->coaching_batch ?? 0);
-        $teachers      = (int) ($visitStats->teachers ?? 0);
-        $instTotal     = $schoolCollege + $coachingBatch;
+        $schoolCollege      = (int) ($visitStats->school_college ?? 0);
+        $coachingBatch      = (int) ($visitStats->coaching_batch ?? 0);
+        $uniqueInstitutions = (int) ($visitStats->unique_institutions ?? 0);
+        $teachers           = (int) ($visitStats->teachers ?? 0);
+        $instTotal          = $schoolCollege + $coachingBatch;
 
-        $cpv  = $teachers > 0 ? round($totalExpense / $teachers, 2) : 0.0;
+        // $cpv  = $teachers > 0 ? round($totalExpense / $teachers, 2) : 0.0;
+        $cpv  = $uniqueInstitutions > 0 ? round($totalExpense / $uniqueInstitutions, 2) : 0.0;
         $cptv = $teachers > 0 ? round($totalExpense / $teachers, 2) : 0.0;
 
         return [
-            'school_college' => $schoolCollege,
-            'coaching_batch' => $coachingBatch,
-            'teachers'       => $teachers,
+            'school_college'      => $schoolCollege,
+            'coaching_batch'      => $coachingBatch,
+            'unique_institutions' => $uniqueInstitutions,
+            'teachers'            => $teachers,
             'total_expense'  => round($totalExpense, 2),
             'cpv'            => $cpv,
             'cptv'           => $cptv,
@@ -888,6 +1096,7 @@ class FieldMarketingReportController extends Controller
                     THEN COALESCE(CAST(t.institution_id AS CHAR), CONCAT('t_', asp.teacher_id)) END) AS coaching_q,
                 COUNT(DISTINCT CASE WHEN LOWER(COALESCE(asp.assign_inst_type, '')) = 'batch'
                     THEN COALESCE(CAST(t.institution_id AS CHAR), CONCAT('t_', asp.teacher_id)) END) AS batch_q,
+                COUNT(DISTINCT COALESCE(CAST(t.institution_id AS CHAR), CONCAT('t_', asp.teacher_id))) AS unique_institution_q,
                 COUNT(DISTINCT asp.teacher_id) AS unique_teacher_q,
                 COUNT(*) AS raw_teacher_q
             ")
@@ -905,6 +1114,7 @@ class FieldMarketingReportController extends Controller
                 SUM(q.college_q) AS college_visits,
                 SUM(q.coaching_q) AS coaching_visits,
                 SUM(q.batch_q) AS batch_visits,
+                SUM(q.unique_institution_q) AS unique_institutions,
                 SUM(q.unique_teacher_q) AS unique_teachers,
                 SUM(q.raw_teacher_q) AS raw_teachers
             ')
@@ -925,9 +1135,10 @@ class FieldMarketingReportController extends Controller
         $rows = [];
         $sumSchool        = 0;
         $sumCollege       = 0;
-        $sumCoaching      = 0;
-        $sumBatch         = 0;
-        $sumUniqueTeacher = 0;
+        $sumCoaching          = 0;
+        $sumBatch             = 0;
+        $sumUniqueInstitution = 0;
+        $sumUniqueTeacher     = 0;
         $sumRawTeacher    = 0;
         $sumExpense       = 0.0;
 
@@ -938,21 +1149,24 @@ class FieldMarketingReportController extends Controller
 
             $school        = (int) ($stat->school_visits ?? 0);
             $college       = (int) ($stat->college_visits ?? 0);
-            $coaching      = (int) ($stat->coaching_visits ?? 0);
-            $batch         = (int) ($stat->batch_visits ?? 0);
-            $uniqueTeacher = (int) ($stat->unique_teachers ?? 0);
-            $rawTeacher    = (int) ($stat->raw_teachers ?? 0);
-            $expense       = round((float) ($expenseByUser->get($uid) ?? 0), 2);
+            $coaching          = (int) ($stat->coaching_visits ?? 0);
+            $batch             = (int) ($stat->batch_visits ?? 0);
+            $uniqueInstitution = (int) ($stat->unique_institutions ?? 0);
+            $uniqueTeacher     = (int) ($stat->unique_teachers ?? 0);
+            $rawTeacher        = (int) ($stat->raw_teachers ?? 0);
+            $expense           = round((float) ($expenseByUser->get($uid) ?? 0), 2);
 
             $instTotal = $school + $college + $coaching + $batch;
-            $cpv       = $uniqueTeacher > 0 ? round($expense / $uniqueTeacher, 2) : 0.0;
+            // $cpv       = $uniqueTeacher > 0 ? round($expense / $uniqueTeacher, 2) : 0.0;
+            $cpv       = $uniqueInstitution > 0 ? round($expense / $uniqueInstitution, 2) : 0.0;
             $cptv      = $uniqueTeacher > 0 ? round($expense / $uniqueTeacher, 2) : 0.0;
 
-            $sumSchool        += $school;
-            $sumCollege       += $college;
-            $sumCoaching      += $coaching;
-            $sumBatch         += $batch;
-            $sumUniqueTeacher += $uniqueTeacher;
+            $sumSchool            += $school;
+            $sumCollege           += $college;
+            $sumCoaching          += $coaching;
+            $sumBatch             += $batch;
+            $sumUniqueInstitution += $uniqueInstitution;
+            $sumUniqueTeacher     += $uniqueTeacher;
             $sumRawTeacher    += $rawTeacher;
             $sumExpense       = round($sumExpense + $expense, 2);
 
@@ -965,8 +1179,9 @@ class FieldMarketingReportController extends Controller
                 'college'        => $college,
                 'coaching'       => $coaching,
                 'batch'          => $batch,
-                'inst_total'     => $instTotal,
-                'unique_teacher' => $uniqueTeacher,
+                'inst_total'         => $instTotal,
+                'unique_institution' => $uniqueInstitution,
+                'unique_teacher'     => $uniqueTeacher,
                 'raw_teacher'    => $rawTeacher,
                 'total_expense'  => $expense,
                 'cpv'            => $cpv,
@@ -984,12 +1199,14 @@ class FieldMarketingReportController extends Controller
                 'total_school'          => $sumSchool,
                 'total_college'         => $sumCollege,
                 'total_coaching'        => $sumCoaching,
-                'total_batch'           => $sumBatch,
-                'total_unique_teachers' => $sumUniqueTeacher,
-                'total_raw_teachers'    => $sumRawTeacher,
-                'total_expense'         => $sumExpense,
-                'avg_cpv'               => $sumUniqueTeacher > 0 ? round($sumExpense / $sumUniqueTeacher, 2) : 0.0,
-                'avg_cptv'              => $sumUniqueTeacher > 0 ? round($sumExpense / $sumUniqueTeacher, 2) : 0.0,
+                'total_batch'               => $sumBatch,
+                'total_unique_institutions' => $sumUniqueInstitution,
+                'total_unique_teachers'     => $sumUniqueTeacher,
+                'total_raw_teachers'        => $sumRawTeacher,
+                'total_expense'             => $sumExpense,
+                // 'avg_cpv'               => $sumUniqueTeacher > 0 ? round($sumExpense / $sumUniqueTeacher, 2) : 0.0,
+                'avg_cpv'                   => $sumUniqueInstitution > 0 ? round($sumExpense / $sumUniqueInstitution, 2) : 0.0,
+                'avg_cptv'                  => $sumUniqueTeacher > 0 ? round($sumExpense / $sumUniqueTeacher, 2) : 0.0,
             ],
         ];
     }
