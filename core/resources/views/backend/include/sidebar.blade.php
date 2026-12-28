@@ -35,12 +35,12 @@
                 </ul>
             </li>
             {{-- AI Assistant menu start — wraps in @perm('ai.chat') once permission is seeded --}}
-            <li class="{{ Route::is('ai.*') ? 'active' : '' }}">
+            {{-- <li class="{{ Route::is('ai.*') ? 'active' : '' }}">
                 <a href="{{ route('ai.chat') }}">
                     <iconify-icon icon="solar:magic-wand-3-bold" class="menu-icon"></iconify-icon>
                     <span>AI Assistant</span>
                 </a>
-            </li>
+            </li> --}}
             {{-- AI Assistant menu end --}}
 
             {{-- notification management module start --}}
@@ -831,8 +831,17 @@
         {{-- location managemnt module end --}}
 
         {{-- organization management module start --}}
-        @permgroup(['org.btypes', 'website-setting'])
+        @permgroup(['org.btypes', 'website-setting', 'app-releases'])
             <li class="sidebar-menu-group-title">Organization</li>
+
+            @if (auth()->user()?->isSuper() || auth()->user()?->canDo('app-releases.index'))
+                <li>
+                    <a class="{{ Route::is('app-releases.*') ? 'active' : '' }}"
+                        href="{{ route('app-releases.index') }}">
+                        <iconify-icon icon="mdi:android" class="menu-icon"></iconify-icon> <span>App Releases</span>
+                    </a>
+                </li>
+            @endif
 
             @perm('website-setting.website-settings.index')
                 <li>

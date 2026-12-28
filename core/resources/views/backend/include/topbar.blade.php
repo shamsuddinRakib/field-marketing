@@ -12,7 +12,7 @@
                     </button>
                 </div>
 
-                <form class="navbar-search d-none d-lg-inline-block">
+                {{-- <form class="navbar-search d-none d-lg-inline-block">
                     <input type="text" name="search" placeholder="Search">
                     <iconify-icon icon="ion:search-outline" class="icon"></iconify-icon>
                 </form>
@@ -49,7 +49,7 @@
                 @endphp
 
                 @if ($isSuper)
-                    {{-- SUPER: dropdown with switch --}}
+                    <!-- SUPER: dropdown with switch -->
                     <div class="dropdown">
                         <button
                             class="bg-success-focus text-success-600 border border-success-main px-2 px-md-24 py-4 radius-4 fw-medium text-xs text-sm-sm dropdown-toggle text-truncate"
@@ -75,13 +75,13 @@
                         </ul>
                     </div>
                 @else
-                    {{-- NORMAL: just a label (no dropdown, no switch) --}}
+                    <!-- NORMAL: just a label (no dropdown, no switch) -->
                     <span
                         class="bg-success-focus text-success-600 border border-success-main px-2 px-md-24 py-4 radius-4 fw-medium text-xs text-sm-sm text-truncate d-inline-block"
                         style="max-width: 120px;">
                         {{ $currentBranchName }}
                     </span>
-                @endif
+                @endif --}}
 
                 <!-- Branch switcher end -->
 
@@ -95,7 +95,7 @@
                 <!-- POS link end -->
                 <button type="button" data-theme-toggle
                     class="w-32-px h-32-px w-md-40-px h-md-40-px bg-neutral-200 rounded-circle d-flex justify-content-center align-items-center"></button>
-                <div class="dropdown">
+                {{-- <div class="dropdown">
                     <button
                         class="has-indicator w-32-px h-32-px w-md-40-px h-md-40-px bg-neutral-200 rounded-circle d-flex justify-content-center align-items-center"
                         type="button" data-bs-toggle="dropdown">
@@ -219,9 +219,10 @@
                             </div>
                         </div>
                     </div>
-                </div><!-- Language dropdown end -->
+                </div> --}}
+                <!-- Language dropdown end -->
 
-                <div class="dropdown">
+                {{-- <div class="dropdown">
                     <button
                         class="has-indicator w-40-px h-40-px bg-neutral-200 rounded-circle d-flex justify-content-center align-items-center"
                         type="button" data-bs-toggle="dropdown">
@@ -355,7 +356,8 @@
                                 Message</a>
                         </div>
                     </div>
-                </div><!-- Message dropdown end -->
+                </div> --}}
+                <!-- Message dropdown end -->
 
                 <div class="dropdown" id="adminNotifDropdown">
                     <button id="adminNotifBellBtn"
@@ -559,7 +561,7 @@
                                     <iconify-icon icon="solar:user-linear" class="icon text-xl"></iconify-icon> My
                                     Profile</a>
                             </li>
-                            <li>
+                            {{-- <li>
                                 <a class="dropdown-item text-black px-0 py-8 hover-bg-transparent hover-text-primary d-flex align-items-center gap-3"
                                     href="email.html">
                                     <iconify-icon icon="tabler:message-check" class="icon text-xl"></iconify-icon>
@@ -570,7 +572,7 @@
                                     href="company.html">
                                     <iconify-icon icon="icon-park-outline:setting-two"
                                         class="icon text-xl"></iconify-icon> Setting</a>
-                            </li>
+                            </li> --}}
                             <li>
                                 <a class="dropdown-item text-black px-0 py-8 hover-bg-transparent hover-text-danger d-flex align-items-center gap-3"
                                     href="#"

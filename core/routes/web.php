@@ -29,6 +29,7 @@ use App\Http\Controllers\backend\DistrictController;
 use App\Http\Controllers\backend\DivisionController;
 use App\Http\Controllers\backend\ExpenseCategoryController;
 use App\Http\Controllers\backend\ExpenseController;
+use App\Http\Controllers\backend\AppReleaseController;
 use App\Http\Controllers\backend\FieldMarketingReportController;
 use App\Http\Controllers\backend\FiscalYearController;
 use App\Http\Controllers\backend\JournalEntryController;
@@ -572,6 +573,16 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('product-types/select2/type', [ProductTypeController::class, 'select2'])->name('select2');
     });
 
+    // App Releases (APK Distribution)
+    Route::prefix('app-releases')->name('app-releases.')->group(function () {
+        Route::get('/', [AppReleaseController::class, 'index'])->name('index');
+        Route::post('/list', [AppReleaseController::class, 'listAjax'])->name('list.ajax');
+        Route::post('/upload-chunk', [AppReleaseController::class, 'uploadChunk'])->name('upload.chunk');
+        Route::post('/finalize-upload', [AppReleaseController::class, 'finalizeUpload'])->name('upload.finalize');
+        Route::post('/{appRelease}/activate', [AppReleaseController::class, 'activate'])->name('activate');
+        Route::delete('/{appRelease}', [AppReleaseController::class, 'destroy'])->name('destroy');
+    });
+
     // Company Setting Routes
     Route::prefix('website-setting')->name('website-setting.')->group(function () {
         Route::get('website-settings', [App\Http\Controllers\backend\WebsiteSettingController::class, 'index'])->name('website-settings.index');
@@ -729,6 +740,9 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
    page route 'ai.chat' into that same group as well):
       ========================================================================== */
 
+
+Route::get('/download-app', [AppReleaseController::class, 'downloadLatest'])->name('app-releases.download-latest');
+Route::get('/dl/{shortCode}', [AppReleaseController::class, 'downloadByCode'])->name('app-releases.download-code');
 
 Route::prefix('ai')->name('ai.')->group(function () {
     Route::post('chat/send',          [ChatAssistantController::class, 'ask'])->name('chat.send');            // POST { message, conversation_id? }
