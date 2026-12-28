@@ -391,8 +391,8 @@
                         $('#kpiMpInst').text(fmt(s.total_unique_institutions ?? s.total_institutions));
                         $('#kpiMpUniqueT').text(fmt(s.total_unique_teachers));
                         $('#kpiMpRawT').text(fmt(s.total_raw_teachers));
-                        $('#kpiMpAvgCpv').text(fmt(s.avg_cpv, 2));
-                        $('#kpiMpAvgCptv').text(fmt(s.avg_cptv, 2));
+                        $('#kpiMpAvgCpv').text(fmt(s.avg_cpv, 2) + ' BDT');
+                        $('#kpiMpAvgCptv').text(fmt(s.avg_cptv, 2) + ' BDT');
 
                         allRows = res.rows || [];
                         applySearch();

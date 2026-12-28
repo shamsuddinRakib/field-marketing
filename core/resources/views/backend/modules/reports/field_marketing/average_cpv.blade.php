@@ -356,18 +356,18 @@
                         $('#acPeriodBadge').text(currentPeriodLabel);
                         $('#acAvgBadge').text(`AVERAGE COST PER VISIT: ${fmt(currentFirst10Avg, 2)}`);
 
-                        $('#kpiAcFirst10Avg').text(fmt(currentFirst10Avg, 2));
-                        $('#kpiAcTeamCpv').text(fmt(res.overall_team_cpv || 0, 2));
+                        $('#kpiAcFirst10Avg').text(fmt(currentFirst10Avg, 2) + ' BDT');
+                        $('#kpiAcTeamCpv').text(fmt(res.overall_team_cpv || 0, 2) + ' BDT');
                         $('#kpiAcTotalMrs').text(fmt(res.total_mrs));
 
                         if (res.lowest_mr) {
                             const lowEmp = res.lowest_mr.employee_id ? ` (${res.lowest_mr.employee_id})` :
                                 '';
                             $('#kpiAcLowestMr').text(`${res.lowest_mr.mr_name}${lowEmp}`);
-                            $('#kpiAcLowestVal').text(fmt(res.lowest_mr.cpv, 2));
+                            $('#kpiAcLowestVal').text(fmt(res.lowest_mr.cpv, 2) + ' BDT');
                         } else {
                             $('#kpiAcLowestMr').text('—');
-                            $('#kpiAcLowestVal').text('0');
+                            $('#kpiAcLowestVal').text('0 BDT');
                         }
 
                         allRows = res.rows || [];

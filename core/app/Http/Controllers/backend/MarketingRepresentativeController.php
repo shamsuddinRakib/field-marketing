@@ -159,9 +159,30 @@ class MarketingRepresentativeController extends Controller
 
             $repTerritories = $territoriesByRep->get($representative->id);
             if ($repTerritories && $repTerritories->isNotEmpty()) {
-                $upazilaDisplay = e($repTerritories->map(fn($t) => $t->upazila?->upazila_name)->filter()->implode(', '));
+                $upazilaNames = $repTerritories->map(fn($t) => $t->upazila?->upazila_name)->filter()->unique()->values();
+            } elseif (!empty($representative->upazila_name)) {
+                $upazilaNames = collect([$representative->upazila_name]);
             } else {
-                $upazilaDisplay = e($representative->upazila_name ?: '-');
+                $upazilaNames = collect();
+            }
+
+            if ($upazilaNames->isNotEmpty()) {
+                $limit = 5;
+                $visible = $upazilaNames->take($limit);
+                $extraCount = max(0, $upazilaNames->count() - $limit);
+                $allTitle = e($upazilaNames->implode(', '));
+
+                $badges = $visible->map(
+                    fn($name) => '<span class="badge bg-transparent text-warning-main border border-warning-main px-8 py-4 radius-6 text-xs fw-semibold">' . e($name) . '</span>'
+                )->implode(' ');
+
+                if ($extraCount > 0) {
+                    $badges .= ' <span class="badge bg-primary text-white px-8 py-4 radius-6 text-xs fw-semibold" title="' . $allTitle . '">+' . $extraCount . ' more</span>';
+                }
+
+                $upazilaDisplay = '<div class="d-flex flex-wrap gap-1 align-items-center" style="max-width: 340px;">' . $badges . '</div>';
+            } else {
+                $upazilaDisplay = '-';
             }
 
             return [

@@ -550,10 +550,10 @@
                             `Total Salary (${mCount} ${mCount === 1 ? 'Month' : 'Months'})`);
                         $('#kpiQcSalarySub').text(
                             `Fixed monthly salary × ${mCount} ${mCount === 1 ? 'month' : 'months'}`);
-                        $('#kpiQcSalary').text(fmt(s.salary_total));
-                        $('#kpiQcExpense').text(fmt(s.expense_total));
-                        $('#kpiQcSpecimen').text(fmt(s.specimen_total));
-                        $('#kpiQcBookReqTotal').text(fmt(s.specimen_requested_total));
+                        $('#kpiQcSalary').text(fmt(s.salary_total) + ' BDT');
+                        $('#kpiQcExpense').text(fmt(s.expense_total) + ' BDT');
+                        $('#kpiQcSpecimen').text(fmt(s.specimen_total) + ' BDT');
+                        $('#kpiQcBookReqTotal').text(fmt(s.specimen_requested_total) + ' BDT');
                         $('#kpiQcBookReqQty').text(fmt(s.specimen_requested_qty));
                         $('#kpiQcBookReqBadges').html(`
                             <span class="badge bg-warning-focus text-warning-main">Pending: ${fmt(s.specimen_pending_total)} (${fmt(s.specimen_pending_qty)})</span>
@@ -561,7 +561,7 @@
                             <span class="badge bg-success-100 text-success-600">Received: ${fmt(s.specimen_total)} (${fmt(s.specimen_received_qty)})</span>
                             <span class="badge bg-danger-focus text-danger-main">Rejected: ${fmt(s.specimen_rejected_total)} (${fmt(s.specimen_rejected_qty)})</span>
                         `);
-                        $('#kpiQcGrand').text(fmt(s.grand_total));
+                        $('#kpiQcGrand').text(fmt(s.grand_total) + ' BDT');
 
                         renderCostSheet(res);
                     },

@@ -2,6 +2,16 @@
 
 @section('meta')
     <title>Field Marketing Reports</title>
+    <style>
+        .fm-report-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        .fm-report-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08) !important;
+        }
+    </style>
 @endsection
 
 @section('content')
@@ -26,7 +36,7 @@
         {{-- 1. Monthly Report --}}
         <div class="col-xl-4 col-md-6">
             <a href="{{ route('report.field-marketing.monthly') }}" class="text-decoration-none d-block h-100">
-                <div class="card radius-12 h-100 border hover-border-primary shadow-none transition-all">
+                <div class="card radius-12 h-100 border bg-gradient-start-1 hover-border-primary shadow-none fm-report-card">
                     <div class="card-body p-24 d-flex flex-column justify-content-between">
                         <div>
                             <div class="d-flex align-items-center justify-content-between mb-16">
@@ -54,7 +64,7 @@
         {{-- 2. Quarterly Team Performance --}}
         <div class="col-xl-4 col-md-6">
             <a href="{{ route('report.field-marketing.quarterly') }}" class="text-decoration-none d-block h-100">
-                <div class="card radius-12 h-100 border hover-border-primary shadow-none transition-all">
+                <div class="card radius-12 h-100 border bg-gradient-start-2 hover-border-primary shadow-none fm-report-card">
                     <div class="card-body p-24 d-flex flex-column justify-content-between">
                         <div>
                             <div class="d-flex align-items-center justify-content-between mb-16">
@@ -82,7 +92,7 @@
         {{-- 3. Marketing Representatives Performance --}}
         <div class="col-xl-4 col-md-6">
             <a href="{{ route('report.field-marketing.mr-performance') }}" class="text-decoration-none d-block h-100">
-                <div class="card radius-12 h-100 border hover-border-primary shadow-none transition-all">
+                <div class="card radius-12 h-100 border bg-gradient-start-4 hover-border-primary shadow-none fm-report-card">
                     <div class="card-body p-24 d-flex flex-column justify-content-between">
                         <div>
                             <div class="d-flex align-items-center justify-content-between mb-16">
@@ -111,7 +121,7 @@
         {{-- 4. Category Wise Average Visiting Performance --}}
         <div class="col-xl-4 col-md-6">
             <a href="{{ route('report.field-marketing.category-average') }}" class="text-decoration-none d-block h-100">
-                <div class="card radius-12 h-100 border hover-border-primary shadow-none transition-all">
+                <div class="card radius-12 h-100 border bg-gradient-start-3 hover-border-primary shadow-none fm-report-card">
                     <div class="card-body p-24 d-flex flex-column justify-content-between">
                         <div>
                             <div class="d-flex align-items-center justify-content-between mb-16">
@@ -138,7 +148,7 @@
         {{-- 5. Average Cost Per Visit --}}
         <div class="col-xl-4 col-md-6">
             <a href="{{ route('report.field-marketing.average-cpv') }}" class="text-decoration-none d-block h-100">
-                <div class="card radius-12 h-100 border hover-border-primary shadow-none transition-all">
+                <div class="card radius-12 h-100 border bg-gradient-start-5 hover-border-primary shadow-none fm-report-card">
                     <div class="card-body p-24 d-flex flex-column justify-content-between">
                         <div>
                             <div class="d-flex align-items-center justify-content-between mb-16">
@@ -165,7 +175,7 @@
         {{-- 6. Division-Wise Representatives Performance --}}
         <div class="col-xl-4 col-md-6">
             <a href="{{ route('report.field-marketing.division-performance') }}" class="text-decoration-none d-block h-100">
-                <div class="card radius-12 h-100 border hover-border-primary shadow-none transition-all">
+                <div class="card radius-12 h-100 border bg-gradient-start-1 hover-border-primary shadow-none fm-report-card">
                     <div class="card-body p-24 d-flex flex-column justify-content-between">
                         <div>
                             <div class="d-flex align-items-center justify-content-between mb-16">
@@ -192,7 +202,7 @@
         {{-- 7. Quarterly Cost --}}
         <div class="col-xl-4 col-md-6">
             <a href="{{ route('report.field-marketing.quarterly-cost') }}" class="text-decoration-none d-block h-100">
-                <div class="card radius-12 h-100 border hover-border-primary shadow-none transition-all">
+                <div class="card radius-12 h-100 border bg-gradient-start-3 hover-border-primary shadow-none fm-report-card">
                     <div class="card-body p-24 d-flex flex-column justify-content-between">
                         <div>
                             <div class="d-flex align-items-center justify-content-between mb-16">

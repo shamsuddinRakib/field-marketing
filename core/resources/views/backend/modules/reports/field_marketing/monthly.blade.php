@@ -432,10 +432,10 @@
 
                         const taMaTob = Number(currentTotals.ta || 0) + Number(currentTotals.ma || 0) +
                             Number(currentTotals.tob || 0);
-                        $('#kpiTotalDa').text(fmt(currentTotals.total_da));
-                        $('#kpiTaMaTob').text(fmt(taMaTob));
-                        $('#kpiOExp').text(fmt(currentTotals.o_exp));
-                        $('#kpiGrandTotal').text(fmt(currentTotals.total));
+                        $('#kpiTotalDa').text(fmt(currentTotals.total_da) + ' BDT');
+                        $('#kpiTaMaTob').text(fmt(taMaTob) + ' BDT');
+                        $('#kpiOExp').text(fmt(currentTotals.o_exp) + ' BDT');
+                        $('#kpiGrandTotal').text(fmt(currentTotals.total) + ' BDT');
 
                         applySearch();
                     },

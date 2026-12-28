@@ -8,8 +8,9 @@
         min-height: 42px;
         height: auto !important;
     }
-    #AjaxModal .js-district-select + .select2-container .select2-selection--multiple,
-    #AjaxModal .js-upazila-select + .select2-container .select2-selection--multiple {
+
+    #AjaxModal .js-district-select+.select2-container .select2-selection--multiple,
+    #AjaxModal .js-upazila-select+.select2-container .select2-selection--multiple {
         min-height: 42px !important;
         height: auto !important;
         max-height: 160px !important;
@@ -78,8 +79,8 @@
             <div class="col-md-6 mb-20">
                 <label class="form-label text-sm mb-6 d-block">District (Multiple) <span
                         class="text-danger">*</span></label>
-                <select name="district_ids[]" class="form-select radius-8 js-district-select mr-territory-select" multiple="multiple"
-                    data-placeholder="Select District(s)">
+                <select name="district_ids[]" class="form-select radius-8 js-district-select mr-territory-select"
+                    multiple="multiple" data-placeholder="Select District(s)">
                     @foreach ($savedDistricts as $d)
                         @if ($d)
                             <option value="{{ $d->district_id }}" selected
@@ -94,7 +95,8 @@
             </div>
             <div class="col-md-6 mb-20">
                 <label class="form-label text-sm mb-6 d-block">Upazila (Multiple)</label>
-                <select name="upazila_ids[]" class="form-select radius-8 js-upazila-select mr-territory-select" multiple="multiple"
+                <select name="upazila_ids[]" class="form-select radius-8 js-upazila-select mr-territory-select"
+                    multiple="multiple"
                     data-placeholder="{{ $savedDistricts->isNotEmpty() ? 'Select Upazila(s)' : 'Select District first' }}"
                     {{ $savedDistricts->isEmpty() ? 'disabled' : '' }}>
                     @if ($representative->territories && $representative->territories->isNotEmpty())
@@ -142,7 +144,8 @@
 
 <script>
     (function initMrEditModal() {
-        if (typeof jQuery === 'undefined' || typeof jQuery.fn.select2 === 'undefined' || typeof window.initMarketingRepresentativeTerritory !== 'function') {
+        if (typeof jQuery === 'undefined' || typeof jQuery.fn.select2 === 'undefined' || typeof window
+            .initMarketingRepresentativeTerritory !== 'function') {
             setTimeout(initMrEditModal, 30);
             return;
         }

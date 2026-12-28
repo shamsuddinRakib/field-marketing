@@ -343,8 +343,8 @@
                         $('#kpiInstTotal').text(fmt(cm.unique_institutions ?? ((cm.school_college || 0) + (cm.coaching_batch || 0)),
                             false));
                         $('#kpiUniqueTeachers').text(fmt(cm.teachers || 0, false));
-                        $('#kpiCpv').text(fmt(cm.cpv || 0, true));
-                        $('#kpiCptv').text(fmt(cm.cptv || 0, true));
+                        $('#kpiCpv').text(fmt(cm.cpv || 0, true) + ' BDT');
+                        $('#kpiCptv').text(fmt(cm.cptv || 0, true) + ' BDT');
 
                         currentRows = res.rows || [];
                         const html = currentRows.map(r => `

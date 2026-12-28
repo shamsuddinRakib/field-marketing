@@ -32,8 +32,8 @@
                 </span>
             </div>
             <div class="card-body">
-                <div class="row g-3">
-                    <div class="col-lg-3 col-md-6">
+                <div class="row g-2 align-items-end">
+                    <div class="col-lg-2 col-md-6">
                         <label for="user" class="form-label text-sm mb-6">Representative (Optional)</label>
                         <select class="form-control form-control-sm js-s2-ajax" name="user_id" id="user"
                             data-url="{{ route('marketing-representative.marketing-representatives.select2') }}"
@@ -68,12 +68,17 @@
                         <input id="end_date" name="end_date" type="date" class="form-control form-control-sm radius-8"
                             value="{{ $endDate }}" required>
                     </div>
-                    <div class="col-lg-1 col-md-12 d-flex align-items-end">
+                    <div class="col-lg-2 col-md-12 d-flex align-items-end gap-2">
                         <button type="submit"
-                            class="btn btn-primary btn-sm w-100 px-12 py-8 radius-8 d-flex align-items-center justify-content-center gap-1"
+                            class="btn btn-primary btn-sm flex-fill px-10 py-8 radius-8 d-flex align-items-center justify-content-center gap-1"
                             id="costPerResultSubmit">
                             <iconify-icon icon="solar:magnifer-outline" class="text-base"></iconify-icon>
                             <span>Filter</span>
+                        </button>
+                        <button type="button"
+                            class="btn btn-outline-secondary btn-sm px-12 py-8 radius-8"
+                            id="costPerResultReset">
+                            Reset
                         </button>
                     </div>
                     <div class="col-12">
@@ -84,94 +89,118 @@
         </div>
     </form>
 
-    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-5 gy-4 mb-24">
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 mb-24">
         <div class="col">
-            <div class="card radius-12 h-100">
-                <div class="card-body p-20">
-                    <div class="d-flex align-items-center justify-content-between gap-3">
+            <div class="card shadow-none border bg-gradient-start-1 h-100">
+                <div class="card-body p-20 d-flex flex-column justify-content-between">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
                         <div>
-                            <p class="text-secondary-light fw-medium mb-6 text-sm" id="totalVisitLabel">Total Visits</p>
-                            <h4 class="fw-semibold mb-6" id="totalVisit">—</h4>
-                            <div class="d-flex flex-wrap gap-1 text-xs" id="typeBreakdownBadges"></div>
+                            <p class="fw-medium text-primary-light mb-1" id="totalVisitLabel">Total Visits</p>
+                            <h5 class="mb-0 fw-bold" id="totalVisit">—</h5>
                         </div>
-                        <span
-                            class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-primary-100 text-primary-600 flex-shrink-0">
-                            <iconify-icon icon="solar:map-point-wave-outline" class="text-2xl"></iconify-icon>
-                        </span>
+                        <div
+                            class="w-44-px h-44-px bg-cyan rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
+                            <iconify-icon icon="solar:map-point-wave-outline" class="text-white text-2xl"></iconify-icon>
+                        </div>
                     </div>
+                    <p class="fw-medium text-xs text-primary-light mt-12 mb-0">
+                        Approved visits (excluding Library)
+                    </p>
                 </div>
             </div>
         </div>
 
         <div class="col">
-            <div class="card radius-12 h-100">
-                <div class="card-body p-20">
-                    <div class="d-flex align-items-center justify-content-between gap-3">
-                        <div>
-                            <p class="text-secondary-light fw-medium mb-6 text-sm">Posted Expense</p>
-                            <h4 class="fw-semibold mb-6" id="totalExpense">—</h4>
-                            <span class="text-xs text-muted">Approved posted expenses</span>
+            <div class="card shadow-none border bg-gradient-start-5 h-100">
+                <div class="card-body p-20 d-flex flex-column justify-content-between">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-8">
+                        <p class="fw-medium text-primary-light mb-0">Visit Breakdown</p>
+                        <div
+                            class="w-44-px h-44-px bg-primary-600 rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
+                            <iconify-icon icon="solar:layers-outline" class="text-white text-2xl"></iconify-icon>
                         </div>
-                        <span
-                            class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-warning-focus text-warning-600 flex-shrink-0">
-                            <iconify-icon icon="solar:wallet-money-outline" class="text-2xl"></iconify-icon>
-                        </span>
                     </div>
+                    <div class="d-flex flex-wrap gap-1 text-xs" id="typeBreakdownBadges"></div>
                 </div>
             </div>
         </div>
 
         <div class="col">
-            <div class="card radius-12 h-100">
-                <div class="card-body p-20">
-                    <div class="d-flex align-items-center justify-content-between gap-3">
+            <div class="card shadow-none border bg-gradient-start-2 h-100">
+                <div class="card-body p-20 d-flex flex-column justify-content-between">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
                         <div>
-                            <p class="text-secondary-light fw-medium mb-6 text-sm">CPV (Cost Per Visit)</p>
-                            <h4 class="fw-semibold mb-6" id="costPerResult">—</h4>
-                            <span class="text-xs text-muted">Posted Expense ÷ Unique Institution</span>
+                            <p class="fw-medium text-primary-light mb-1">Posted Expense</p>
+                            <h5 class="mb-0 fw-bold text-nowrap" id="totalExpense">—</h5>
                         </div>
-                        <span
-                            class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-success-100 text-success-600 flex-shrink-0">
-                            <iconify-icon icon="solar:chart-2-outline" class="text-2xl"></iconify-icon>
-                        </span>
+                        <div
+                            class="w-44-px h-44-px bg-purple rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
+                            <iconify-icon icon="solar:wallet-money-outline" class="text-white text-2xl"></iconify-icon>
+                        </div>
                     </div>
+                    <p class="fw-medium text-xs text-primary-light mt-12 mb-0">
+                        Approved posted expenses
+                    </p>
                 </div>
             </div>
         </div>
 
         <div class="col">
-            <div class="card radius-12 h-100">
-                <div class="card-body p-20">
-                    <div class="d-flex align-items-center justify-content-between gap-3">
+            <div class="card shadow-none border bg-gradient-start-3 h-100">
+                <div class="card-body p-20 d-flex flex-column justify-content-between">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
                         <div>
-                            <p class="text-secondary-light fw-medium mb-6 text-sm">CPD (Cost Per Data)</p>
-                            <h4 class="fw-semibold mb-6" id="costPerData">—</h4>
-                            <span class="text-xs text-muted">Posted Expense ÷ Unique Teacher</span>
+                            <p class="fw-medium text-primary-light mb-1">CPV (Cost Per Visit)</p>
+                            <h5 class="mb-0 fw-bold text-nowrap" id="costPerResult">—</h5>
                         </div>
-                        <span
-                            class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-lilac-100 text-lilac-600 flex-shrink-0">
-                            <iconify-icon icon="solar:database-outline" class="text-2xl"></iconify-icon>
-                        </span>
+                        <div
+                            class="w-44-px h-44-px bg-warning-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
+                            <iconify-icon icon="solar:chart-2-outline" class="text-white text-2xl"></iconify-icon>
+                        </div>
                     </div>
+                    <p class="fw-medium text-xs text-primary-light mt-12 mb-0">
+                        Posted Expense ÷ Unique Institution
+                    </p>
                 </div>
             </div>
         </div>
 
         <div class="col">
-            <div class="card radius-12 h-100">
-                <div class="card-body p-20">
-                    <div class="d-flex align-items-center justify-content-between gap-3">
+            <div class="card shadow-none border bg-gradient-start-4 h-100">
+                <div class="card-body p-20 d-flex flex-column justify-content-between">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
                         <div>
-                            <p class="text-secondary-light fw-medium mb-6 text-sm" id="allocatedLabel">Type Allocated Cost
-                            </p>
-                            <h4 class="fw-semibold mb-6" id="allocatedExpense">—</h4>
-                            <span class="text-xs text-muted">Selected Type Visits × Cost/Visit</span>
+                            <p class="fw-medium text-primary-light mb-1">CPD (Cost Per Data)</p>
+                            <h5 class="mb-0 fw-bold text-success-main text-nowrap" id="costPerData">—</h5>
                         </div>
-                        <span
-                            class="w-48-px h-48-px radius-12 d-inline-flex justify-content-center align-items-center bg-info-focus text-info-main flex-shrink-0">
-                            <iconify-icon icon="solar:calculator-outline" class="text-2xl"></iconify-icon>
-                        </span>
+                        <div
+                            class="w-44-px h-44-px bg-success-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
+                            <iconify-icon icon="solar:database-outline" class="text-white text-2xl"></iconify-icon>
+                        </div>
                     </div>
+                    <p class="fw-medium text-xs text-primary-light mt-12 mb-0">
+                        Posted Expense ÷ Unique Teacher
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-none border bg-gradient-start-1 h-100">
+                <div class="card-body p-20 d-flex flex-column justify-content-between">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <div>
+                            <p class="fw-medium text-primary-light mb-1" id="allocatedLabel">Type Allocated Cost</p>
+                            <h5 class="mb-0 fw-bold text-nowrap" id="allocatedExpense">—</h5>
+                        </div>
+                        <div
+                            class="w-44-px h-44-px bg-info rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
+                            <iconify-icon icon="solar:calculator-outline" class="text-white text-2xl"></iconify-icon>
+                        </div>
+                    </div>
+                    <p class="fw-medium text-xs text-primary-light mt-12 mb-0">
+                        Selected Type Visits × Cost/Visit
+                    </p>
                 </div>
             </div>
         </div>
@@ -356,6 +385,14 @@
 
             $form.on('submit', function(e) {
                 e.preventDefault();
+                loadCostPerVisit();
+            });
+
+            $('#costPerResultReset').on('click', function() {
+                $('#user').val(null).trigger('change');
+                $('#assign_inst_type').val('all');
+                $('#period').val('this_month');
+                syncPresetDates();
                 loadCostPerVisit();
             });
 
