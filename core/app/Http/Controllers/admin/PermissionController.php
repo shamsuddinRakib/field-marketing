@@ -138,7 +138,7 @@ class PermissionController extends Controller
             // 3) Routes chips (first 3 + +N more)
             $chips = '';
             foreach ($r->routes as $rt) {
-                $chips .= '<span class="badge text-sm  border border-warning-600 text-warning-600 bg-transparent p-2 mx-2 radius-4 text-white">' . e($rt->route_name) . '</span>';
+                $chips .= '<span class="badge text-sm border border-warning-600 text-warning-600 bg-transparent px-2 py-1 mx-1 my-1 radius-4">' . e($rt->route_name) . '</span>';
             }
             $more = max(0, ($r->routes_count - $r->routes->count()));
             if ($more > 0) {
@@ -260,9 +260,9 @@ class PermissionController extends Controller
 
         $permission->save();
 
-        // routes sync
-        if ($req->has('routes')) {
-            $incoming = collect($data['routes'] ?? [])->map(fn($s) => trim($s))->filter()->unique()->values()->all();
+        // routes sync (handle empty routes selection when routes_present=1 is sent from edit modal)
+        if ($req->has('routes') || $req->boolean('routes_present')) {
+            $incoming = collect($data['routes'] ?? [])->map(fn($s) => trim((string) $s))->filter()->unique()->values()->all();
             $current  = $permission->routes()->pluck('route_name')->all();
 
             $attach = array_values(array_diff($incoming, $current));

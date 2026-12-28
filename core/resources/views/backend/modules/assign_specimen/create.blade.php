@@ -1,182 +1,536 @@
-{{-- ================= MODAL HEADER ================= --}}
-<div class="modal-header py-16 px-24">
-    <h5 class="modal-title fw-semibold">Assign Specimen</h5>
-    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-</div>
+@extends('backend.layouts.master')
 
-{{-- ================= MODAL BODY ================= --}}
-<div class="modal-body px-24 py-16">
+@section('meta')
+    <title>Assign Specimen</title>
+@endsection
 
-    <form id="assignSpecimenCreateForm" action="{{ route('assign-specimen.store') }}" method="POST" data-ajax="true">
+@section('content')
+    {{-- Breadcrumb & Title --}}
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-24">
+        <div>
+            <h6 class="fw-semibold mb-0">Specimen Assign</h6>
+            <p class="fw-semibold mb-0">Assign Specimen</p>
+        </div>
 
+        <ul class="d-flex align-items-center gap-2 mb-0">
+            <li class="fw-medium">
+                <a href="{{ route('backend.dashboard') }}" class="d-flex align-items-center gap-1 hover-text-primary">
+                    <iconify-icon icon="solar:home-smile-angle-outline" class="icon text-lg"></iconify-icon> Dashboard
+                </a>
+            </li>
+            <li>-</li>
+            <li class="fw-medium">
+                <a href="{{ route('assign-specimen.index') }}" class="hover-text-primary">Specimen Assign</a>
+            </li>
+            <li>-</li>
+            <li class="fw-medium">Create</li>
+        </ul>
+
+        {{-- Button on a new line (right aligned) --}}
+        <div class="text-end w-100">
+            <a href="{{ route('assign-specimen.index') }}" class="btn btn-secondary bg-dark">
+                <i data-feather="arrow-left" class="me-2"></i>Back to Specimen
+            </a>
+        </div>
+    </div>
+
+    {{-- Form --}}
+    <form id="assignSpecimenCreateForm" action="{{ route('assign-specimen.store') }}" method="POST"
+        enctype="multipart/form-data">
         @csrf
 
-        {{-- ================= ASSIGN INFO ================= --}}
-        <div class="card mb-16 ">
-            <div class="card-body ">
+        @if ($errors->any())
+            <div class="alert alert-danger mb-16">
+                <ul class="mb-0 ps-3">
+                    @foreach ($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
+        {{-- 1. ASSIGNMENT INFORMATION --}}
+        <div class="card mb-16">
+            <div class="card-body">
                 <h6 class="mb-12 fw-semibold">Assignment Information</h6>
 
+                {{-- Hidden Location IDs --}}
+                <input type="hidden" name="upazila_id" id="specimenHiddenUpazilaId">
+                <input type="hidden" name="district_id" id="specimenHiddenDistrictId">
+                <input type="hidden" name="division_id" id="specimenHiddenDivisionId">
+
                 <div class="row g-3">
-                    <div class="col-md-6 mb-12">
-                        <label class="form-label text-sm mb-8">Marketing Representative <span class="text-danger">*</span></label>
-                        <select class="form-control form-control-sm js-s2-ajax" name="user_id"
+                    <div class="col-md-4 mb-12">
+                        <label class="form-label text-sm mb-8">Marketing Representative <span
+                                class="text-danger">*</span></label>
+                        @php
+                            $userRep =
+                                auth()->user()->representative ??
+                                \App\Models\backend\MarketingRepresentative::where('user_id', auth()->id())->first();
+                        @endphp
+                        <select class="form-control form-control-sm js-s2-ajax" name="user_id" id="specimenRepSelect"
                             data-url="{{ route('marketing-representative.marketing-representatives.select2') }}"
-                            data-placeholder="Select Marketing Representative" required>
+                            data-placeholder="Select Representative" required>
+                            @if ($userRep)
+                                <option value="{{ $userRep->user_id ?? auth()->id() }}" selected>
+                                    {{ $userRep->user?->name ?? auth()->user()->name }} ({{ $userRep->employee_id }})
+                                </option>
+                            @endif
                         </select>
                     </div>
 
-                    <div class="col-md-6 mb-12">
+                    <div class="col-md-4 mb-12">
+                        <label class="form-label text-sm mb-8">Visit Type <span class="text-danger">*</span></label>
+                        <select class="form-control form-control-sm" name="visit_type" id="specimenVisitType" required>
+                            <option value="" selected disabled>Select Visit Type</option>
+                            <option value="specimen">With Specimen Product</option>
+                            <option value="visit_only">Visit Only (No Product)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4 mb-12">
                         <label class="form-label text-sm mb-8">Recipient Type <span class="text-danger">*</span></label>
-                        <select class="form-control form-control-sm" name="customer_type" id="specimenCustomerType" required>
+                        <select class="form-control form-control-sm" name="customer_type" id="specimenCustomerType"
+                            required>
                             <option value="">Select Type</option>
                             <option value="teacher">Teacher</option>
                             <option value="library">Library</option>
                         </select>
                     </div>
 
-                    <div class="col-md-6 mb-12" id="specimenTeacherWrap" style="display:none">
-                        <label class="form-label text-sm mb-8">Select Teacher <span class="text-danger">*</span></label>
-                        <select class="form-control form-control-sm js-s2-ajax" name="teacher_id" id="specimenTeacherSelect"
-                            data-url="{{ route('teacher.teachers.select2') }}"
-                            data-placeholder="Select Teacher">
-                        </select>
-                    </div>
-
-                    <div class="col-md-6 mb-12" id="specimenLibraryWrap" style="display:none">
-                        <label class="form-label text-sm mb-8">Select Library <span class="text-danger">*</span></label>
-                        <select class="form-control form-control-sm js-s2-ajax" name="library_id" id="specimenLibrarySelect"
-                            data-url="{{ route('library.libraries.select2') }}"
+                    {{-- LIBRARY ONLY --}}
+                    <div class="col-md-12 mb-12" id="specimenLibraryWrap" style="display:none">
+                        <div class="d-flex align-items-center justify-content-between mb-8">
+                            <label class="form-label text-sm mb-0">Select Library <span class="text-danger">*</span></label>
+                            @if (Route::has('library.libraries.createModal') &&
+                                    (auth()->user()?->canDo('library.libraries.store') || auth()->user()?->isSuper()))
+                                <button type="button"
+                                    class="btn btn-xs btn-outline-primary radius-6 d-inline-flex align-items-center gap-1 AjaxModal"
+                                    style="padding: 2px 8px; font-size: 11px;"
+                                    data-ajax-modal="{{ route('library.libraries.createModal') }}" data-size="lg"
+                                    data-onload="AssignSpecimenQuickAdd.onLoadLibrary"
+                                    data-onsuccess="AssignSpecimenQuickAdd.onLibraryCreated">
+                                    <iconify-icon icon="ic:baseline-plus"></iconify-icon> Add Library
+                                </button>
+                            @endif
+                        </div>
+                        <select class="form-control form-control-sm" name="library_id" id="specimenLibrarySelect"
                             data-placeholder="Select Library">
                         </select>
                     </div>
 
-                    <div class="col-md-12">
-                        <label class="form-label text-sm">Note</label>
+                    {{-- TEACHER CASCADE FIELDS WRAP --}}
+                    <div class="col-12" id="specimenTeacherFieldsWrap" style="display:none">
+                        <div class="row g-3">
+                            {{-- Row 1: Location Drilldown --}}
+                            <div class="col-md-4 mb-12">
+                                <label class="form-label text-sm mb-8">Upazila</label>
+                                <select class="form-control form-control-sm" id="specimenUpazilaSelect"
+                                    data-placeholder="Search / Select Upazila">
+                                </select>
+                            </div>
+
+                            <div class="col-md-4 mb-12">
+                                <label class="form-label text-sm mb-8">District</label>
+                                <input type="text" id="specimenDistrictDisplay"
+                                    class="form-control form-control-sm radius-8 bg-light" placeholder="District" readonly>
+                            </div>
+
+                            <div class="col-md-4 mb-12">
+                                <label class="form-label text-sm mb-8">Division</label>
+                                <input type="text" id="specimenDivisionDisplay"
+                                    class="form-control form-control-sm radius-8 bg-light" placeholder="Division" readonly>
+                            </div>
+
+                            {{-- Row 2: Institution & Teacher/Phone --}}
+                            <div class="col-md-6 mb-12">
+                                <div class="d-flex align-items-center justify-content-between mb-8">
+                                    <label class="form-label text-sm mb-0">Institution</label>
+                                    @if (Route::has('institution.institutions.createModal') &&
+                                            (auth()->user()?->canDo('institution.institutions.store') || auth()->user()?->isSuper()))
+                                        <button type="button"
+                                            class="btn btn-xs btn-outline-primary radius-6 d-inline-flex align-items-center gap-1 AjaxModal"
+                                            style="padding: 2px 8px; font-size: 11px;"
+                                            data-ajax-modal="{{ route('institution.institutions.createModal') }}"
+                                            data-size="lg" data-onload="AssignSpecimenQuickAdd.onLoadInstitution"
+                                            data-onsuccess="AssignSpecimenQuickAdd.onInstitutionCreated">
+                                            <iconify-icon icon="ic:baseline-plus"></iconify-icon> Add Institution
+                                        </button>
+                                    @endif
+                                </div>
+                                <select class="form-control form-control-sm" id="specimenInstitutionSelect"
+                                    data-placeholder="Select Institution">
+                                </select>
+                            </div>
+
+                            <div class="col-md-6 mb-12">
+                                <div class="d-flex align-items-center justify-content-between mb-8">
+                                    <label class="form-label text-sm mb-0">Search / Select Teacher <span
+                                            class="text-danger">*</span></label>
+                                    @if (Route::has('teacher.teachers.createModal') &&
+                                            (auth()->user()?->canDo('teacher.teachers.store') || auth()->user()?->isSuper()))
+                                        <button type="button"
+                                            class="btn btn-xs btn-outline-primary radius-6 d-inline-flex align-items-center gap-1 AjaxModal"
+                                            style="padding: 2px 8px; font-size: 11px;"
+                                            data-ajax-modal="{{ route('teacher.teachers.createModal') }}" data-size="xl"
+                                            data-onload="AssignSpecimenQuickAdd.onLoadTeacher"
+                                            data-onsuccess="AssignSpecimenQuickAdd.onTeacherCreated">
+                                            <iconify-icon icon="ic:baseline-plus"></iconify-icon> Add Teacher
+                                        </button>
+                                    @endif
+                                </div>
+                                <select class="form-control form-control-sm" name="teacher_id"
+                                    id="specimenTeacherPhoneSelect" data-placeholder="Search by Phone or Name">
+                                </select>
+                            </div>
+
+                            {{-- Row 3: Teacher Name, Institution Name, Inst Type --}}
+                            <div class="col-md-4 mb-12">
+                                <label class="form-label text-sm mb-8">Teacher Name</label>
+                                <input type="text" id="specimenTeacherName"
+                                    class="form-control form-control-sm radius-8 bg-light" placeholder="Teacher Name"
+                                    readonly>
+                            </div>
+
+                            <div class="col-md-4 mb-12">
+                                <label class="form-label text-sm mb-8">Institution Name</label>
+                                <input type="text" id="specimenInstitutionName"
+                                    class="form-control form-control-sm radius-8 bg-light" placeholder="Institution Name"
+                                    readonly>
+                            </div>
+
+                            <div class="col-md-4 mb-12">
+                                <label class="form-label text-sm mb-8">Type <span class="text-danger">*</span></label>
+                                <select class="form-control form-control-sm" name="assign_inst_type"
+                                    id="specimenAssignInstType">
+                                    <option value="">Select Type</option>
+                                    <option value="school">School</option>
+                                    <option value="college">College</option>
+                                    <option value="coaching">Coaching</option>
+                                    <option value="batch">Batch</option>
+                                </select>
+                            </div>
+
+                            {{-- Row 4: Address --}}
+                            <div class="col-12 mb-12">
+                                <label class="form-label text-sm mb-8">Address</label>
+                                <input type="text" name="address" id="specimenAddress"
+                                    class="form-control form-control-sm radius-8" placeholder="Address">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label text-sm mb-8">Note</label>
                         <input type="text" name="note" class="form-control form-control-sm radius-8"
                             placeholder="Optional note">
                     </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-sm mb-8">Attachment <span class="text-danger"
+                                id="specimenAttachmentReqStar">*</span></label>
+                        <input type="file" name="attachment" id="specimenAttachmentInput"
+                            class="form-control form-control-sm radius-8 p-1"
+                            accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" required>
+                        @error('attachment')
+                            <div class="text-danger text-xs mt-1">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+
+                    <div class="col-12" id="specimenVisitOnlyNotice" style="display:none;">
+                        <div class="alert alert-info py-10 px-14 mb-0 text-sm d-flex align-items-center gap-2">
+                            <iconify-icon icon="solar:info-circle-outline" class="text-lg flex-shrink-0"></iconify-icon>
+                            <span><strong>Visit Only Mode:</strong> No specimen books/products will be deducted from MR
+                                stock. This visit will still be recorded and counted in Quarterly Unique Visits.</span>
+                        </div>
+                    </div>
                 </div>
-
             </div>
         </div>
 
-        {{-- ================= SPECIMEN ITEMS ================= --}}
-        <div class="table-responsive"><table class="table table-sm align-middle items-table-fixed" id="specimenItemsTable">
-            <thead class="table-light">
-                <tr>
-                    <th style="width:55%">Product</th>
-                    <th class="text-end" style="width:140px">Qty</th>
-                    <th style="width:40px"></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr class="specimen-item-row ">
-                    <td class="col-6">
-                        <select name="items[0][product_id]" class="form-control form-control-sm js-s2-ajax specimen-product"
-                            data-url="{{ route('product.select2') }}" data-placeholder="Select Product" required></select>
-                    </td>
-                    <td>
-                        <input type="number" step="1" min="1" value="1" name="items[0][quantity]"
-                            class="form-control form-control-sm text-end specimen-qty" required>
-                    </td>
-                    <td class="text-center">
-                        <button type="button" class="btn btn-sm btn-outline-danger btnRemoveRow">✕</button>
-                    </td>
-                </tr>
-            </tbody>
-        </table></div>
-        <div class="d-flex justify-content-end mb-8">
-            <button type="button" id="btnAddSpecimenItem" class="btn btn-sm btn-outline-primary">+ Add Item</button>
+        {{-- 2. REUSABLE POS PRODUCT PICKER COMPONENT --}}
+        <div id="specimenProductPickerWrap">
+            @include('backend.modules.products.partial.product_item_picker', [
+                'copy_type' => 'specimen',
+                'user_selector' => '#specimenRepSelect',
+            ])
         </div>
 
-        {{-- ================= SUMMARY ================= --}}
-        <div class="card mb-16">
-            <div class="card-body d-flex justify-content-between align-items-center">
-                <h6 class="mb-0">Total Quantity</h6>
-                <h5 class="mb-0 fw-bold"><span id="specimenTotalText">1</span></h5>
-            </div>
+        {{-- 3. ACTIONS --}}
+        <div class="d-flex justify-content-end gap-2 mt-24 mb-32">
+            <a href="{{ route('assign-specimen.index') }}" class="btn btn-sm btn-outline-secondary">Cancel</a>
+            <button type="submit" class="btn btn-sm btn-primary" id="btnSubmitSpecimen">Save Specimen
+                Assignment</button>
         </div>
-
-        {{-- ================= ACTION ================= --}}
-        <div class="d-flex justify-content-end gap-2">
-            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-sm btn-primary">Save as Pending</button>
-        </div>
-
     </form>
-</div>
+@endsection
 
-{{-- ================= JS HOOKS ================= --}}
-<script>
-    window.AssignSpecimenIndex = window.AssignSpecimenIndex || { onLoad: function () {} };
+@section('script')
+    @include('backend.modules.assign_specimen.partial.quick_add_scripts')
+    
+    <script>
+        (function() {
+            // Visit Type Toggle (With Product vs Visit Only)
+            function toggleVisitType() {
+                const isVisitOnly = $('#specimenVisitType').val() === 'visit_only';
+                $('#specimenProductPickerWrap').toggle(!isVisitOnly);
+                $('#specimenProductPickerWrap .pos-cart-row :input').prop('disabled', isVisitOnly);
+                $('#specimenVisitOnlyNotice').toggle(isVisitOnly);
+                $('#assignSpecimenCreateForm').attr('data-allow-empty-items', isVisitOnly ? 'true' : 'false');
+                $('#btnSubmitSpecimen').text(isVisitOnly ? 'Save Visit Record' : 'Save Specimen Assignment');
+            }
 
-    (function () {
-        const $table = $('#specimenItemsTable tbody');
-        let rowIndex = 1;
+            $('#specimenVisitType').on('change', toggleVisitType);
+            toggleVisitType();
 
-        function toggleRecipient() {
-            const type = $('#specimenCustomerType').val();
-            $('#specimenTeacherWrap').toggle(type === 'teacher');
-            $('#specimenLibraryWrap').toggle(type === 'library');
-            if (type !== 'teacher') $('#specimenTeacherSelect').val(null).trigger('change');
-            if (type !== 'library') $('#specimenLibrarySelect').val(null).trigger('change');
-        }
+            // Recipient Selection Cascade Logic
+            function toggleRecipient() {
+                const type = $('#specimenCustomerType').val();
+                const isTeacher = type === 'teacher';
+                const isLibrary = type === 'library';
 
-        $('#specimenCustomerType').on('change', toggleRecipient);
+                $('#specimenTeacherFieldsWrap').toggle(isTeacher);
+                $('#specimenLibraryWrap').toggle(isLibrary);
 
-        $('#btnAddSpecimenItem').on('click', function () {
-            const $firstRow = $table.find('tr:first');
+                if (!isTeacher) {
+                    $('#specimenUpazilaSelect').val(null).trigger('change');
+                    $('#specimenDistrictDisplay').val('');
+                    $('#specimenDivisionDisplay').val('');
+                    $('#specimenInstitutionSelect').val(null).trigger('change');
+                    $('#specimenTeacherPhoneSelect').val(null).trigger('change');
+                    $('#specimenTeacherName').val('');
+                    $('#specimenInstitutionName').val('');
+                    $('#specimenAssignInstType').val('');
+                    $('#specimenAddress').val('');
+                    $('#specimenHiddenUpazilaId').val('');
+                    $('#specimenHiddenDistrictId').val('');
+                    $('#specimenHiddenDivisionId').val('');
+                }
+                if (!isLibrary) {
+                    $('#specimenLibrarySelect').val(null).trigger('change');
+                }
+            }
 
-            $firstRow.find('.select2-hidden-accessible').each(function () {
-                $(this).select2('destroy');
+            $('#specimenCustomerType').on('change', toggleRecipient);
+
+            function autoDetectInstType(name) {
+                if (!name) return;
+                const lower = name.toLowerCase();
+                const $type = $('#specimenAssignInstType');
+                if ($type.val()) return;
+
+                if (lower.includes('college') || lower.includes('কলেজ')) {
+                    $type.val('college');
+                } else if (lower.includes('school') || lower.includes('স্কুল') || lower.includes('বিদ্যালয়') || lower
+                    .includes('মাদ্রাসা') || lower.includes('madrasah')) {
+                    $type.val('school');
+                } else if (lower.includes('coaching') || lower.includes('কোচিং')) {
+                    $type.val('coaching');
+                } else if (lower.includes('batch') || lower.includes('ব্যাচ')) {
+                    $type.val('batch');
+                }
+            }
+
+            // Upazila Select2
+            $('#specimenUpazilaSelect').select2({
+                width: '100%',
+                placeholder: 'Search / Select Upazila',
+                allowClear: true,
+                ajax: {
+                    url: "{{ route('assign-specimen.upazilas.select2') }}",
+                    dataType: 'json',
+                    delay: 200,
+                    cache: false,
+                    data: function(params) {
+                        return {
+                            q: params.term || '',
+                            user_id: $('#specimenRepSelect').val() || ''
+                        };
+                    },
+                    processResults: data => data
+                }
+            }).on('select2:select', function(e) {
+                const data = e.params.data || {};
+                $('#specimenHiddenUpazilaId').val(data.id || '');
+                $('#specimenHiddenDistrictId').val(data.district_id || '');
+                $('#specimenHiddenDivisionId').val(data.division_id || '');
+                $('#specimenDistrictDisplay').val(data.district_name || '');
+                $('#specimenDivisionDisplay').val(data.division_name || '');
+
+                $('#specimenInstitutionSelect').empty().val(null).trigger('change');
+                $('#specimenTeacherPhoneSelect').empty().val(null).trigger('change');
+                $('#specimenTeacherName').val('');
+                $('#specimenInstitutionName').val('');
+            }).on('select2:clear', function() {
+                $('#specimenHiddenUpazilaId').val('');
+                $('#specimenHiddenDistrictId').val('');
+                $('#specimenHiddenDivisionId').val('');
+                $('#specimenDistrictDisplay').val('');
+                $('#specimenDivisionDisplay').val('');
+                $('#specimenInstitutionSelect').empty().val(null).trigger('change');
+                $('#specimenTeacherPhoneSelect').empty().val(null).trigger('change');
+                $('#specimenTeacherName').val('');
+                $('#specimenInstitutionName').val('');
             });
 
-            const $row = $firstRow.clone();
+            $('#specimenRepSelect').on('change.repCascade', function() {
+                $('#specimenUpazilaSelect').empty().val(null).trigger('change');
+                $('#specimenHiddenUpazilaId').val('');
+                $('#specimenHiddenDistrictId').val('');
+                $('#specimenHiddenDivisionId').val('');
+                $('#specimenDistrictDisplay').val('');
+                $('#specimenDivisionDisplay').val('');
+                $('#specimenInstitutionSelect').empty().val(null).trigger('change');
+                $('#specimenTeacherPhoneSelect').empty().val(null).trigger('change');
+                $('#specimenTeacherName').val('');
+                $('#specimenInstitutionName').val('');
+                $('#specimenAddress').val('');
+                $('#specimenLibrarySelect').empty().val(null).trigger('change');
+            });
 
-            $row.find('input, select').each(function () {
-                const name = $(this).attr('name');
-                if (!name) return;
-                $(this).attr('name', name.replace(/\[\d+]/, `[${rowIndex}]`));
-                if ($(this).hasClass('specimen-qty')) {
-                    $(this).val(1);
-                } else {
-                    $(this).val('').html('');
+            // Institution Select2
+            $('#specimenInstitutionSelect').select2({
+                width: '100%',
+                placeholder: 'Select Institution',
+                allowClear: true,
+                ajax: {
+                    url: "{{ route('assign-specimen.institutions.select2') }}",
+                    dataType: 'json',
+                    delay: 200,
+                    cache: false,
+                    data: function(params) {
+                        return {
+                            q: params.term || '',
+                            upazila_id: $('#specimenHiddenUpazilaId').val() || $('#specimenUpazilaSelect')
+                                .val() || ''
+                        };
+                    },
+                    processResults: data => data
+                }
+            }).on('select2:select', function(e) {
+                const data = e.params.data || {};
+                $('#specimenInstitutionName').val(data.text || '');
+
+                if (!$('#specimenUpazilaSelect').val() && data.upazila_id) {
+                    const opt = new Option(data.upazila_name, data.upazila_id, true, true);
+                    $('#specimenUpazilaSelect').append(opt).trigger('change.select2');
+                    $('#specimenHiddenUpazilaId').val(data.upazila_id || '');
+                    $('#specimenHiddenDistrictId').val(data.district_id || '');
+                    $('#specimenHiddenDivisionId').val(data.division_id || '');
+                    $('#specimenDistrictDisplay').val(data.district_name || '');
+                    $('#specimenDivisionDisplay').val(data.division_name || '');
+                }
+
+                if (data.address && !$('#specimenAddress').val()) {
+                    $('#specimenAddress').val(data.address);
+                }
+
+                autoDetectInstType(data.text || '');
+
+                $('#specimenTeacherPhoneSelect').empty().val(null).trigger('change');
+                $('#specimenTeacherName').val('');
+            }).on('select2:clear', function() {
+                $('#specimenInstitutionName').val('');
+                $('#specimenTeacherPhoneSelect').empty().val(null).trigger('change');
+                $('#specimenTeacherName').val('');
+            });
+
+            // Teacher / Phone Select2
+            $('#specimenTeacherPhoneSelect').select2({
+                width: '100%',
+                placeholder: 'Search by Phone or Name',
+                allowClear: true,
+                ajax: {
+                    url: "{{ route('assign-specimen.teachersByPhone.select2') }}",
+                    dataType: 'json',
+                    delay: 200,
+                    cache: false,
+                    data: function(params) {
+                        return {
+                            q: params.term || '',
+                            upazila_id: $('#specimenHiddenUpazilaId').val() || $('#specimenUpazilaSelect')
+                                .val() || '',
+                            institution_id: $('#specimenInstitutionSelect').val() || ''
+                        };
+                    },
+                    processResults: data => data
+                }
+            }).on('select2:select', function(e) {
+                const data = e.params.data || {};
+                $('#specimenTeacherName').val(data.teacher_name || '');
+                if (data.institution_name) {
+                    $('#specimenInstitutionName').val(data.institution_name);
+                }
+
+                if (data.address) {
+                    $('#specimenAddress').val(data.address);
+                }
+
+                if (!$('#specimenUpazilaSelect').val() && data.upazila_id) {
+                    const opt = new Option(data.upazila_name, data.upazila_id, true, true);
+                    $('#specimenUpazilaSelect').append(opt).trigger('change.select2');
+                    $('#specimenHiddenUpazilaId').val(data.upazila_id || '');
+                    $('#specimenHiddenDistrictId').val(data.district_id || '');
+                    $('#specimenHiddenDivisionId').val(data.division_id || '');
+                    $('#specimenDistrictDisplay').val(data.district_name || '');
+                    $('#specimenDivisionDisplay').val(data.division_name || '');
+                }
+
+                if (!$('#specimenInstitutionSelect').val() && data.institution_id) {
+                    const opt = new Option(data.institution_name, data.institution_id, true, true);
+                    $('#specimenInstitutionSelect').append(opt).trigger('change.select2');
+                }
+
+                autoDetectInstType(data.institution_name || '');
+            }).on('select2:clear', function() {
+                $('#specimenTeacherName').val('');
+                if (!$('#specimenInstitutionSelect').val()) {
+                    $('#specimenInstitutionName').val('');
                 }
             });
 
-            $table.append($row);
+            // Library Select2 (scoped strictly to selected MR's assigned upazilas)
+            $('#specimenLibrarySelect').select2({
+                width: '100%',
+                placeholder: 'Select Library',
+                allowClear: true,
+                ajax: {
+                    url: "{{ route('assign-specimen.libraries.select2') }}",
+                    dataType: 'json',
+                    delay: 200,
+                    cache: false,
+                    data: function(params) {
+                        return {
+                            q: params.term || '',
+                            user_id: $('#specimenRepSelect').val() || ''
+                        };
+                    },
+                    processResults: data => data
+                }
+            }).on('select2:select', function(e) {
+                const data = e.params.data || {};
+                if (data.upazila_id) $('#specimenHiddenUpazilaId').val(data.upazila_id);
+                if (data.district_id) $('#specimenHiddenDistrictId').val(data.district_id);
+                if (data.division_id) $('#specimenHiddenDivisionId').val(data.division_id);
+                if (data.address) $('#specimenAddress').val(data.address);
+            }).on('select2:clear', function() {
+                $('#specimenHiddenUpazilaId').val('');
+                $('#specimenHiddenDistrictId').val('');
+                $('#specimenHiddenDivisionId').val('');
+            });
 
             if (window.S2 && typeof window.S2.auto === 'function') {
                 window.S2.auto();
             }
+        })();
+    </script>
 
-            rowIndex++;
-            calculateTotal();
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const star = document.getElementById('specimenAttachmentReqStar');
+            const inp = document.getElementById('specimenAttachmentInput');
+            if (star) star.classList.remove('d-none');
+            if (inp) inp.required = true;
         });
-
-        $table.on('click', '.btnRemoveRow', function () {
-            if ($table.find('tr').length === 1) return;
-            $(this).closest('tr').remove();
-            calculateTotal();
-        });
-
-        $table.on('input', '.specimen-qty', function () {
-            calculateTotal();
-        });
-
-        function calculateTotal() {
-            let total = 0;
-            $('.specimen-qty').each(function () {
-                total += parseInt($(this).val() || 0, 10);
-            });
-            $('#specimenTotalText').text(total);
-        }
-
-        calculateTotal();
-
-        if (window.S2 && typeof window.S2.auto === 'function') {
-            window.S2.auto();
-        }
-    })();
-</script>
+    </script>
+@endsection

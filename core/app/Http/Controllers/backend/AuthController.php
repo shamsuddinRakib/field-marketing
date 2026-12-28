@@ -5,7 +5,7 @@ use App\Http\Controllers\Controller;
 use App\Models\backend\User;
 use App\Models\backend\Warehouse;
 use App\Support\BranchScope;
-use App\Support\WarehouseScope;
+// use App\Support\WarehouseScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -128,28 +128,28 @@ class AuthController extends Controller
         BranchScope::setBranch((int) $user->branch_id);
 
         // 📦 Default Warehouse
-        $warehouseId = Warehouse::where('branch_id', $user->branch_id)
-            ->where('is_default', 1)
-            ->value('id') ?? Warehouse::where('branch_id', $user->branch_id)->value('id');
+        // $warehouseId = Warehouse::where('branch_id', $user->branch_id)
+        //     ->where('is_default', 1)
+        //     ->value('id') ?? Warehouse::where('branch_id', $user->branch_id)->value('id');
 
         //  No warehouse configured
-        if (! $warehouseId) {
+        // if (! $warehouseId) {
 
-            Auth::logout();
-            $req->session()->invalidate();
-            $req->session()->regenerateToken();
+        //     Auth::logout();
+        //     $req->session()->invalidate();
+        //     $req->session()->regenerateToken();
 
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'identifier' =>
-                    'আপনার  জন্য কোনো Branch/Warehouse সেট করা নেই।
-                 অনুগ্রহ করে Admin এর সাথে যোগাযোগ করুন।',
-                ]);
-        }
+        //     return back()
+        //         ->withInput()
+        //         ->withErrors([
+        //             'identifier' =>
+        //             'আপনার  জন্য কোনো Branch/Warehouse সেট করা নেই।
+        //          অনুগ্রহ করে Admin এর সাথে যোগাযোগ করুন।',
+        //         ]);
+        // }
 
         // 📦 Set Warehouse Scope
-        WarehouseScope::set((int) $warehouseId);
+        // WarehouseScope::set((int) $warehouseId);
 
         return redirect()->intended(route('backend.dashboard'));
     }

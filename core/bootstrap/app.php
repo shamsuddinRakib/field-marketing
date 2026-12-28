@@ -25,16 +25,23 @@ return Application::configure(basePath: dirname(__DIR__))
             'firewall'  => \App\Http\Middleware\PosFirewall::class, //  ফায়ারওয়াল alias
             'branchscope' => \App\Http\Middleware\EnsureBranchScope::class, // ব্রাঞ্চ স্কোপ alias
             'checkbranch' => \App\Http\Middleware\CheckBranchSelected::class, // ব্রাঞ্চ সিলেক্ট চেক alias
+            'api.security' => \App\Http\Middleware\ApiSecurityMiddleware::class,
 
         ]);
         // গ্লোবালি চালাতে :
         // $middleware->web(append: [\App\Http\Middleware\PosFirewall::class]);
+
+        // Apply security to all API routes
+        $middleware->api(append: [
+            \App\Http\Middleware\ApiSecurityMiddleware::class,
+        ]);
     })
-    ->withProviders([
-        \App\Providers\EventServiceProvider::class, // এখানে প্রোভাইডার রেজিস্টার করুন
-        
-    
-    ]
+    ->withProviders(
+        [
+            \App\Providers\EventServiceProvider::class, // এখানে প্রোভাইডার রেজিস্টার করুন
+
+
+        ]
     )
 
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -48,7 +55,3 @@ return Application::configure(basePath: dirname(__DIR__))
             return redirect()->back()->withErrors(['image' => 'The uploaded file is too large. Please upload a smaller file.']);
         });
     })->create();
-
-
-  
-

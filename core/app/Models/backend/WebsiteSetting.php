@@ -15,6 +15,10 @@ class WebsiteSetting extends Model
         'deleted_at'
     ];
 
-    
+    protected static function booted(): void
+    {
+        static::saved(fn () => forget_mr_location_distance());
+        static::deleted(fn () => forget_mr_location_distance());
+    }
 }
 

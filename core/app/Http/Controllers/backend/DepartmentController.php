@@ -113,7 +113,7 @@ class DepartmentController extends Controller
         ]);
 
         // Normalize: trim + title-case (case-insensitive duplicate check) — same as Subject
-        $normalizedName = ucwords(strtolower(trim($validated['department_name'])));
+        $normalizedName = trim($validated['department_name']);
 
         // Extra case-insensitive / trimmed check to catch "  sales " vs "Sales" — same as Subject
         $exists = Department::whereRaw('LOWER(TRIM(department_name)) = ?', [strtolower($normalizedName)])->exists();
@@ -144,7 +144,6 @@ class DepartmentController extends Controller
         return view('backend.modules.departments.edit_modal', compact('department'));
     }
 
-
     public function update(Request $request, Department $department)
     {
         $validated = $request->validate([
@@ -158,7 +157,7 @@ class DepartmentController extends Controller
             'department_name.unique' => 'This department name already exists. Please use a different name.',
         ]);
 
-        $normalizedName = ucwords(strtolower(trim($validated['department_name'])));
+        $normalizedName = trim($validated['department_name']);
 
         $exists = Department::whereRaw('LOWER(TRIM(department_name)) = ?', [strtolower($normalizedName)])
             ->where('id', '!=', $department->id)
@@ -199,6 +198,7 @@ class DepartmentController extends Controller
 
         return redirect()->route('department.index')->with('success', 'department deleted.');
     }
+
     public function select2(Request $r)
     {
 

@@ -14,12 +14,14 @@ class MrLocation extends Model
         'date',
         'latitude',
         'longitude',
+        'distance',
     ];
 
     protected $casts = [
         'date' => 'date',
         'latitude' => 'array',
         'longitude' => 'array',
+        'distance' => 'integer',
     ];
 
     public function user(): BelongsTo

@@ -23,6 +23,43 @@
         </ul>
     </div>
 
+    <div class="card mb-24">
+        <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div>
+                <h5 class="card-title mb-0">Global Tracking Distance (All Representatives)</h5>
+                <p class="m-0 text-secondary text-sm">Set how many meters an MR must move before recording/sending the next location point</p>
+            </div>
+            <span class="badge bg-info-focus text-info-main border border-info-main px-12 py-6 radius-4 fw-semibold" id="activeDistanceBadge">
+                Active: {{ $distance ?? mr_location_distance() }} m
+            </span>
+        </div>
+
+        <div class="card-body">
+            <form id="globalDistanceForm" method="POST" action="{{ route('locations.distance.update') }}">
+                @csrf
+                <div class="row align-items-end g-3">
+                    <div class="col-md-8 col-lg-5">
+                        <label for="locationDistanceInput" class="form-label fw-semibold">Custom Distance (Meters)</label>
+                        <div class="input-group">
+                            <input type="number" name="location_distance" id="locationDistanceInput"
+                                class="form-control" min="1" max="100000"
+                                value="{{ old('location_distance', $distance ?? mr_location_distance()) }}" required>
+                            <span class="input-group-text">meters</span>
+                        </div>
+                        <div class="invalid-feedback d-block location_distance-error" style="display:none"></div>
+                    </div>
+
+                    <div class="col-md-4 col-lg-2">
+                        <button type="submit" id="btnSaveDistance"
+                            class="btn btn-success w-100 d-flex align-items-center justify-content-center gap-2">
+                            <iconify-icon icon="solar:diskette-outline" class="text-lg"></iconify-icon> Save
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="card">
         <div class="card-header">
             <h5 class="card-title mb-0">Location Search</h5>
@@ -39,7 +76,8 @@
                                 Marketing Representative
                             </label>
 
-                            <select name="user_id" class="form-control" required>
+                            <select name="user_id" id="mrLocationUserSelect" class="form-control js-s2"
+                                placeholder="Select Marketing Representative" required>
                                 <option value="">Select Marketing Representative</option>
 
                                 @foreach ($mrs as $mr)
@@ -109,9 +147,15 @@
                     </p>
                 </div>
 
-                <div>
+                <div class="d-flex align-items-center flex-wrap gap-2">
                     <span class="badge bg-primary">
                         {{ count($coordinates) }} Location Points
+                    </span>
+                    <span class="badge bg-info text-white">
+                        Interval: {{ $location->distance ?? ($distance ?? mr_location_distance()) }} m
+                    </span>
+                    <span class="badge bg-success text-white">
+                        Total Distance: {{ ($totalDistanceMeters ?? 0) >= 1000 ? number_format($totalDistanceMeters / 1000, 2) . ' km' : number_format($totalDistanceMeters ?? 0, 1) . ' m' }}
                     </span>
                 </div>
             </div>
@@ -150,6 +194,109 @@
 
     {{-- Leaflet JS --}}
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        (function initMrSelect2() {
+            if (typeof jQuery === 'undefined' || typeof jQuery.fn.select2 === 'undefined') {
+                setTimeout(initMrSelect2, 30);
+                return;
+            }
+
+            jQuery(function($) {
+                const $repSelect = $('#mrLocationUserSelect');
+                if ($repSelect.length) {
+                    if (window.S2 && typeof window.S2.init === 'function') {
+                        window.S2.init($repSelect, {
+                            placeholder: 'Select Marketing Representative',
+                            allowClear: true,
+                            width: '100%'
+                        });
+                    } else {
+                        $repSelect.select2({
+                            placeholder: 'Select Marketing Representative',
+                            allowClear: true,
+                            width: '100%'
+                        });
+                    }
+                }
+            });
+        })();
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('globalDistanceForm');
+            const input = document.getElementById('locationDistanceInput');
+            const badge = document.getElementById('activeDistanceBadge');
+            const saveBtn = document.getElementById('btnSaveDistance');
+
+            if (form) {
+                form.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    const errEl = form.querySelector('.location_distance-error');
+                    if (errEl) {
+                        errEl.style.display = 'none';
+                        errEl.textContent = '';
+                    }
+
+                    const origHtml = saveBtn.innerHTML;
+                    saveBtn.disabled = true;
+                    saveBtn.textContent = 'Saving...';
+
+                    fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                        },
+                        body: new URLSearchParams(new FormData(form)).toString(),
+                    })
+                    .then(async res => {
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            throw { status: res.status, data };
+                        }
+                        return data;
+                    })
+                    .then(data => {
+                        const val = data.location_distance ?? input.value;
+                        if (badge) badge.textContent = 'Active: ' + val + ' m';
+                        if (window.Swal) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Updated',
+                                text: data.msg || 'Global tracking distance updated.',
+                                timer: 1400,
+                                showConfirmButton: false
+                            });
+                        }
+                    })
+                    .catch(err => {
+                        const msg = err?.data?.errors?.location_distance?.[0]
+                            || err?.data?.message
+                            || err?.data?.msg
+                            || 'Failed to update distance.';
+                        if (errEl && err?.status === 422) {
+                            errEl.textContent = msg;
+                            errEl.style.display = 'block';
+                        } else if (window.Swal) {
+                            Swal.fire({
+                                icon: err?.status === 403 ? 'warning' : 'error',
+                                title: err?.status === 403 ? 'Forbidden' : 'Error',
+                                text: msg
+                            });
+                        } else {
+                            alert(msg);
+                        }
+                    })
+                    .finally(() => {
+                        saveBtn.disabled = false;
+                        saveBtn.innerHTML = origHtml;
+                    });
+                });
+            }
+        });
+    </script>
 
 
     @if ($location && isset($coordinates) && count($coordinates) > 0)

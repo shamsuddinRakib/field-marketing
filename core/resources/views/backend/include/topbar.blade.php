@@ -12,7 +12,7 @@
                     </button>
                 </div>
 
-                <form class="navbar-search d-none d-lg-inline-block">
+                {{-- <form class="navbar-search d-none d-lg-inline-block">
                     <input type="text" name="search" placeholder="Search">
                     <iconify-icon icon="ion:search-outline" class="icon"></iconify-icon>
                 </form>
@@ -49,12 +49,11 @@
                 @endphp
 
                 @if ($isSuper)
-                    {{-- SUPER: dropdown with switch --}}
+                    <!-- SUPER: dropdown with switch -->
                     <div class="dropdown">
                         <button
                             class="bg-success-focus text-success-600 border border-success-main px-2 px-md-24 py-4 radius-4 fw-medium text-xs text-sm-sm dropdown-toggle text-truncate"
-                            style="max-width: 120px;"
-                            data-bs-toggle="dropdown">
+                            style="max-width: 120px;" data-bs-toggle="dropdown">
                             {{ $currentBranchName }}
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
@@ -76,13 +75,13 @@
                         </ul>
                     </div>
                 @else
-                    {{-- NORMAL: just a label (no dropdown, no switch) --}}
+                    <!-- NORMAL: just a label (no dropdown, no switch) -->
                     <span
                         class="bg-success-focus text-success-600 border border-success-main px-2 px-md-24 py-4 radius-4 fw-medium text-xs text-sm-sm text-truncate d-inline-block"
                         style="max-width: 120px;">
                         {{ $currentBranchName }}
                     </span>
-                @endif
+                @endif --}}
 
                 <!-- Branch switcher end -->
 
@@ -92,11 +91,11 @@
         <div class="col-12 col-sm-auto">
             <div class="d-flex align-items-center justify-content-center justify-content-sm-end gap-2 gap-md-3">
                 <!-- POS link -->
-              
+
                 <!-- POS link end -->
                 <button type="button" data-theme-toggle
                     class="w-32-px h-32-px w-md-40-px h-md-40-px bg-neutral-200 rounded-circle d-flex justify-content-center align-items-center"></button>
-                <div class="dropdown">
+                {{-- <div class="dropdown">
                     <button
                         class="has-indicator w-32-px h-32-px w-md-40-px h-md-40-px bg-neutral-200 rounded-circle d-flex justify-content-center align-items-center"
                         type="button" data-bs-toggle="dropdown">
@@ -165,8 +164,7 @@
                                 <input class="form-check-input" type="radio" name="crypto" id="germany">
                             </div>
 
-                            <div
-                                class="form-check style-check d-flex align-items-center justify-content-between mb-16">
+                            <div class="form-check style-check d-flex align-items-center justify-content-between mb-16">
                                 <label class="form-check-label line-height-1 fw-medium text-secondary-light"
                                     for="korea">
                                     <span
@@ -221,9 +219,10 @@
                             </div>
                         </div>
                     </div>
-                </div><!-- Language dropdown end -->
+                </div> --}}
+                <!-- Language dropdown end -->
 
-                <div class="dropdown">
+                {{-- <div class="dropdown">
                     <button
                         class="has-indicator w-40-px h-40-px bg-neutral-200 rounded-circle d-flex justify-content-center align-items-center"
                         type="button" data-bs-toggle="dropdown">
@@ -357,122 +356,184 @@
                                 Message</a>
                         </div>
                     </div>
-                </div><!-- Message dropdown end --> 
+                </div> --}}
+                <!-- Message dropdown end -->
 
-                <div class="dropdown">
-                    <button
-                        class="has-indicator w-40-px h-40-px bg-neutral-200 rounded-circle d-flex justify-content-center align-items-center"
-                        type="button" data-bs-toggle="dropdown">
+                <div class="dropdown" id="adminNotifDropdown">
+                    <button id="adminNotifBellBtn"
+                        class="has-indicator w-40-px h-40-px bg-neutral-200 rounded-circle d-flex justify-content-center align-items-center position-relative"
+                        type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         <iconify-icon icon="iconoir:bell" class="text-primary-light text-xl"></iconify-icon>
+                        <span id="adminNotifBadge"
+                            class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger-600 text-white d-none"
+                            style="font-size: 10px;">0</span>
                     </button>
                     <div class="dropdown-menu to-top dropdown-menu-lg p-0">
                         <div
-                            class="m-16 py-12 px-16 radius-8 bg-primary-50 mb-16 d-flex align-items-center justify-content-between gap-2">
+                            class="m-16 py-12 px-16 radius-8 bg-primary-50 mb-12 d-flex align-items-center justify-content-between gap-2">
                             <div>
                                 <h6 class="text-lg text-primary-light fw-semibold mb-0">Notifications</h6>
+                                <a href="javascript:void(0)" id="adminNotifMarkAllBtn"
+                                    class="text-xs text-primary-600 fw-medium">Mark all as read</a>
                             </div>
-                            <span
-                                class="text-primary-600 fw-semibold text-lg w-40-px h-40-px rounded-circle bg-base d-flex justify-content-center align-items-center">05</span>
+                            <span id="adminNotifCountBox"
+                                class="text-primary-600 fw-semibold text-lg w-40-px h-40-px rounded-circle bg-base d-flex justify-content-center align-items-center">0</span>
                         </div>
 
-                        <div class="max-h-400-px overflow-y-auto scroll-sm pe-4">
-                            <a href="javascript:void(0)"
-                                class="px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between">
-                                <div
-                                    class="text-black hover-bg-transparent hover-text-primary d-flex align-items-center gap-3">
-                                    <span
-                                        class="w-44-px h-44-px bg-success-subtle text-success-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
-                                        <iconify-icon icon="bitcoin-icons:verify-outline"
-                                            class="icon text-xxl"></iconify-icon>
-                                    </span>
-                                    <div>
-                                        <h6 class="text-md fw-semibold mb-4">Congratulations</h6>
-                                        <p class="mb-0 text-sm text-secondary-light text-w-200-px">Your profile has
-                                            been Verified. Your profile has been Verified</p>
-                                    </div>
-                                </div>
-                                <span class="text-sm text-secondary-light flex-shrink-0">23 Mins ago</span>
-                            </a>
-
-                            <a href="javascript:void(0)"
-                                class="px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between bg-neutral-50">
-                                <div
-                                    class="text-black hover-bg-transparent hover-text-primary d-flex align-items-center gap-3">
-                                    <span
-                                        class="w-44-px h-44-px bg-success-subtle text-success-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
-                                        <img src="assets/images/notification/profile-1.png" alt="">
-                                    </span>
-                                    <div>
-                                        <h6 class="text-md fw-semibold mb-4">Ronald Richards</h6>
-                                        <p class="mb-0 text-sm text-secondary-light text-w-200-px">You can stitch
-                                            between artboards</p>
-                                    </div>
-                                </div>
-                                <span class="text-sm text-secondary-light flex-shrink-0">23 Mins ago</span>
-                            </a>
-
-                            <a href="javascript:void(0)"
-                                class="px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between">
-                                <div
-                                    class="text-black hover-bg-transparent hover-text-primary d-flex align-items-center gap-3">
-                                    <span
-                                        class="w-44-px h-44-px bg-info-subtle text-info-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
-                                        AM
-                                    </span>
-                                    <div>
-                                        <h6 class="text-md fw-semibold mb-4">Arlene McCoy</h6>
-                                        <p class="mb-0 text-sm text-secondary-light text-w-200-px">Invite you to
-                                            prototyping</p>
-                                    </div>
-                                </div>
-                                <span class="text-sm text-secondary-light flex-shrink-0">23 Mins ago</span>
-                            </a>
-
-                            <a href="javascript:void(0)"
-                                class="px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between bg-neutral-50">
-                                <div
-                                    class="text-black hover-bg-transparent hover-text-primary d-flex align-items-center gap-3">
-                                    <span
-                                        class="w-44-px h-44-px bg-success-subtle text-success-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
-                                        <img src="assets/images/notification/profile-2.png" alt="">
-                                    </span>
-                                    <div>
-                                        <h6 class="text-md fw-semibold mb-4">Robiul Hasan</h6>
-                                        <p class="mb-0 text-sm text-secondary-light text-w-200-px">Invite you to
-                                            prototyping</p>
-                                    </div>
-                                </div>
-                                <span class="text-sm text-secondary-light flex-shrink-0">23 Mins ago</span>
-                            </a>
-
-                            <a href="javascript:void(0)"
-                                class="px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between">
-                                <div
-                                    class="text-black hover-bg-transparent hover-text-primary d-flex align-items-center gap-3">
-                                    <span
-                                        class="w-44-px h-44-px bg-info-subtle text-info-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
-                                        DR
-                                    </span>
-                                    <div>
-                                        <h6 class="text-md fw-semibold mb-4">Darlene Robertson</h6>
-                                        <p class="mb-0 text-sm text-secondary-light text-w-200-px">Invite you to
-                                            prototyping</p>
-                                    </div>
-                                </div>
-                                <span class="text-sm text-secondary-light flex-shrink-0">23 Mins ago</span>
-                            </a>
+                        <div id="adminNotifList" class="max-h-400-px overflow-y-auto scroll-sm pe-4">
+                            <div class="px-24 py-16 text-center text-sm text-secondary-light">Loading...</div>
                         </div>
 
-                        <div class="text-center py-12 px-16">
-                            <a href="javascript:void(0)" class="text-primary-600 fw-semibold text-md">See All
-                                Notification</a>
+                        <div class="text-center py-12 px-16 border-top">
+                            <a href="{{ route('notifications.index') }}"
+                                class="text-primary-600 fw-semibold text-md">See All
+                                Notifications</a>
                         </div>
 
                     </div>
                 </div><!-- Notification dropdown end -->
 
+                <script>
+                    (function() {
+                        const feedUrl = "{{ route('notifications.bell.feed') }}";
+                        const readAllUrl = "{{ route('notifications.readAll') }}";
+                        const readUrlTemplate = "{{ route('notifications.read', ['notification' => '__ID__']) }}";
+                        const csrfToken = "{{ csrf_token() }}";
+
+                        function escapeHtml(str) {
+                            return String(str ?? '')
+                                .replace(/&/g, '&amp;')
+                                .replace(/</g, '&lt;')
+                                .replace(/>/g, '&gt;')
+                                .replace(/"/g, '&quot;')
+                                .replace(/'/g, '&#039;');
+                        }
+
+                        function updateBadge(count) {
+                            const badge = document.getElementById('adminNotifBadge');
+                            const box = document.getElementById('adminNotifCountBox');
+                            if (box) box.textContent = count > 99 ? '99+' : String(count);
+                            if (badge) {
+                                if (count > 0) {
+                                    badge.textContent = count > 99 ? '99+' : String(count);
+                                    badge.classList.remove('d-none');
+                                } else {
+                                    badge.classList.add('d-none');
+                                }
+                            }
+                        }
+
+                        function renderNotifications(items) {
+                            const list = document.getElementById('adminNotifList');
+                            if (!list) return;
+
+                            if (!items || !items.length) {
+                                list.innerHTML =
+                                    '<div class="px-24 py-20 text-center text-sm text-secondary-light">No notifications yet.</div>';
+                                return;
+                            }
+
+                            list.innerHTML = items.map(function(item) {
+                                const unreadBg = item.is_read ? '' : 'bg-neutral-50';
+                                const iconColor = item.priority === 'urgent' ?
+                                    'bg-danger-subtle text-danger-main' :
+                                    (item.priority === 'important' ? 'bg-warning-subtle text-warning-main' :
+                                        'bg-primary-50 text-primary-600');
+                                const dot = item.is_read ? '' :
+                                    '<span class="admin-notif-dot w-8-px h-8-px rounded-circle bg-primary-600 d-inline-block ms-1"></span>';
+
+                                return `
+                                    <a href="javascript:void(0)"
+                                        class="admin-notif-item px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between ${unreadBg}"
+                                        data-id="${item.id}"
+                                        data-url="${escapeHtml(item.action_url || '')}">
+                                        <div class="text-black hover-bg-transparent hover-text-primary d-flex align-items-center gap-3">
+                                            <span class="w-40-px h-40-px ${iconColor} rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
+                                                <iconify-icon icon="iconoir:bell-notification" class="icon text-lg"></iconify-icon>
+                                            </span>
+                                            <div>
+                                                <h6 class="text-md fw-semibold mb-1">${escapeHtml(item.title)} ${dot}</h6>
+                                                <p class="mb-0 text-sm text-secondary-light text-w-200-px">${escapeHtml(item.message)}</p>
+                                            </div>
+                                        </div>
+                                        <span class="text-xs text-secondary-light flex-shrink-0">${escapeHtml(item.time_ago || '')}</span>
+                                    </a>
+                                `;
+                            }).join('');
+                        }
+
+                        window.refreshAdminNotifications = function() {
+                            fetch(feedUrl, {
+                                    headers: {
+                                        'Accept': 'application/json'
+                                    }
+                                })
+                                .then(r => r.ok ? r.json() : null)
+                                .then(res => {
+                                    if (!res || !res.status) return;
+                                    updateBadge(Number(res.unread_count || 0));
+                                    renderNotifications(res.notifications || []);
+                                })
+                                .catch(() => {});
+                        };
+
+                        document.addEventListener('click', function(e) {
+                            const itemEl = e.target.closest('.admin-notif-item');
+                            if (itemEl) {
+                                e.preventDefault();
+                                const id = itemEl.getAttribute('data-id');
+                                const actionUrl = itemEl.getAttribute('data-url');
+                                const url = readUrlTemplate.replace('__ID__', id);
+
+                                fetch(url, {
+                                    method: 'POST',
+                                    headers: {
+                                        'X-CSRF-TOKEN': csrfToken,
+                                        'Accept': 'application/json'
+                                    }
+                                }).then(r => r.json()).then(res => {
+                                    if (res && typeof res.unread_count !== 'undefined') {
+                                        updateBadge(Number(res.unread_count || 0));
+                                    }
+                                    itemEl.classList.remove('bg-neutral-50');
+                                    const dotEl = itemEl.querySelector('.admin-notif-dot');
+                                    if (dotEl) dotEl.remove();
+                                    if (actionUrl) {
+                                        window.location.href = actionUrl;
+                                    }
+                                }).catch(() => {
+                                    if (actionUrl) window.location.href = actionUrl;
+                                });
+                                return;
+                            }
+
+                            if (e.target.closest('#adminNotifMarkAllBtn')) {
+                                e.preventDefault();
+                                fetch(readAllUrl, {
+                                    method: 'POST',
+                                    headers: {
+                                        'X-CSRF-TOKEN': csrfToken,
+                                        'Accept': 'application/json'
+                                    }
+                                }).then(() => {
+                                    window.refreshAdminNotifications();
+                                }).catch(() => {});
+                            }
+                        });
+
+                        document.addEventListener('DOMContentLoaded', function() {
+                            window.refreshAdminNotifications();
+                            setInterval(window.refreshAdminNotifications, 60000);
+                            const bellBtn = document.getElementById('adminNotifBellBtn');
+                            if (bellBtn) {
+                                bellBtn.addEventListener('click', window.refreshAdminNotifications);
+                            }
+                        });
+                    })();
+                </script>
+
                 <div class="dropdown">
-          
+
                     <button class="d-flex justify-content-center align-items-center rounded-circle" type="button"
                         data-bs-toggle="dropdown">
                         <img src="{{ Auth::check() && !empty(Auth::user()->image)
@@ -500,7 +561,7 @@
                                     <iconify-icon icon="solar:user-linear" class="icon text-xl"></iconify-icon> My
                                     Profile</a>
                             </li>
-                            <li>
+                            {{-- <li>
                                 <a class="dropdown-item text-black px-0 py-8 hover-bg-transparent hover-text-primary d-flex align-items-center gap-3"
                                     href="email.html">
                                     <iconify-icon icon="tabler:message-check" class="icon text-xl"></iconify-icon>
@@ -511,7 +572,7 @@
                                     href="company.html">
                                     <iconify-icon icon="icon-park-outline:setting-two"
                                         class="icon text-xl"></iconify-icon> Setting</a>
-                            </li>
+                            </li> --}}
                             <li>
                                 <a class="dropdown-item text-black px-0 py-8 hover-bg-transparent hover-text-danger d-flex align-items-center gap-3"
                                     href="#"

@@ -21,6 +21,7 @@ use App\Http\Controllers\backend\CouponController;
 use App\Http\Controllers\backend\CustomerController;
 use App\Http\Controllers\backend\CustomerLedgerController;
 use App\Http\Controllers\backend\CostPerResultController;
+use App\Http\Controllers\backend\CourierMarketingController;
 use App\Http\Controllers\backend\DailyPaymentSummaryController;
 use App\Http\Controllers\backend\DailyVisitController;
 use App\Http\Controllers\backend\DepartmentController;
@@ -28,9 +29,13 @@ use App\Http\Controllers\backend\DistrictController;
 use App\Http\Controllers\backend\DivisionController;
 use App\Http\Controllers\backend\ExpenseCategoryController;
 use App\Http\Controllers\backend\ExpenseController;
+use App\Http\Controllers\backend\AppReleaseController;
+use App\Http\Controllers\backend\FieldMarketingReportController;
 use App\Http\Controllers\backend\FiscalYearController;
 use App\Http\Controllers\backend\JournalEntryController;
+use App\Http\Controllers\backend\LeaderboardReportController;
 use App\Http\Controllers\backend\LoyaltyController;
+use App\Http\Controllers\backend\NotificationController;
 use App\Http\Controllers\backend\OpeningBalanceController;
 use App\Http\Controllers\backend\PaperQualityController;
 use App\Http\Controllers\backend\PaymentTypeController;
@@ -65,9 +70,14 @@ use App\Http\Controllers\backend\MarketingRepresentativeController;
 use App\Http\Controllers\backend\InstitutionController;
 use App\Http\Controllers\backend\LibraryController;
 use App\Http\Controllers\backend\MrLocationController;
+use App\Http\Controllers\backend\MrDesignationController;
 use App\Http\Controllers\backend\ProductDistributionController;
+use App\Http\Controllers\backend\RepresentativeInventoryController;
 use App\Http\Controllers\backend\SubjectController;
 use App\Http\Controllers\backend\TeacherController;
+use App\Http\Controllers\backend\AssignSpecimenReportController;
+use App\Http\Controllers\backend\SaleAmountReportController;
+use App\Http\Controllers\backend\SaleAmountDepositController;
 
 use Illuminate\Support\Facades\Route;
 
@@ -81,8 +91,9 @@ use Illuminate\Support\Facades\Route;
    see the commented skeleton at the bottom of this file, and fill the
    $aiChatRoutes array at the top of the chat view.
    ========================================================================== */
+
 Route::middleware(['web', 'auth', 'firewall'])->group(function () {
-    Route::get('ai-chat', fn () => view('backend.modules.ai_chat.index'))->name('ai.chat');
+    Route::get('ai-chat', fn() => view('backend.modules.ai_chat.index'))->name('ai.chat');
 });
 
 Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
@@ -185,7 +196,6 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('subcategories/{subcategory}', [SubCategoryController::class, 'show'])->name('subcategories.show');
         Route::put('subcategories/{subcategory}', [SubCategoryController::class, 'update'])->name('subcategories.update');
         Route::delete('subcategories/{subcategory}', [SubCategoryController::class, 'destroy'])->name('subcategories.destroy');
-
         Route::get('subcategories/select2/type', [SubCategoryController::class, 'select2'])->name('select2');
     });
 
@@ -231,11 +241,14 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('department/select2', [DepartmentController::class, 'select2'])->name('department.select2');
     });
 
+
+
     // Marketing Representative Management (backend)
     Route::prefix('marketing-representative')->name('marketing-representative.')->group(function () {
         Route::get('marketing-representatives', [MarketingRepresentativeController::class, 'index'])->name('marketing-representatives.index');
         Route::post('marketing-representatives/list', [MarketingRepresentativeController::class, 'listAjax'])->name('marketing-representatives.list.ajax');
         Route::get('marketing-representatives/create-modal', [MarketingRepresentativeController::class, 'createModal'])->name('marketing-representatives.createModal');
+        Route::get('marketing-representatives/districts-select2', [MarketingRepresentativeController::class, 'districtsSelect2'])->name('marketing-representatives.districts.select2');
         Route::get('marketing-representatives/upazilas-select2', [MarketingRepresentativeController::class, 'upazilasSelect2'])->name('marketing-representatives.upazilas.select2');
         Route::get('marketing-representatives/select2', [MarketingRepresentativeController::class, 'select2'])->name('marketing-representatives.select2');
         Route::post('marketing-representatives', [MarketingRepresentativeController::class, 'store'])->name('marketing-representatives.store');
@@ -245,9 +258,58 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::delete('marketing-representatives/{representative}', [MarketingRepresentativeController::class, 'destroy'])->whereNumber('representative')->name('marketing-representatives.destroy');
     });
 
+    // MR Designation Management
+    Route::prefix('mr-designation')->group(function () {
+        Route::get('mr-designation', [MrDesignationController::class, 'index'])->name('mr-designation.index');
+        Route::get('create-modal', [MrDesignationController::class, 'createModal'])->name('mr-designation.createModal');
+        Route::post('list', [MrDesignationController::class, 'listAjax'])->name('mr-designation.list.ajax');
+        Route::post('mr-designation', [MrDesignationController::class, 'store'])->name('mr-designation.store');
+        Route::get('edit-modal/{mrDesignation}', [MrDesignationController::class, 'editModal'])->whereNumber('mrDesignation')->name('mr-designation.editModal');
+        Route::put('{mrDesignation}', [MrDesignationController::class, 'update'])->name('mr-designation.update');
+        Route::delete('delete/{mrDesignation}', [MrDesignationController::class, 'destroy'])->name('mr-designation.destroy');
+        Route::get('mr-designation/select2', [MrDesignationController::class, 'select2'])->name('mr-designation.select2');
+    });
+
     //MR Maps
     Route::prefix('mr-location')->name('locations.')->group(function () {
         Route::get('map', [MrLocationController::class, 'map'])->name('map');
+        Route::post('distance', [MrLocationController::class, 'updateDistance'])->name('distance.update');
+    });
+
+    // assign specimen
+    Route::prefix('assign-specimen')->name('assign-specimen.')->group(function () {
+        Route::get('/', [AssignSpecimenController::class, 'index'])->name('index');
+        Route::post('/list-ajax', [AssignSpecimenController::class, 'listAjax'])->name('listAjax');
+        Route::get('/create', [AssignSpecimenController::class, 'createModal'])->name('create');
+        Route::post('/store', [AssignSpecimenController::class, 'store'])->name('store');
+        Route::get('/upazilas-select2', [AssignSpecimenController::class, 'upazilasSelect2'])->name('upazilas.select2');
+        Route::get('/teachers-by-phone-select2', [AssignSpecimenController::class, 'teachersByPhoneSelect2'])->name('teachersByPhone.select2');
+        Route::get('/institutions-select2', [AssignSpecimenController::class, 'institutionsSelect2'])->name('institutions.select2');
+        Route::get('/libraries-select2', [AssignSpecimenController::class, 'librariesSelect2'])->name('libraries.select2');
+        Route::get('/status-modal/{assignSpecimen}', [AssignSpecimenController::class, 'statusModal'])->name('statusModal');
+        Route::get('/edit/{assignSpecimen}', [AssignSpecimenController::class, 'editModal'])->whereNumber('assignSpecimen')->name('edit');
+        Route::put('/update/{assignSpecimen}', [AssignSpecimenController::class, 'update'])->name('update');
+        Route::get('/{assignSpecimen}', [AssignSpecimenController::class, 'show'])->whereNumber('assignSpecimen')->name('show');
+        Route::post('/status-modal/{assignSpecimen}', [AssignSpecimenController::class, 'updateStatus'])->name('updateStatus');
+        Route::delete('/{assignSpecimen}', [AssignSpecimenController::class, 'destroy'])->name('destroy');
+    });
+
+    //Product-distributions
+    Route::prefix('product-distributions')->name('product-distribution.')->group(function () {
+        Route::get('/', [ProductDistributionController::class, 'index'])->name('index');
+        Route::post('/list-ajax', [ProductDistributionController::class, 'listAjax'])->name('listAjax');
+        Route::get('/create', [ProductDistributionController::class, 'create'])->name('create');
+        Route::get('/create-modal', [ProductDistributionController::class, 'createModal'])->name('createModal');
+        Route::post('/store', [ProductDistributionController::class, 'store'])->name('store');
+        Route::get('/products-select2', [ProductDistributionController::class, 'productsSelect2'])->name('products.select2');
+        Route::get('/distributions-select2', [ProductDistributionController::class, 'distributionsSelect2'])->name('distributions.select2');
+        Route::get('/edit/{productDistribution}', [ProductDistributionController::class, 'edit'])->whereNumber('productDistribution')->name('edit');
+        Route::get('/edit-modal/{productDistribution}', [ProductDistributionController::class, 'editModal'])->whereNumber('productDistribution')->name('editModal');
+        Route::put('/update/{productDistribution}', [ProductDistributionController::class, 'update'])->name('update');
+        Route::get('/{productDistribution}', [ProductDistributionController::class, 'show'])->whereNumber('productDistribution')->name('show');
+        Route::delete('/{productDistribution}', [ProductDistributionController::class, 'destroy'])->name('destroy');
+        Route::get('/status-modal/{productDistribution}', [ProductDistributionController::class, 'statusModal'])->name('statusModal');
+        Route::post('/status-modal/{productDistribution}', [ProductDistributionController::class, 'updateStatus'])->name('updateStatus');
     });
 
     // institution
@@ -255,6 +317,8 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('institutions', [InstitutionController::class, 'index'])->name('institutions.index');
         Route::post('institutions/list', [InstitutionController::class, 'listAjax'])->name('institutions.list.ajax');
         Route::get('institutions/create-modal', [InstitutionController::class, 'createModal'])->name('institutions.createModal');
+        Route::get('institutions/import-modal', [InstitutionController::class, 'importModal'])->name('institutions.importModal');
+        Route::post('institutions/import-chunk', [InstitutionController::class, 'importChunk'])->name('institutions.importChunk');
         Route::get('institutions/upazilas-select2', [InstitutionController::class, 'upazilasSelect2'])->name('institutions.upazilas.select2');
         Route::get('institutions/select2', [InstitutionController::class, 'institutionsSelect2'])->name('institutions.select2');
         Route::post('institutions', [InstitutionController::class, 'store'])->name('institutions.store');
@@ -267,13 +331,17 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('teachers', [TeacherController::class, 'index'])->name('teachers.index');
         Route::post('teachers/list', [TeacherController::class, 'listAjax'])->name('teachers.list.ajax');
         Route::get('teachers/create-modal', [TeacherController::class, 'createModal'])->name('teachers.createModal');
+        Route::get('teachers/import-modal', [TeacherController::class, 'importModal'])->name('teachers.importModal');
+        Route::post('teachers/import-chunk', [TeacherController::class, 'importChunk'])->name('teachers.importChunk');
         Route::get('teachers/institutions-select2', [TeacherController::class, 'institutionsSelect2'])->name('teachers.institutions.select2');
+        Route::get('teachers/select2', [TeacherController::class, 'select2'])->name('teachers.select2');
         Route::post('teachers', [TeacherController::class, 'store'])->name('teachers.store');
         Route::get('teachers/{teacher}/edit-modal', [TeacherController::class, 'editModal'])->whereNumber('teacher')->name('teachers.editModal');
         Route::put('teachers/{teacher}', [TeacherController::class, 'update'])->whereNumber('teacher')->name('teachers.update');
         Route::delete('teachers/{teacher}', [TeacherController::class, 'destroy'])->whereNumber('teacher')->name('teachers.destroy');
     });
 
+    //Subject
     Route::prefix('subject')->group(function () {
 
         Route::get('subjects', [SubjectController::class, 'index'])->name('subject.index');
@@ -292,6 +360,8 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('libraries', [LibraryController::class, 'index'])->name('libraries.index');
         Route::post('libraries/list', [LibraryController::class, 'listAjax'])->name('libraries.list.ajax');
         Route::get('libraries/create-modal', [LibraryController::class, 'createModal'])->name('libraries.createModal');
+        Route::get('libraries/import-modal', [LibraryController::class, 'importModal'])->name('libraries.importModal');
+        Route::post('libraries/import-chunk', [LibraryController::class, 'importChunk'])->name('libraries.importChunk');
         Route::get('libraries/upazilas-select2', [LibraryController::class, 'upazilasSelect2'])->name('libraries.upazilas.select2');
         Route::get('libraries/select2', [LibraryController::class, 'librariesSelect2'])->name('libraries.select2');
         Route::post('libraries', [LibraryController::class, 'store'])->name('libraries.store');
@@ -300,17 +370,27 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::delete('libraries/{library}', [LibraryController::class, 'destroy'])->whereNumber('library')->name('libraries.destroy');
     });
 
-    Route::prefix('product-distributions')->name('product-distribution.')->group(function () {
-        Route::get('/', [ProductDistributionController::class, 'index'])->name('index');
-        Route::post('/list-ajax', [ProductDistributionController::class, 'listAjax'])->name('listAjax');
-        Route::get('/create', [ProductDistributionController::class, 'createModal'])->name('create');
-        Route::post('/store', [ProductDistributionController::class, 'store'])->name('store');
-        Route::get('/edit/{productDistribution}', [ProductDistributionController::class, 'editModal'])->whereNumber('productDistribution')->name('edit');
-        Route::put('/update/{productDistribution}', [ProductDistributionController::class, 'update'])->name('update');
-        Route::get('/{productDistribution}', [ProductDistributionController::class, 'show'])->whereNumber('productDistribution')->name('show');
-        Route::delete('/{productDistribution}', [ProductDistributionController::class, 'destroy'])->name('destroy');
-        Route::get('/status-modal/{productDistribution}', [ProductDistributionController::class, 'statusModal'])->name('statusModal');
-        Route::post('/status-modal/{productDistribution}', [ProductDistributionController::class, 'updateStatus'])->name('updateStatus');
+    // Representative Inventory (MR Stock)
+    Route::prefix('representative-inventory')->name('representative-inventory.')->group(function () {
+        Route::get('/', [RepresentativeInventoryController::class, 'index'])->name('index');
+        Route::post('/list-ajax', [RepresentativeInventoryController::class, 'listAjax'])->name('listAjax');
+        Route::get('/{representative}', [RepresentativeInventoryController::class, 'show'])->whereNumber('representative')->name('show');
+        Route::get('/details/{representative}', [RepresentativeInventoryController::class, 'detailsModal'])->whereNumber('representative')->name('details');
+    });
+
+    // fund request
+    Route::prefix('fund-request')->name('fund-request.')->group(function () {
+        Route::get('/', [FundRequestController::class, 'index'])->name('index');
+        Route::post('/list-ajax', [FundRequestController::class, 'listAjax'])->name('listAjax');
+        Route::get('/create', [FundRequestController::class, 'createModal'])->name('create');
+        Route::get('/representatives-select2', [FundRequestController::class, 'representativesSelect2'])->name('representatives.select2');
+        Route::get('/upazilas-select2', [FundRequestController::class, 'upazilasSelect2'])->name('upazilas.select2');
+        Route::post('/store', [FundRequestController::class, 'store'])->name('store');
+        Route::get('/status-modal/{fundRequest}', [FundRequestController::class, 'statusModal'])->name('statusModal');
+        Route::get('/edit/{fundRequest}', [FundRequestController::class, 'editModal'])->whereNumber('fundRequest')->name('edit');
+        Route::put('/update/{fundRequest}', [FundRequestController::class, 'update'])->name('update');
+        Route::post('/status-modal/{fundRequest}', [FundRequestController::class, 'updateStatus'])->name('updateStatus');
+        Route::delete('/{fundRequest}', [FundRequestController::class, 'destroy'])->name('destroy');
     });
 
     //fund distribution
@@ -337,45 +417,26 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('/status-modal/{dailyVisit}', [DailyVisitController::class, 'statusModal'])->name('statusModal');
         Route::get('/select2', [DailyVisitController::class, 'select2'])->name('select2');
         Route::post('/status-modal/{dailyVisit}', [DailyVisitController::class, 'updateStatus'])->name('updateStatus');
-    });
-
-    // assign specimen
-    Route::prefix('assign-specimen')->name('assign-specimen.')->group(function () {
-        Route::get('/', [AssignSpecimenController::class, 'index'])->name('index');
-        Route::post('/list-ajax', [AssignSpecimenController::class, 'listAjax'])->name('listAjax');
-        Route::get('/create', [AssignSpecimenController::class, 'createModal'])->name('create');
-        Route::post('/store', [AssignSpecimenController::class, 'store'])->name('store');
-        Route::get('/status-modal/{assignSpecimen}', [AssignSpecimenController::class, 'statusModal'])->name('statusModal');
-        Route::get('/edit/{assignSpecimen}', [AssignSpecimenController::class, 'editModal'])->whereNumber('assignSpecimen')->name('edit');
-        Route::put('/update/{assignSpecimen}', [AssignSpecimenController::class, 'update'])->name('update');
-        Route::get('/{assignSpecimen}', [AssignSpecimenController::class, 'show'])->whereNumber('assignSpecimen')->name('show');
-        Route::post('/status-modal/{assignSpecimen}', [AssignSpecimenController::class, 'updateStatus'])->name('updateStatus');
-        Route::delete('/{assignSpecimen}', [AssignSpecimenController::class, 'destroy'])->name('destroy');
-    });
-
-    // fund request
-    Route::prefix('fund-request')->name('fund-request.')->group(function () {
-        Route::get('/', [FundRequestController::class, 'index'])->name('index');
-        Route::post('/list-ajax', [FundRequestController::class, 'listAjax'])->name('listAjax');
-        Route::get('/create', [FundRequestController::class, 'createModal'])->name('create');
-        Route::post('/store', [FundRequestController::class, 'store'])->name('store');
-        Route::get('/status-modal/{fundRequest}', [FundRequestController::class, 'statusModal'])->name('statusModal');
-        Route::get('/edit/{fundRequest}', [FundRequestController::class, 'editModal'])->whereNumber('fundRequest')->name('edit');
-        Route::put('/update/{fundRequest}', [FundRequestController::class, 'update'])->name('update');
-        Route::post('/status-modal/{fundRequest}', [FundRequestController::class, 'updateStatus'])->name('updateStatus');
-        Route::delete('/{fundRequest}', [FundRequestController::class, 'destroy'])->name('destroy');
+        Route::get('/report', [DailyVisitController::class, 'reportIndex'])->name('report.index');
+        Route::post('/report/list', [DailyVisitController::class, 'reportListAjax'])->name('report.list');
+        Route::get('/report/details/{user}', [DailyVisitController::class, 'reportDetailsModal'])->whereNumber('user')->name('report.details.show');
     });
 
     // Book Request Management
     Route::prefix('book-request')->name('book-request.')->group(function () {
         Route::get('book-requests', [BookRequestController::class, 'index'])->name('book-requests.index');
         Route::post('book-requests/list', [BookRequestController::class, 'listAjax'])->name('book-requests.list.ajax');
+        Route::get('book-requests/create', [BookRequestController::class, 'create'])->name('book-requests.create');
         Route::get('book-requests/create-modal', [BookRequestController::class, 'createModal'])->name('book-requests.createModal');
         Route::get('book-requests/representatives-select2', [BookRequestController::class, 'representativesSelect2'])->name('book-requests.representatives.select2');
+        Route::get('book-requests/upazilas-select2', [BookRequestController::class, 'upazilasSelect2'])->name('book-requests.upazilas.select2');
         Route::post('book-requests', [BookRequestController::class, 'store'])->name('book-requests.store');
         Route::get('book-requests/{bookRequest}', [BookRequestController::class, 'show'])->whereNumber('bookRequest')->name('book-requests.show');
+        Route::get('book-requests/{bookRequest}/edit', [BookRequestController::class, 'edit'])->whereNumber('bookRequest')->name('book-requests.edit');
         Route::get('book-requests/{bookRequest}/edit-modal', [BookRequestController::class, 'editModal'])->whereNumber('bookRequest')->name('book-requests.editModal');
         Route::put('book-requests/{bookRequest}', [BookRequestController::class, 'update'])->whereNumber('bookRequest')->name('book-requests.update');
+        Route::post('book-requests/{bookRequest}/distribute', [BookRequestController::class, 'distribute'])->whereNumber('bookRequest')->name('book-requests.distribute');
+        Route::post('book-requests/{bookRequest}/reject', [BookRequestController::class, 'reject'])->whereNumber('bookRequest')->name('book-requests.reject');
         Route::delete('book-requests/{bookRequest}', [BookRequestController::class, 'destroy'])->whereNumber('bookRequest')->name('book-requests.destroy');
     });
 
@@ -392,30 +453,25 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::delete('book-returns/{bookReturn}', [BookReturnController::class, 'destroy'])->whereNumber('bookReturn')->name('book-returns.destroy');
     });
 
-    // teacher
-    Route::prefix('institution')->name('institution.')->group(function () {
-        Route::get('institutions', [InstitutionController::class, 'index'])->name('institutions.index');
-        Route::post('institutions/list', [InstitutionController::class, 'listAjax'])->name('institutions.list.ajax');
-        Route::get('institutions/create-modal', [InstitutionController::class, 'createModal'])->name('institutions.createModal');
-        Route::get('institutions/upazilas-select2', [InstitutionController::class, 'upazilasSelect2'])->name('institutions.upazilas.select2');
-        Route::get('institutions/select2', [InstitutionController::class, 'institutionsSelect2'])->name('institutions.select2');
-        Route::post('institutions', [InstitutionController::class, 'store'])->name('institutions.store');
-        Route::get('institutions/{institution}/edit-modal', [InstitutionController::class, 'editModal'])->whereNumber('institution')->name('institutions.editModal');
-        Route::put('institutions/{institution}', [InstitutionController::class, 'update'])->whereNumber('institution')->name('institutions.update');
-        Route::delete('institutions/{institution}', [InstitutionController::class, 'destroy'])->whereNumber('institution')->name('institutions.destroy');
+    // Notification Management
+    Route::prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/', [NotificationController::class, 'index'])->name('index');
+        Route::post('/list', [NotificationController::class, 'listAjax'])->name('list.ajax');
+        Route::get('/create-modal', [NotificationController::class, 'createModal'])->name('createModal');
+        Route::get('/representatives-select2', [NotificationController::class, 'representativesSelect2'])->name('representatives.select2');
+        Route::post('/', [NotificationController::class, 'store'])->name('store');
+        Route::get('/{notification}/edit-modal', [NotificationController::class, 'editModal'])->whereNumber('notification')->name('editModal');
+        Route::put('/{notification}', [NotificationController::class, 'update'])->whereNumber('notification')->name('update');
+        Route::post('/{notification}/toggle-status', [NotificationController::class, 'toggleStatus'])->whereNumber('notification')->name('toggleStatus');
+        Route::delete('/{notification}', [NotificationController::class, 'destroy'])->whereNumber('notification')->name('destroy');
+
+        // Topbar bell feed & read actions
+        Route::get('/bell-feed', [NotificationController::class, 'bellFeed'])->name('bell.feed');
+        Route::post('/{notification}/read', [NotificationController::class, 'markRead'])->whereNumber('notification')->name('read');
+        Route::post('/read-all', [NotificationController::class, 'markAllRead'])->name('readAll');
     });
 
-    Route::prefix('teacher')->name('teacher.')->group(function () {
-        Route::get('teachers', [TeacherController::class, 'index'])->name('teachers.index');
-        Route::post('teachers/list', [TeacherController::class, 'listAjax'])->name('teachers.list.ajax');
-        Route::get('teachers/create-modal', [TeacherController::class, 'createModal'])->name('teachers.createModal');
-        Route::get('teachers/institutions-select2', [TeacherController::class, 'institutionsSelect2'])->name('teachers.institutions.select2');
-        Route::get('teachers/select2', [TeacherController::class, 'select2'])->name('teachers.select2');
-        Route::post('teachers', [TeacherController::class, 'store'])->name('teachers.store');
-        Route::get('teachers/{teacher}/edit-modal', [TeacherController::class, 'editModal'])->whereNumber('teacher')->name('teachers.editModal');
-        Route::put('teachers/{teacher}', [TeacherController::class, 'update'])->whereNumber('teacher')->name('teachers.update');
-        Route::delete('teachers/{teacher}', [TeacherController::class, 'destroy'])->whereNumber('teacher')->name('teachers.destroy');
-    });
+
 
     // Unit Management
     Route::prefix('units')->name('units.')->group(function () {
@@ -517,6 +573,16 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('product-types/select2/type', [ProductTypeController::class, 'select2'])->name('select2');
     });
 
+    // App Releases (APK Distribution)
+    Route::prefix('app-releases')->name('app-releases.')->group(function () {
+        Route::get('/', [AppReleaseController::class, 'index'])->name('index');
+        Route::post('/list', [AppReleaseController::class, 'listAjax'])->name('list.ajax');
+        Route::post('/upload-chunk', [AppReleaseController::class, 'uploadChunk'])->name('upload.chunk');
+        Route::post('/finalize-upload', [AppReleaseController::class, 'finalizeUpload'])->name('upload.finalize');
+        Route::post('/{appRelease}/activate', [AppReleaseController::class, 'activate'])->name('activate');
+        Route::delete('/{appRelease}', [AppReleaseController::class, 'destroy'])->name('destroy');
+    });
+
     // Company Setting Routes
     Route::prefix('website-setting')->name('website-setting.')->group(function () {
         Route::get('website-settings', [App\Http\Controllers\backend\WebsiteSettingController::class, 'index'])->name('website-settings.index');
@@ -570,19 +636,94 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
     Route::prefix('spot-sales')->name('spot-sales.')->group(function () {
 
         Route::get('spot-sale', [SpotSaleController::class, 'index'])->name('index');
-        Route::get('spot-sale/create', [SpotSaleController::class, 'createModal'])->name('createModal');
+        Route::get('spot-sale/create', [SpotSaleController::class, 'create'])->name('create');
+        Route::get('spot-sale/create-modal', [SpotSaleController::class, 'createModal'])->name('createModal');
         Route::post('spot-sale/list', [SpotSaleController::class, 'listAjax'])->name('list.ajax');
         Route::post('spot-sale', [SpotSaleController::class, 'store'])->name('store');
+        Route::get('spot-sale/{spotSale}/edit', [SpotSaleController::class, 'edit'])->whereNumber('spotSale')->name('edit');
         Route::get('spot-sale/edit/{spotSale}', [SpotSaleController::class, 'editModal'])->whereNumber('spotSale')->name('editModal');
         Route::put('spot-sale/{spotSale}', [SpotSaleController::class, 'update'])->whereNumber('spotSale')->name('update');
         Route::post('spot-sale/{spotSale}/toggle-status', [SpotSaleController::class, 'toggleStatus'])->whereNumber('spotSale')->name('toggleStatus');
         Route::get('spot-sale/{spotSale}', [SpotSaleController::class, 'show'])->whereNumber('spotSale')->name('show');
         Route::delete('spot-sale/{spotSale}', [SpotSaleController::class, 'destroy'])->whereNumber('spotSale')->name('destroy');
         Route::get('product-price/{product}', [SpotSaleController::class, 'productPrice'])->whereNumber('product')->name('productPrice');
+        Route::get('institutions-select2', [SpotSaleController::class, 'institutionsSelect2'])->name('institutions.select2');
+        Route::get('deposits', [SaleAmountDepositController::class, 'index'])->name('deposits.index');
+    });
+
+    // Sale Amount Deposit Management (Spot Sale Cash to Admin)
+    Route::prefix('sale-deposits')->name('sale-deposits.')->group(function () {
+        Route::get('/', [SaleAmountDepositController::class, 'index'])->name('index');
+        Route::post('/list-ajax', [SaleAmountDepositController::class, 'listAjax'])->name('listAjax');
+        Route::get('/create', [SaleAmountDepositController::class, 'createModal'])->name('create');
+        Route::post('/store', [SaleAmountDepositController::class, 'store'])->name('store');
+        Route::get('/status-modal/{saleDeposit}', [SaleAmountDepositController::class, 'statusModal'])->whereNumber('saleDeposit')->name('statusModal');
+        Route::post('/status-modal/{saleDeposit}', [SaleAmountDepositController::class, 'updateStatus'])->whereNumber('saleDeposit')->name('updateStatus');
+        Route::get('/edit/{saleDeposit}', [SaleAmountDepositController::class, 'editModal'])->whereNumber('saleDeposit')->name('edit');
+        Route::put('/update/{saleDeposit}', [SaleAmountDepositController::class, 'update'])->whereNumber('saleDeposit')->name('update');
+        Route::delete('/{saleDeposit}', [SaleAmountDepositController::class, 'destroy'])->whereNumber('saleDeposit')->name('destroy');
     });
 
     Route::get('/cost-per-result', [CostPerResultController::class, 'index'])->name('cost-per-result.index');
     Route::post('/cost-per-result', [CostPerResultController::class, 'costPerResult'])->name('cost-per-result.submit');
+
+    // Courier Marketing Management
+    Route::prefix('courier-marketing')->name('courier-marketings.')->group(function () {
+        Route::get('/', [CourierMarketingController::class, 'index'])->name('index');
+        Route::post('list', [CourierMarketingController::class, 'listAjax'])->name('list.ajax');
+        Route::get('create', [CourierMarketingController::class, 'create'])->name('create');
+        Route::get('create-modal', [CourierMarketingController::class, 'createModal'])->name('createModal');
+        Route::get('upazilas-select2', [CourierMarketingController::class, 'upazilasSelect2'])->name('upazilas.select2');
+        Route::get('institutions-select2', [CourierMarketingController::class, 'institutionsSelect2'])->name('institutions.select2');
+        Route::get('teachers-by-phone-select2', [CourierMarketingController::class, 'teachersByPhoneSelect2'])->name('teachersByPhone.select2');
+        Route::post('/', [CourierMarketingController::class, 'store'])->name('store');
+        Route::get('{courierMarketing}', [CourierMarketingController::class, 'show'])->whereNumber('courierMarketing')->name('show');
+        Route::get('{courierMarketing}/edit', [CourierMarketingController::class, 'edit'])->whereNumber('courierMarketing')->name('edit');
+        Route::get('{courierMarketing}/edit-modal', [CourierMarketingController::class, 'editModal'])->whereNumber('courierMarketing')->name('editModal');
+        Route::get('{courierMarketing}/status-modal', [CourierMarketingController::class, 'statusModal'])->whereNumber('courierMarketing')->name('statusModal');
+        Route::put('{courierMarketing}', [CourierMarketingController::class, 'update'])->whereNumber('courierMarketing')->name('update');
+        Route::match(['post', 'patch'], '{courierMarketing}/status', [CourierMarketingController::class, 'updateStatus'])->whereNumber('courierMarketing')->name('updateStatus');
+        Route::post('{courierMarketing}/confirm-receiving', [CourierMarketingController::class, 'confirmReceiving'])->whereNumber('courierMarketing')->name('confirmReceiving');
+        Route::delete('{courierMarketing}', [CourierMarketingController::class, 'destroy'])->whereNumber('courierMarketing')->name('destroy');
+    });
+
+    // Specimen Visit & Sale Amount Reports
+    Route::prefix('report')->name('report.')->group(function () {
+        Route::get('specimen-visits', [AssignSpecimenReportController::class, 'index'])->name('specimen-visits.index');
+        Route::post('specimen-visits/list-ajax', [AssignSpecimenReportController::class, 'listAjax'])->name('specimen-visits.list');
+        Route::get('specimen-visits/details/{user}', [AssignSpecimenReportController::class, 'detailsModal'])->whereNumber('user')->name('specimen-visits.details');
+
+        // Sale Amount Report (Spot Sale & Cash Tracking)
+        Route::get('sale-amounts', [SaleAmountReportController::class, 'index'])->name('sale-amounts.index');
+        Route::post('sale-amounts/list-ajax', [SaleAmountReportController::class, 'listAjax'])->name('sale-amounts.list');
+        Route::get('sale-amounts/details/{user}', [SaleAmountReportController::class, 'detailsModal'])->whereNumber('user')->name('sale-amounts.details');
+
+        // Expense & Fund Report
+        Route::get('expenses', [ExpenseReportController::class, 'index'])->name('expenses.index');
+        Route::post('expenses/list-ajax', [ExpenseReportController::class, 'listAjax'])->name('expenses.list');
+
+        // Leaderboard Report (Top Institutions, Libraries, Teachers)
+        Route::get('leaderboard', [LeaderboardReportController::class, 'index'])->name('leaderboard.index');
+        Route::post('leaderboard/list-ajax', [LeaderboardReportController::class, 'listAjax'])->name('leaderboard.list');
+        Route::get('expenses/details/{user}', [ExpenseReportController::class, 'detailsModal'])->whereNumber('user')->name('expenses.details');
+
+        // Field Marketing Reports Hub & Reports
+        Route::get('field-marketing', [FieldMarketingReportController::class, 'index'])->name('field-marketing.index');
+        Route::get('field-marketing/monthly', [FieldMarketingReportController::class, 'monthly'])->name('field-marketing.monthly');
+        Route::post('field-marketing/monthly-ajax', [FieldMarketingReportController::class, 'monthlyAjax'])->name('field-marketing.monthly.ajax');
+        Route::get('field-marketing/quarterly', [FieldMarketingReportController::class, 'quarterly'])->name('field-marketing.quarterly');
+        Route::post('field-marketing/quarterly-ajax', [FieldMarketingReportController::class, 'quarterlyAjax'])->name('field-marketing.quarterly.ajax');
+        Route::get('field-marketing/mr-performance', [FieldMarketingReportController::class, 'mrPerformance'])->name('field-marketing.mr-performance');
+        Route::post('field-marketing/mr-performance-ajax', [FieldMarketingReportController::class, 'mrPerformanceAjax'])->name('field-marketing.mr-performance.ajax');
+        Route::get('field-marketing/category-average', [FieldMarketingReportController::class, 'categoryAverage'])->name('field-marketing.category-average');
+        Route::post('field-marketing/category-average-ajax', [FieldMarketingReportController::class, 'categoryAverageAjax'])->name('field-marketing.category-average.ajax');
+        Route::get('field-marketing/average-cpv', [FieldMarketingReportController::class, 'averageCpv'])->name('field-marketing.average-cpv');
+        Route::post('field-marketing/average-cpv-ajax', [FieldMarketingReportController::class, 'averageCpvAjax'])->name('field-marketing.average-cpv.ajax');
+        Route::get('field-marketing/division-performance', [FieldMarketingReportController::class, 'divisionPerformance'])->name('field-marketing.division-performance');
+        Route::post('field-marketing/division-performance-ajax', [FieldMarketingReportController::class, 'divisionPerformanceAjax'])->name('field-marketing.division-performance.ajax');
+        Route::get('field-marketing/quarterly-cost', [FieldMarketingReportController::class, 'quarterlyCost'])->name('field-marketing.quarterly-cost');
+        Route::post('field-marketing/quarterly-cost-ajax', [FieldMarketingReportController::class, 'quarterlyCostAjax'])->name('field-marketing.quarterly-cost.ajax');
+    });
 });
 
 /* ==========================================================================
@@ -600,11 +741,12 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
       ========================================================================== */
 
 
-   Route::prefix('ai')->name('ai.')->group(function () {
-       Route::post('chat/send',          [ChatAssistantController::class, 'ask'])->name('chat.send');            // POST { message, conversation_id? }
+Route::get('/download-app', [AppReleaseController::class, 'downloadLatest'])->name('app-releases.download-latest');
+Route::get('/dl/{shortCode}', [AppReleaseController::class, 'downloadByCode'])->name('app-releases.download-code');
+
+Route::prefix('ai')->name('ai.')->group(function () {
+    Route::post('chat/send',          [ChatAssistantController::class, 'ask'])->name('chat.send');            // POST { message, conversation_id? }
     //    Route::get('chat/history',        [AiChatController::class, 'history'])->name('chat.history');      // GET  ?conversation_id=...
     //    Route::get('chat/conversations',  [AiChatController::class, 'conversations'])->name('chat.conversations'); // GET
     //    Route::post('chat/clear',         [AiChatController::class, 'clear'])->name('chat.clear');          // POST { conversation_id? }
-   });
-
-
+});
