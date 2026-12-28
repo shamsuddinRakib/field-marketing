@@ -325,6 +325,7 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('institutions/{institution}/edit-modal', [InstitutionController::class, 'editModal'])->whereNumber('institution')->name('institutions.editModal');
         Route::put('institutions/{institution}', [InstitutionController::class, 'update'])->whereNumber('institution')->name('institutions.update');
         Route::delete('institutions/{institution}', [InstitutionController::class, 'destroy'])->whereNumber('institution')->name('institutions.destroy');
+        Route::post('institutions/bulk-destroy', [InstitutionController::class, 'bulkDestroy'])->name('institutions.bulkDestroy');
     });
 
     Route::prefix('teacher')->name('teacher.')->group(function () {
@@ -339,6 +340,7 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('teachers/{teacher}/edit-modal', [TeacherController::class, 'editModal'])->whereNumber('teacher')->name('teachers.editModal');
         Route::put('teachers/{teacher}', [TeacherController::class, 'update'])->whereNumber('teacher')->name('teachers.update');
         Route::delete('teachers/{teacher}', [TeacherController::class, 'destroy'])->whereNumber('teacher')->name('teachers.destroy');
+        Route::post('teachers/bulk-destroy', [TeacherController::class, 'bulkDestroy'])->name('teachers.bulkDestroy');
     });
 
     //Subject
@@ -368,6 +370,7 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('libraries/{library}/edit-modal', [LibraryController::class, 'editModal'])->whereNumber('library')->name('libraries.editModal');
         Route::put('libraries/{library}', [LibraryController::class, 'update'])->whereNumber('library')->name('libraries.update');
         Route::delete('libraries/{library}', [LibraryController::class, 'destroy'])->whereNumber('library')->name('libraries.destroy');
+        Route::post('libraries/bulk-destroy', [LibraryController::class, 'bulkDestroy'])->name('libraries.bulkDestroy');
     });
 
     // Representative Inventory (MR Stock)

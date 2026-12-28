@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\backend\Institution;
 use App\Models\backend\Upazila;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
@@ -549,6 +550,28 @@ class InstitutionController extends Controller
         $institution->delete();
 
         return response()->json(['ok' => true, 'msg' => 'Institution deleted.']);
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids'   => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'min:1'],
+        ]);
+
+        $deleted = 0;
+        DB::transaction(function () use ($validated, &$deleted) {
+            $items = Institution::whereIn('id', $validated['ids'])->get();
+            foreach ($items as $item) {
+                $item->delete();
+                $deleted++;
+            }
+        });
+
+        return response()->json([
+            'ok'  => true,
+            'msg' => $deleted . ' institution(s) deleted.',
+        ]);
     }
 
     public function upazilasSelect2(Request $request)

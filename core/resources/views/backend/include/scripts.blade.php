@@ -200,6 +200,92 @@
                         $(document).on('change.dtbtn', '#select-all', function() {
                             $('.row-check').prop('checked', this.checked);
                         });
+
+                        // Global Bulk Delete (.export-destroy)
+                        $(document).on('click.dtbtn', '.export-destroy', function(e) {
+                            e.preventDefault();
+                            const bulkUrl = $(table.table().node()).data('bulk-delete-url');
+                            if (!bulkUrl) {
+                                if (window.Swal) {
+                                    Swal.fire({
+                                        icon: 'info',
+                                        title: 'Not Available',
+                                        text: 'Bulk delete is not enabled for this module.'
+                                    });
+                                }
+                                return;
+                            }
+
+                            const ids = [];
+                            $wrap.find('.row-check:checked').each(function() {
+                                const id = $(this).data('id');
+                                if (id) ids.push(id);
+                            });
+
+                            if (!ids.length) {
+                                if (window.Swal) {
+                                    Swal.fire({
+                                        icon: 'warning',
+                                        title: 'No Selection',
+                                        text: 'Please select at least one item to delete.'
+                                    });
+                                } else {
+                                    alert('Please select at least one item to delete.');
+                                }
+                                return;
+                            }
+
+                            const runBulkDelete = () => {
+                                $.ajax({
+                                    url: bulkUrl,
+                                    type: 'POST',
+                                    dataType: 'json',
+                                    data: {
+                                        ids: ids,
+                                        _token: '{{ csrf_token() }}'
+                                    },
+                                    success: function(res) {
+                                        $('#select-all').prop('checked', false);
+                                        table.ajax.reload(null, false);
+                                        if (window.Swal) {
+                                            Swal.fire({
+                                                icon: 'success',
+                                                title: res?.msg || 'Deleted',
+                                                timer: 1200,
+                                                showConfirmButton: false
+                                            });
+                                        }
+                                    },
+                                    error: function(xhr) {
+                                        const msg = xhr.responseJSON?.msg || xhr.responseJSON?.message || 'Bulk delete failed.';
+                                        if (window.Swal) {
+                                            Swal.fire({
+                                                icon: 'error',
+                                                title: 'Failed',
+                                                text: msg
+                                            });
+                                        } else {
+                                            alert(msg);
+                                        }
+                                    }
+                                });
+                            };
+
+                            if (window.Swal) {
+                                Swal.fire({
+                                    icon: 'warning',
+                                    title: `Delete ${ids.length} selected item(s)?`,
+                                    text: 'This action will remove the selected records.',
+                                    showCancelButton: true,
+                                    confirmButtonText: 'Yes, delete',
+                                    confirmButtonColor: '#d33'
+                                }).then(r => {
+                                    if (r.isConfirmed) runBulkDelete();
+                                });
+                            } else if (confirm(`Delete ${ids.length} selected item(s)?`)) {
+                                runBulkDelete();
+                            }
+                        });
                     }
                 });
                 $('#tableSearch input, #tableSearch').on('keyup change', function() {

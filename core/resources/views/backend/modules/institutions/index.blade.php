@@ -96,7 +96,8 @@
       </div>
     </div>
     <div class="card-body">
-      <table class="table bordered-table table-scroll mb-0 AjaxDataTable" id="institutionsTable" style="width:100%">
+      <table class="table bordered-table table-scroll mb-0 AjaxDataTable" id="institutionsTable"
+        data-bulk-delete-url="{{ route('institution.institutions.bulkDestroy') }}" style="width:100%">
         <thead>
           <tr>
             <th style="width:60px">

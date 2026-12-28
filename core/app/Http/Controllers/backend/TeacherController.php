@@ -631,7 +631,8 @@ class TeacherController extends Controller
                 . '</div>';
 
             $teacherName = $teacher->teacher_name;
-            $institutionName = Str::limit($teacher->institution_name ?: $teacher->inst_name ?: $teacher->inst_name2, 20, '...');
+            // $institutionName = Str::limit($teacher->institution_name ?: $teacher->inst_name ?: $teacher->inst_name2, 20, '...');
+            $institutionName = $teacher->institution_name ?: $teacher->inst_name ?: $teacher->inst_name2;
             $ratingCell = \App\Models\backend\MrRating::columnHtmlFor((int) $teacher->id, $ratingMap);
 
             return [
@@ -704,6 +705,28 @@ class TeacherController extends Controller
         $teacher->delete();
 
         return response()->json(['ok' => true, 'msg' => 'Teacher deleted.']);
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids'   => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'min:1'],
+        ]);
+
+        $deleted = 0;
+        DB::transaction(function () use ($validated, &$deleted) {
+            $items = Teacher::whereIn('id', $validated['ids'])->get();
+            foreach ($items as $item) {
+                $item->delete();
+                $deleted++;
+            }
+        });
+
+        return response()->json([
+            'ok'  => true,
+            'msg' => $deleted . ' teacher(s) deleted.',
+        ]);
     }
 
     public function institutionsSelect2(Request $request)

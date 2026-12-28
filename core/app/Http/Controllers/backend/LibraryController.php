@@ -494,6 +494,28 @@ class LibraryController extends Controller
         return response()->json(['ok' => true, 'msg' => 'Library deleted.']);
     }
 
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids'   => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'min:1'],
+        ]);
+
+        $deleted = 0;
+        DB::transaction(function () use ($validated, &$deleted) {
+            $items = Library::whereIn('id', $validated['ids'])->get();
+            foreach ($items as $item) {
+                $item->delete();
+                $deleted++;
+            }
+        });
+
+        return response()->json([
+            'ok'  => true,
+            'msg' => $deleted . ' library(s) deleted.',
+        ]);
+    }
+
     public function upazilasSelect2(Request $request)
     {
         $term = trim($request->input('q', ''));
