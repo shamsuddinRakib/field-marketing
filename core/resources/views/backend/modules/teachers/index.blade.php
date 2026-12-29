@@ -13,9 +13,11 @@
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
             transition: all 0.2s ease-in-out;
         }
+
         #teacherFiltersBox .select2-container {
             width: 100% !important;
         }
+
         #teacherFiltersBox .select2-container .select2-selection--single {
             height: 38px !important;
             border: 1px solid #d1d5db !important;
@@ -27,6 +29,7 @@
             padding-right: 28px !important;
             transition: all 0.15s ease-in-out !important;
         }
+
         #teacherFiltersBox .select2-container .select2-selection--single .select2-selection__rendered {
             line-height: 36px !important;
             padding-left: 0 !important;
@@ -37,11 +40,13 @@
             overflow: hidden !important;
             text-overflow: ellipsis !important;
         }
+
         #teacherFiltersBox .select2-container .select2-selection--single .select2-selection__arrow {
             height: 36px !important;
             right: 6px !important;
             top: 1px !important;
         }
+
         #teacherFiltersBox .select2-container .select2-selection--single .select2-selection__clear {
             position: absolute !important;
             right: 22px !important;
@@ -52,15 +57,18 @@
             cursor: pointer !important;
             line-height: 1 !important;
         }
+
         #teacherFiltersBox .select2-container .select2-selection--single .select2-selection__clear:hover {
             color: #dc2626 !important;
         }
+
         #teacherFiltersBox .select2-container--default.select2-container--focus .select2-selection--single,
         #teacherFiltersBox .select2-container--default.select2-container--open .select2-selection--single {
             border-color: #487fff !important;
             box-shadow: 0 0 0 3px rgba(72, 127, 255, 0.15) !important;
             outline: 0 !important;
         }
+
         .teacher-reset-btn {
             height: 38px !important;
             font-size: 13px !important;
@@ -70,6 +78,7 @@
             background-color: #fff5f5 !important;
             transition: all 0.2s ease-in-out !important;
         }
+
         .teacher-reset-btn:hover {
             background-color: #ef4444 !important;
             border-color: #ef4444 !important;
@@ -77,6 +86,7 @@
             box-shadow: 0 4px 10px rgba(239, 68, 68, 0.25) !important;
             transform: translateY(-1px);
         }
+
         .teacher-reset-btn:active {
             transform: translateY(0);
         }
@@ -153,30 +163,36 @@
             </table>
 
             <!-- Column Quick Filters Row (Positioned below Table, above Pagination) -->
-            <div id="teacherFiltersBox" class="teacher-filters-card p-16 radius-8 bg-neutral-50 border border-neutral-200 mt-16 mb-12">
+            <div id="teacherFiltersBox"
+                class="teacher-filters-card p-16 radius-8 bg-neutral-50 border border-neutral-200 mt-16 mb-12">
                 <div class="d-flex align-items-center justify-content-between mb-12">
                     <div class="d-flex align-items-center gap-2">
-                        <span class="d-inline-flex align-items-center justify-content-center w-28-px h-28-px bg-warning-500 text-primary-600 radius-6">
+                        <span
+                            class="d-inline-flex align-items-center justify-content-center w-28-px h-28-px bg-warning-500 text-primary-600 radius-6">
                             <iconify-icon icon="solar:filter-bold-duotone" class="text-base"></iconify-icon>
                         </span>
                         <span class="fw-semibold text-sm text-neutral-800">Quick Column Filters</span>
-                        <span class="badge bg-primary-50 text-primary-600 border border-primary-200 text-xs px-8 py-2 radius-4 d-none" id="activeFilterBadge">
+                        <span
+                            class="badge bg-primary-50 text-primary-600 border border-primary-200 text-xs px-8 py-2 radius-4 d-none"
+                            id="activeFilterBadge">
                             <span id="activeFilterCount">0</span> Filter Active
                         </span>
                     </div>
-                    <span class="text-secondary-light text-xs d-none d-sm-inline-block">Filter directly by table columns</span>
+                    <span class="text-secondary-light text-xs d-none d-sm-inline-block">Filter directly by table
+                        columns</span>
                 </div>
                 <div class="row g-2 g-md-3 align-items-end">
                     <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6">
                         <label class="form-label text-xs fw-semibold text-neutral-700 mb-1 d-flex align-items-center gap-1">
-                            <iconify-icon icon="solar:book-bookmark-bold-duotone" class="text-primary-600 text-sm"></iconify-icon>
+                            <iconify-icon icon="solar:book-bookmark-bold-duotone"
+                                class="text-primary-600 text-sm"></iconify-icon>
                             Subject
                         </label>
                         <select class="form-select form-select-sm teacher-col-filter teacher-select2-filter"
                             data-col="subject" data-placeholder="Filter Subject...">
                             <option value="">All Subjects</option>
-                            @if(isset($subjects))
-                                @foreach($subjects as $subj)
+                            @if (isset($subjects))
+                                @foreach ($subjects as $subj)
                                     <option value="{{ $subj->subject_name }}">{{ $subj->subject_name }}</option>
                                 @endforeach
                             @endif
@@ -190,8 +206,8 @@
                         <select class="form-select form-select-sm teacher-col-filter teacher-select2-filter"
                             data-col="class" data-placeholder="Filter Class...">
                             <option value="">All Classes</option>
-                            @if(isset($classes))
-                                @foreach($classes as $cls)
+                            @if (isset($classes))
+                                @foreach ($classes as $cls)
                                     <option value="{{ $cls->name }}">{{ $cls->name }}</option>
                                 @endforeach
                             @endif
@@ -199,26 +215,26 @@
                     </div>
                     <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6">
                         <label class="form-label text-xs fw-semibold text-neutral-700 mb-1 d-flex align-items-center gap-1">
-                            <iconify-icon icon="solar:map-point-wave-bold-duotone" class="text-primary-600 text-sm"></iconify-icon>
+                            <iconify-icon icon="solar:map-point-wave-bold-duotone"
+                                class="text-primary-600 text-sm"></iconify-icon>
                             Upazila
                         </label>
                         <select class="form-select form-select-sm teacher-col-filter teacher-select2-filter"
-                            id="filterTeacherUpazila"
-                            data-col="upazila" data-placeholder="Filter Upazila...">
+                            id="filterTeacherUpazila" data-col="upazila" data-placeholder="Filter Upazila...">
                             <option value="">All Upazilas</option>
-                            @if(isset($upazilas))
-                                @foreach($upazilas as $upz)
+                            @if (isset($upazilas))
+                                @foreach ($upazilas as $upz)
                                     @php
                                         $distName = $upz->upazila_district?->district_name ?? '';
-                                        $divId    = $upz->upazila_district?->district_division_id ?? '';
+                                        $divId = $upz->upazila_district?->district_division_id ?? '';
                                     @endphp
-                                    <option value="{{ $upz->id }}"
-                                        data-upazila-id="{{ $upz->id }}"
+                                    <option value="{{ $upz->id }}" data-upazila-id="{{ $upz->id }}"
                                         data-upazila-name="{{ $upz->upazila_name }}"
                                         data-district-id="{{ $upz->upazila_district_id }}"
-                                        data-district-name="{{ $distName }}"
-                                        data-division-id="{{ $divId }}">
-                                        {{ $upz->upazila_name }}@if(!empty($distName)) ({{ $distName }})@endif
+                                        data-district-name="{{ $distName }}" data-division-id="{{ $divId }}">
+                                        {{ $upz->upazila_name }}@if (!empty($distName))
+                                            ({{ $distName }})
+                                        @endif
                                     </option>
                                 @endforeach
                             @endif
@@ -230,13 +246,11 @@
                             District
                         </label>
                         <select class="form-select form-select-sm teacher-col-filter teacher-select2-filter"
-                            id="filterTeacherDistrict"
-                            data-col="district" data-placeholder="Filter District...">
+                            id="filterTeacherDistrict" data-col="district" data-placeholder="Filter District...">
                             <option value="">All Districts</option>
-                            @if(isset($districts))
-                                @foreach($districts as $dist)
-                                    <option value="{{ $dist->district_id }}"
-                                        data-district-id="{{ $dist->district_id }}"
+                            @if (isset($districts))
+                                @foreach ($districts as $dist)
+                                    <option value="{{ $dist->district_id }}" data-district-id="{{ $dist->district_id }}"
                                         data-district-name="{{ $dist->district_name }}"
                                         data-division-id="{{ $dist->district_division_id }}">
                                         {{ $dist->district_name }}
@@ -246,18 +260,18 @@
                         </select>
                     </div>
                     <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6">
-                        <label class="form-label text-xs fw-semibold text-neutral-700 mb-1 d-flex align-items-center gap-1">
-                            <iconify-icon icon="solar:global-bold-duotone" class="text-primary-600 text-sm"></iconify-icon>
+                        <label
+                            class="form-label text-xs fw-semibold text-neutral-700 mb-1 d-flex align-items-center gap-1">
+                            <iconify-icon icon="solar:global-bold-duotone"
+                                class="text-primary-600 text-sm"></iconify-icon>
                             Division
                         </label>
                         <select class="form-select form-select-sm teacher-col-filter teacher-select2-filter"
-                            id="filterTeacherDivision"
-                            data-col="division" data-placeholder="Filter Division...">
+                            id="filterTeacherDivision" data-col="division" data-placeholder="Filter Division...">
                             <option value="">All Divisions</option>
-                            @if(isset($divisions))
-                                @foreach($divisions as $div)
-                                    <option value="{{ $div->id }}"
-                                        data-division-id="{{ $div->id }}"
+                            @if (isset($divisions))
+                                @foreach ($divisions as $div)
+                                    <option value="{{ $div->id }}" data-division-id="{{ $div->id }}"
                                         data-division-name="{{ $div->name }}">{{ $div->name }}</option>
                                 @endforeach
                             @endif
@@ -265,7 +279,9 @@
                     </div>
                     <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6">
                         <label class="form-label d-none d-md-block text-xs text-transparent mb-1">Action</label>
-                        <button type="button" class="btn btn-outline-danger btn-sm radius-6 w-100 d-inline-flex align-items-center justify-content-center gap-2 teacher-reset-btn" id="btnResetTableFilters" title="Clear all column filters">
+                        <button type="button"
+                            class="btn btn-outline-danger btn-sm radius-6 w-100 d-inline-flex align-items-center justify-content-center gap-2 teacher-reset-btn"
+                            id="btnResetTableFilters" title="Clear all column filters">
                             <iconify-icon icon="solar:restart-bold" class="text-base"></iconify-icon>
                             <span class="fw-semibold text-xs">Reset Filters</span>
                         </button>
@@ -395,7 +411,7 @@
             // Visual indicator on trigger button while fetching form
             $triggerBtn.prop('disabled', true).html(
                 '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Loading...'
-                );
+            );
 
             $.ajax({
                 url: "{{ route('institution.institutions.createModal') }}",
@@ -472,7 +488,7 @@
 
                             $parentContainer.find('#teacher_upazila_display').val(upzName);
                             $parentContainer.find('#teacher_district_display').val(
-                            distName);
+                                distName);
                             $parentContainer.find('#teacher_division_display').val(divName);
                             $parentContainer.find('#teacher_upazila_id').val(upzId);
                             $parentContainer.find('#teacher_district_id').val(distId);
@@ -507,7 +523,7 @@
                                     $errDiv.text(errors[key][0]).show();
                                 }
                                 $form.find(`[name="${key}"]`).addClass(
-                                'is-invalid');
+                                    'is-invalid');
                             });
                         } else {
                             alert('Save failed: ' + (xhr.responseJSON?.message || xhr
@@ -640,18 +656,18 @@
 
         // Pass filter parameters on every DataTables AJAX call
         $('.AjaxDataTable').on('preXhr.dt', function(e, settings, data) {
-            const $upzOpt  = $('.teacher-col-filter[data-col="upazila"]').find('option:selected');
+            const $upzOpt = $('.teacher-col-filter[data-col="upazila"]').find('option:selected');
             const $distOpt = $('.teacher-col-filter[data-col="district"]').find('option:selected');
-            const $divOpt  = $('.teacher-col-filter[data-col="division"]').find('option:selected');
+            const $divOpt = $('.teacher-col-filter[data-col="division"]').find('option:selected');
 
-            data.filter_subject      = ($('.teacher-col-filter[data-col="subject"]').val() || '').trim();
-            data.filter_class        = ($('.teacher-col-filter[data-col="class"]').val() || '').trim();
-            data.filter_upazila_id   = ($('.teacher-col-filter[data-col="upazila"]').val() || '').trim();
-            data.filter_upazila      = String($upzOpt.data('upazila-name') || '').trim();
-            data.filter_district_id  = ($('.teacher-col-filter[data-col="district"]').val() || '').trim();
-            data.filter_district     = String($distOpt.data('district-name') || '').trim();
-            data.filter_division_id  = ($('.teacher-col-filter[data-col="division"]').val() || '').trim();
-            data.filter_division     = String($divOpt.data('division-name') || '').trim();
+            data.filter_subject = ($('.teacher-col-filter[data-col="subject"]').val() || '').trim();
+            data.filter_class = ($('.teacher-col-filter[data-col="class"]').val() || '').trim();
+            data.filter_upazila_id = ($('.teacher-col-filter[data-col="upazila"]').val() || '').trim();
+            data.filter_upazila = String($upzOpt.data('upazila-name') || '').trim();
+            data.filter_district_id = ($('.teacher-col-filter[data-col="district"]').val() || '').trim();
+            data.filter_district = String($distOpt.data('district-name') || '').trim();
+            data.filter_division_id = ($('.teacher-col-filter[data-col="division"]').val() || '').trim();
+            data.filter_division = String($divOpt.data('division-name') || '').trim();
         });
 
         // Live filter change event for Select2 quick filters
@@ -667,10 +683,10 @@
                     return;
                 }
                 const optDistId = String($(this).data('district-id') || '');
-                const optDivId  = String($(this).data('division-id') || '');
-                const allow = distId
-                    ? optDistId === String(distId)
-                    : (divId ? optDivId === String(divId) : true);
+                const optDivId = String($(this).data('division-id') || '');
+                const allow = distId ?
+                    optDistId === String(distId) :
+                    (divId ? optDivId === String(divId) : true);
                 $(this).prop('disabled', !allow);
             });
         }
@@ -678,12 +694,12 @@
         // 1. Upazila-First Cascading: Selecting Upazila auto-populates District & Division
         $(document).on('change', '.teacher-select2-filter[data-col="upazila"]', function() {
             if (isFilterSyncing) return;
-            const $upzOpt    = $(this).find('option:selected');
-            const upzVal     = ($(this).val() || '').trim();
-            const distId     = String($upzOpt.data('district-id') || '');
-            const divId      = String($upzOpt.data('division-id') || '');
+            const $upzOpt = $(this).find('option:selected');
+            const upzVal = ($(this).val() || '').trim();
+            const distId = String($upzOpt.data('district-id') || '');
+            const divId = String($upzOpt.data('division-id') || '');
             const $distSelect = $('.teacher-select2-filter[data-col="district"]');
-            const $divSelect  = $('.teacher-select2-filter[data-col="division"]');
+            const $divSelect = $('.teacher-select2-filter[data-col="division"]');
 
             if (upzVal && distId) {
                 isFilterSyncing = true;
@@ -704,9 +720,9 @@
         // 2. Cascading District -> Upazila filter + Auto-sync Division
         $(document).on('change', '.teacher-select2-filter[data-col="district"]', function() {
             if (isFilterSyncing) return;
-            const $distOpt   = $(this).find('option:selected');
-            const distId     = ($(this).val() || '').trim();
-            const divId      = String($distOpt.data('division-id') || '');
+            const $distOpt = $(this).find('option:selected');
+            const distId = ($(this).val() || '').trim();
+            const divId = String($distOpt.data('division-id') || '');
             const $upzSelect = $('.teacher-select2-filter[data-col="upazila"]');
             const $divSelect = $('.teacher-select2-filter[data-col="division"]');
 
@@ -732,9 +748,9 @@
         // 3. Cascading Division -> District & Upazila filter
         $(document).on('change', '.teacher-select2-filter[data-col="division"]', function() {
             if (isFilterSyncing) return;
-            const divId       = ($(this).val() || '').trim();
+            const divId = ($(this).val() || '').trim();
             const $distSelect = $('.teacher-select2-filter[data-col="district"]');
-            const $upzSelect  = $('.teacher-select2-filter[data-col="upazila"]');
+            const $upzSelect = $('.teacher-select2-filter[data-col="upazila"]');
 
             isFilterSyncing = true;
 

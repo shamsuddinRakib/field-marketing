@@ -426,6 +426,35 @@ class FieldMarketingReportController extends Controller
     }
 
     /**
+     * Display the MR Performance Leaderboard page.
+     */
+    public function mrPerformanceLeaderboard()
+    {
+        $now            = Carbon::now();
+        $currentQuarter = $now->quarter;
+        $currentYear    = $now->year;
+        $years          = range(max(2024, $currentYear - 3), $currentYear + 1);
+        rsort($years);
+
+        return view('backend.modules.reports.field_marketing.mr_performance_leaderboard', compact(
+            'currentQuarter',
+            'currentYear',
+            'years'
+        ));
+    }
+
+    /**
+     * AJAX JSON provider for MR Performance Leaderboard (shares API leaderboard logic).
+     */
+    public function mrPerformanceLeaderboardAjax(Request $request)
+    {
+        $apiResponse = app(\App\Http\Controllers\api\MrPerformanceLeaderboardController::class)->index($request);
+        $payload = $apiResponse->getData(true);
+
+        return response()->json($payload['data'] ?? []);
+    }
+
+    /**
      * Display the Category Wise Average Visiting Performance page.
      */
     public function categoryAverage()
@@ -1026,7 +1055,7 @@ class FieldMarketingReportController extends Controller
     /**
      * Resolve flexible period (current_quarter, last_quarter, q1-q4, all_quarters, custom) to date range.
      */
-    private function resolvePeriodRange(array $data): array
+    public function resolvePeriodRange(array $data): array
     {
         $now    = Carbon::now();
         $period = $data['period'] ?? 'current_quarter';
@@ -1077,7 +1106,7 @@ class FieldMarketingReportController extends Controller
     /**
      * Build quarter-aggregated MR performance dataset (excluding Library) for Steps 3, 4 & 5.
      */
-    private function buildMrPerformanceDataset(string $startDate, string $endDate, ?int $filterUserId = null): array
+    public function buildMrPerformanceDataset(string $startDate, string $endDate, ?int $filterUserId = null): array
     {
         $quarterAgg = DB::table('assign_specimens as asp')
             ->leftJoin('teachers as t', 't.id', '=', 'asp.teacher_id')

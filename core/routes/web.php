@@ -708,6 +708,9 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         // Leaderboard Report (Top Institutions, Libraries, Teachers)
         Route::get('leaderboard', [LeaderboardReportController::class, 'index'])->name('leaderboard.index');
         Route::post('leaderboard/list-ajax', [LeaderboardReportController::class, 'listAjax'])->name('leaderboard.list');
+
+        // MR Performance Leaderboard
+        
         Route::get('expenses/details/{user}', [ExpenseReportController::class, 'detailsModal'])->whereNumber('user')->name('expenses.details');
 
         // Field Marketing Reports Hub & Reports
@@ -726,6 +729,9 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::post('field-marketing/division-performance-ajax', [FieldMarketingReportController::class, 'divisionPerformanceAjax'])->name('field-marketing.division-performance.ajax');
         Route::get('field-marketing/quarterly-cost', [FieldMarketingReportController::class, 'quarterlyCost'])->name('field-marketing.quarterly-cost');
         Route::post('field-marketing/quarterly-cost-ajax', [FieldMarketingReportController::class, 'quarterlyCostAjax'])->name('field-marketing.quarterly-cost.ajax');
+
+        Route::get('mr-performance-leaderboard', [FieldMarketingReportController::class, 'mrPerformanceLeaderboard'])->name('mr-performance-leaderboard.index');
+        Route::post('mr-performance-leaderboard/ajax', [FieldMarketingReportController::class, 'mrPerformanceLeaderboardAjax'])->name('mr-performance-leaderboard.ajax');
     });
 });
 

@@ -245,7 +245,9 @@ $rawTeacher = (int) ($visitRollup?->raw_teacher_visits ?? 0);
             'request_date'
         );
 
-        $totalBookRequests = (clone $bookRequestQuery)->count();
+        $totalBookRequests = (clone $bookRequestQuery)
+            ->where('status', 'received')
+            ->count();
 
         $pendingBookRequestCount = (clone $bookRequestQuery)
             ->where('status', 'pending')
@@ -284,6 +286,7 @@ $rawTeacher = (int) ($visitRollup?->raw_teacher_visits ?? 0);
             ->get();
 
         $totalBookRequestQuantity = (int) (clone $bookRequestQuery)
+            ->where('status', 'received')
             ->withSum('items', 'quantity')
             ->get()
             ->sum('items_sum_quantity');
@@ -338,7 +341,9 @@ $rawTeacher = (int) ($visitRollup?->raw_teacher_visits ?? 0);
 
         $applyDateFilter($fundRequestQuery, 'created_at');
 
-        $totalFundRequests = (clone $fundRequestQuery)->count();
+        $totalFundRequests = (clone $fundRequestQuery)
+            ->where('status', 'received')
+            ->count();
         $pendingFundRequestCount = (clone $fundRequestQuery)->where('status', 'pending')->count();
         $approvedFundRequestCount = (clone $fundRequestQuery)->where('status', 'approved')->count();
         $reportedFundRequestCount = (clone $fundRequestQuery)
@@ -351,7 +356,9 @@ $rawTeacher = (int) ($visitRollup?->raw_teacher_visits ?? 0);
         $receivedFundRequestCount = (clone $fundRequestQuery)->where('status', 'received')->count();
         $rejectedFundRequestCount = (clone $fundRequestQuery)->where('status', 'rejected')->count();
 
-        $totalFundRequestedAmount = (float) (clone $fundRequestQuery)->sum('amount');
+        $totalFundRequestedAmount = (float) (clone $fundRequestQuery)
+            ->where('status', 'received')
+            ->sum('amount');
         $totalFundReceivedAmount = (float) (clone $fundRequestQuery)
             ->where('status', 'received')
             ->sum(DB::raw('COALESCE(received_amount, amount)'));

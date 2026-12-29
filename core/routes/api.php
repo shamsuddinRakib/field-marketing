@@ -21,6 +21,8 @@ use App\Http\Controllers\api\ProductController;
 use App\Http\Controllers\api\AssignSpecimenController;
 use App\Http\Controllers\api\AssignSpecimenReportController;
 use App\Http\Controllers\api\ExpenseReportController;
+use App\Http\Controllers\api\LeaderboardReportController;
+use App\Http\Controllers\api\MrPerformanceLeaderboardController;
 use App\Http\Controllers\api\SaleAmountReportController;
 use App\Http\Controllers\api\CourierMarketingController;
 use App\Http\Controllers\api\CourseClassController;
@@ -143,6 +145,8 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::get('/reports/specimen-visits', [AssignSpecimenReportController::class, 'report'])->name('reports.specimen-visits');
         Route::get('/reports/sale-amounts', [SaleAmountReportController::class, 'report'])->name('reports.sale-amounts');
         Route::get('/reports/expenses', [ExpenseReportController::class, 'report'])->name('reports.expenses');
+        Route::get('/reports/leaderboard', [LeaderboardReportController::class, 'index'])->name('reports.leaderboard');
+        Route::get('/reports/mr-performance-leaderboard', [MrPerformanceLeaderboardController::class, 'index'])->name('reports.mr-performance-leaderboard');
 
         //Courier Marketing
         Route::get('/courier-marketings', [CourierMarketingController::class, 'index'])->name('courier-marketings.index');

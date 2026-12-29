@@ -137,6 +137,7 @@
                         <th>Method</th>
                         <th>Trx / Ref ID</th>
                         <th>Date</th>
+                        <th>Attachment</th>
                         <th>Note</th>
                         <th>Status</th>
                         <th style="width: 100px;" class="text-end">Action</th>

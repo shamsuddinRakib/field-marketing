@@ -101,6 +101,9 @@ class SaleAmountDepositController extends Controller
 
             $dateCol = $d->deposit_date ? Carbon::parse($d->deposit_date)->format('d M Y') : '—';
             $txnCol  = $d->txn_id ? '<span class="text-xs font-monospace">' . e($d->txn_id) . '</span>' : '—';
+            $attachmentCol = !empty($d->attachment)
+                ? '<a href="' . e(asset($d->attachment)) . '" target="_blank" class="btn btn-sm btn-outline-primary px-10 py-4 radius-4 d-inline-flex align-items-center gap-1"><iconify-icon icon="mdi:paperclip"></iconify-icon> View</a>'
+                : '<span class="text-muted">—</span>';
             $noteCol = $d->note ? '<span class="text-xs text-secondary">' . e($d->note) . '</span>' : '—';
 
             $statusBadge = match ($d->status) {
@@ -140,6 +143,7 @@ class SaleAmountDepositController extends Controller
                 $methodBadge,
                 $txnCol,
                 $dateCol,
+                $attachmentCol,
                 $noteCol,
                 $statusClickable,
                 $actions,
@@ -175,8 +179,20 @@ class SaleAmountDepositController extends Controller
             'deposit_date'   => ['nullable', 'date'],
             'txn_id'         => ['nullable', 'string', 'max:100'],
             'note'           => ['nullable', 'string', 'max:255'],
+            'attachment'     => ['required', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
             'status'         => ['nullable', 'string', 'in:pending,approved'],
         ]);
+
+        $availableCash = SaleDeposit::availableCashForUser((int) $data['user_id']);
+        if ((float) $data['amount'] > $availableCash) {
+            return response()->json([
+                'ok'     => false,
+                'msg'    => 'Deposit amount cannot exceed available spot sale cash (' . number_format($availableCash, 2) . ' BDT).',
+                'errors' => [
+                    'amount' => ['Deposit amount cannot exceed available spot sale cash (' . number_format($availableCash, 2) . ' BDT).'],
+                ],
+            ], 422);
+        }
 
         $status = $data['status'] ?? 'approved';
         $depositDate = !empty($data['deposit_date']) ? Carbon::parse($data['deposit_date'])->toDateString() : Carbon::today()->toDateString();
@@ -190,6 +206,7 @@ class SaleAmountDepositController extends Controller
                 'deposit_date'   => $depositDate,
                 'txn_id'         => $data['txn_id'] ?? null,
                 'note'           => $data['note'] ?? null,
+                'attachment'     => $request->hasFile('attachment') ? uploadFile($request->file('attachment'), 'sale_deposit/attachments') : null,
                 'status'         => $status,
                 'approved_by'    => $status === 'approved' ? (auth()->id() ?: 1) : null,
                 'approved_at'    => $status === 'approved' ? now() : null,
@@ -239,6 +256,16 @@ class SaleAmountDepositController extends Controller
 
         if ($newStatus === $oldStatus) {
             return response()->json(['ok' => true, 'msg' => 'Status unchanged.']);
+        }
+
+        if ($newStatus === 'approved' && $oldStatus !== 'approved') {
+            $availableCash = SaleDeposit::availableCashForUser((int) $saleDeposit->user_id, (int) $saleDeposit->id);
+            if ((float) $saleDeposit->amount > $availableCash) {
+                return response()->json([
+                    'ok'  => false,
+                    'msg' => 'Cannot approve: deposit amount exceeds available spot sale cash (' . number_format($availableCash, 2) . ' BDT).',
+                ], 422);
+            }
         }
 
         DB::beginTransaction();
@@ -325,7 +352,25 @@ class SaleAmountDepositController extends Controller
             'deposit_date'   => ['nullable', 'date'],
             'txn_id'         => ['nullable', 'string', 'max:100'],
             'note'           => ['nullable', 'string', 'max:255'],
+            'attachment'     => [!empty($saleDeposit->attachment) ? 'nullable' : 'required', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt', 'max:10240'],
         ]);
+
+        $availableCash = SaleDeposit::availableCashForUser((int) $data['user_id'], (int) $saleDeposit->id);
+        if ((float) $data['amount'] > $availableCash) {
+            return response()->json([
+                'ok'     => false,
+                'msg'    => 'Deposit amount cannot exceed available spot sale cash (' . number_format($availableCash, 2) . ' BDT).',
+                'errors' => [
+                    'amount' => ['Deposit amount cannot exceed available spot sale cash (' . number_format($availableCash, 2) . ' BDT).'],
+                ],
+            ], 422);
+        }
+
+        if ($request->hasFile('attachment')) {
+            $data['attachment'] = uploadFile($request->file('attachment'), 'sale_deposit/attachments');
+        } else {
+            unset($data['attachment']);
+        }
 
         $saleDeposit->update($data);
 

@@ -151,7 +151,7 @@
                             </a>
                         </li>
                     @endperm
-                    
+
                     <li class="{{ Route::is('report.sale-amounts.*') ? 'active' : '' }}">
                         <a href="{{ route('report.sale-amounts.index') }}">
                             <iconify-icon icon="solar:wallet-money-outline" class="menu-icon"></iconify-icon>
@@ -189,6 +189,13 @@
                             href="{{ route('report.leaderboard.index') }}">
                             <iconify-icon icon="solar:cup-star-outline" class="menu-icon"></iconify-icon>
                             <span>Leaderboard</span>
+                        </a>
+                    </li>
+                    <li class="{{ Route::is('report.mr-performance-leaderboard.*') ? 'active' : '' }}">
+                        <a class="{{ Route::is('report.mr-performance-leaderboard.index') ? 'active' : '' }}"
+                            href="{{ route('report.mr-performance-leaderboard.index') }}">
+                            <iconify-icon icon="solar:ranking-outline" class="menu-icon"></iconify-icon>
+                            <span>MR Performance Leaderboard</span>
                         </a>
                     </li>
                     <li class="{{ Route::is('report.field-marketing.*') ? 'active' : '' }}">
@@ -437,7 +444,7 @@
                             </li>
                         @endperm
 
-                        @perm('product-distribution.index')
+                        {{-- @perm('product-distribution.index')
                             <li>
                                 <a class="{{ Route::is('product-distribution.index') ? 'active' : '' }}"
                                     href="{{ route('product-distribution.index') }}">
@@ -446,14 +453,14 @@
                                 </a>
                             </li>
 
-                            {{-- <li>
+                             <li>
                                 <a class="{{ Route::is('representative-inventory.*') ? 'active' : '' }}"
                                     href="{{ route('representative-inventory.index') }}">
                                     <iconify-icon icon="mdi:warehouse" class="menu-icon"></iconify-icon>
                                     <span>Representative Inventory</span>
                                 </a>
-                            </li> --}}
-                        @endperm
+                            </li> 
+                        @endperm --}}
 
                         {{-- @perm('daily-visit.index')
                             <li>
@@ -560,6 +567,16 @@
                             <span>Book Returns</span>
                         </a>
                     </li>
+
+                    @perm('product-distribution.index')
+                        <li>
+                            <a class="{{ Route::is('product-distribution.index') ? 'active' : '' }}"
+                                href="{{ route('product-distribution.index') }}">
+                                <iconify-icon icon="mdi:package-variant-closed" class="menu-icon"></iconify-icon>
+                                <span>Distribution List</span>
+                            </a>
+                        </li>
+                    @endperm
 
 
                 </ul>

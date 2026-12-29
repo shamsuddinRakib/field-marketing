@@ -72,6 +72,16 @@
                         <span class="text-xs text-dark">{{ $saleDeposit->note }}</span>
                     </div>
                 @endif
+
+                @if (!empty($saleDeposit->attachment))
+                    <div class="col-12 mt-1">
+                        <span class="text-xs text-secondary d-block">Attachment</span>
+                        <a href="{{ asset($saleDeposit->attachment) }}" target="_blank"
+                            class="btn btn-sm btn-outline-primary px-10 py-4 radius-4 d-inline-flex align-items-center gap-1 mt-1">
+                            <iconify-icon icon="mdi:paperclip"></iconify-icon> View Attachment
+                        </a>
+                    </div>
+                @endif
             </div>
         </div>
 

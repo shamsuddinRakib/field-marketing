@@ -4,7 +4,7 @@
 </div>
 
 <div class="modal-body p-24">
-    <form id="saleDepositEditForm" action="{{ route('sale-deposits.update', $saleDeposit->id) }}" method="post" data-ajax="true">
+    <form id="saleDepositEditForm" action="{{ route('sale-deposits.update', $saleDeposit->id) }}" method="post" data-ajax="true" enctype="multipart/form-data">
         @csrf
         @method('PUT')
         <div class="row g-3">
@@ -53,8 +53,22 @@
                 <div class="invalid-feedback d-block txn_id-error" style="display:none"></div>
             </div>
 
+            {{-- Attachment --}}
+            <div class="col-md-6">
+                <label class="form-label text-sm fw-medium mb-1">Attachment <span class="text-danger">*</span></label>
+                <input type="file" name="attachment" class="form-control form-control-sm radius-8 p-1"
+                    accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                    {{ empty($saleDeposit->attachment) ? 'required' : '' }}>
+                <div class="invalid-feedback d-block attachment-error" style="display:none"></div>
+                @if (!empty($saleDeposit->attachment))
+                    <small class="d-block mt-1 text-muted">
+                        Current file: <a href="{{ asset($saleDeposit->attachment) }}" target="_blank" class="text-primary">Open</a>
+                    </small>
+                @endif
+            </div>
+
             {{-- Note / Description --}}
-            <div class="col-md-12">
+            <div class="col-md-6">
                 <label class="form-label text-sm fw-medium mb-1">Note / Description</label>
                 <input type="text" name="note" value="{{ $saleDeposit->note }}" class="form-control radius-8">
                 <div class="invalid-feedback d-block note-error" style="display:none"></div>

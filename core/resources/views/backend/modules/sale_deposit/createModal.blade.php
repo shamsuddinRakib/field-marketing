@@ -4,7 +4,7 @@
 </div>
 
 <div class="modal-body p-24">
-    <form id="saleDepositCreateForm" action="{{ route('sale-deposits.store') }}" method="post" data-ajax="true">
+    <form id="saleDepositCreateForm" action="{{ route('sale-deposits.store') }}" method="post" data-ajax="true" enctype="multipart/form-data">
         @csrf
         <div class="row g-3">
             {{-- Marketing Representative --}}
@@ -56,8 +56,16 @@
                 <div class="invalid-feedback d-block txn_id-error" style="display:none"></div>
             </div>
 
+            {{-- Attachment --}}
+            <div class="col-md-6">
+                <label class="form-label text-sm fw-medium mb-1">Attachment <span class="text-danger">*</span></label>
+                <input type="file" name="attachment" class="form-control form-control-sm radius-8 p-1"
+                    accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" required>
+                <div class="invalid-feedback d-block attachment-error" style="display:none"></div>
+            </div>
+
             {{-- Note / Description --}}
-            <div class="col-md-12">
+            <div class="col-md-6">
                 <label class="form-label text-sm fw-medium mb-1">Note / Description</label>
                 <input type="text" name="note" class="form-control radius-8"
                     placeholder="e.g. Spot sale cash collection deposited to main office">

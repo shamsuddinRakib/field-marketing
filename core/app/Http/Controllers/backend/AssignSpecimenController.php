@@ -625,11 +625,7 @@ class AssignSpecimenController extends Controller
         ]);
     }
 
-    /**
-     * Collect all unique upazila IDs assigned to the representative via territories and primary upazila.
-     *
-     * @return int[]
-     */
+
     private function resolveMrUpazilaIds(?int $userId, ?int $repId = null): array
     {
         if (!$userId && !$repId) {
