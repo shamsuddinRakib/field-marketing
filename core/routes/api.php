@@ -38,6 +38,7 @@ use App\Http\Controllers\api\MrLocationController;
 use App\Http\Controllers\api\MrRatingController;
 use App\Http\Controllers\api\NotificationController;
 use App\Http\Controllers\api\SpotSaleController;
+use App\Http\Controllers\api\StudentGiftController;
 use App\Http\Controllers\api\SubjectController;
 use App\Http\Controllers\api\TerritoryLookupController;
 use App\Http\Controllers\api\UpazilaController;
@@ -189,6 +190,11 @@ Route::prefix('mr')->name('api.mr.')->group(function () {
         Route::post('/spot-sales', [SpotSaleController::class, 'create'])->name('spot-sales.create');
         Route::put('/spot-sales/{id}', [SpotSaleController::class, 'update'])->name('spot-sales.update');
         Route::delete('/spot-sales/{id}', [SpotSaleController::class, 'destroy'])->name('spot-sales.destroy');
+
+        // Student Gifts (Weak Students - From Specimen Stock)
+        Route::get('/student-gifts', [StudentGiftController::class, 'index'])->name('student-gifts.index');
+        Route::get('/student-gifts/{id}', [StudentGiftController::class, 'show'])->whereNumber('id')->name('student-gifts.show');
+        Route::post('/student-gifts', [StudentGiftController::class, 'store'])->name('student-gifts.store');
 
         // Sale Amount Deposits (Spot sale cash deposit to admin)
         Route::get('/sale-deposits', [SaleAmountDepositController::class, 'index'])->name('sale-deposits.index');

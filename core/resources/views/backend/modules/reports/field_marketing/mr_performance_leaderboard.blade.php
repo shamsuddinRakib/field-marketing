@@ -122,9 +122,9 @@
                     </div>
 
                     <div class="col-xl-5 col-lg-6 col-md-12">
-                        <label class="form-label fw-medium mb-1 d-block">Categories (Single or Multiple)</label>
+                        <label class="form-label fw-medium mb-1 d-block">Categories (Grouped)</label>
                         <div class="d-flex flex-wrap gap-3 pt-1">
-                            @foreach (['school' => 'School', 'college' => 'College', 'coaching' => 'Coaching', 'batch' => 'Batch'] as $val => $lbl)
+                            @foreach (['school_college' => 'School + College', 'coaching_batch' => 'Coaching + Batch'] as $val => $lbl)
                                 <div class="form-check form-check-inline m-0">
                                     <input class="form-check-input lb-cat-check" type="checkbox" name="categories[]"
                                         id="lb_cat_{{ $val }}" value="{{ $val }}" checked>
@@ -291,6 +291,11 @@
 @section('script')
     <script>
         (function() {
+            window.S2 && window.S2.auto && window.S2.auto();
+            if ($.fn.select2) {
+                $('#lbPeriod').select2({ width: '100%' });
+            }
+
             const $form = $('#mrLbForm');
             const $period = $('#lbPeriod');
             const $yearWrap = $('#lbYearWrap');

@@ -300,7 +300,8 @@ $rawTeacher = (int) ($visitRollup?->raw_teacher_visits ?? 0);
             'library',
             'student.courseClass',
             'student.institution',
-        ])->where('user_id', $userId);
+        ])->where('user_id', $userId)
+           ->where('is_gift', 0);
 
         $applyDateFilter($spotSaleQuery, 'created_at');
 

@@ -50,6 +50,7 @@ use App\Http\Controllers\backend\PurchaseReturnController;
 use App\Http\Controllers\backend\SaleReturnController;
 use App\Http\Controllers\backend\SizeController;
 use App\Http\Controllers\backend\SpotSaleController;
+use App\Http\Controllers\backend\StudentGiftController;
 use App\Http\Controllers\backend\StockAdjustmentController;
 use App\Http\Controllers\backend\StockLedgerController;
 use App\Http\Controllers\backend\StockOpeningController;
@@ -652,6 +653,15 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
         Route::get('product-price/{product}', [SpotSaleController::class, 'productPrice'])->whereNumber('product')->name('productPrice');
         Route::get('institutions-select2', [SpotSaleController::class, 'institutionsSelect2'])->name('institutions.select2');
         Route::get('deposits', [SaleAmountDepositController::class, 'index'])->name('deposits.index');
+    });
+
+    // Student Gifts Management (Weak Students - From Specimen Stock)
+    Route::prefix('student-gifts')->name('student-gifts.')->group(function () {
+        Route::get('/', [StudentGiftController::class, 'index'])->name('index');
+        Route::post('/list', [StudentGiftController::class, 'listAjax'])->name('list.ajax');
+        Route::get('/create', [StudentGiftController::class, 'create'])->name('create');
+        Route::post('/', [StudentGiftController::class, 'store'])->name('store');
+        Route::get('/{studentGift}', [StudentGiftController::class, 'show'])->whereNumber('studentGift')->name('show');
     });
 
     // Sale Amount Deposit Management (Spot Sale Cash to Admin)

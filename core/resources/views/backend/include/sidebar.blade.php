@@ -619,7 +619,7 @@
 
             {{-- sale management module start --}}
             <li class="sidebar-menu-group-title">Sale Management</li>
-            <li class="dropdown {{ Route::is('spot-sales.*') || Route::is('sale-deposits.*') ? 'active' : '' }}">
+            <li class="dropdown {{ Route::is('spot-sales.*') || Route::is('sale-deposits.*') || Route::is('student-gifts.*') ? 'active' : '' }}">
                 <a href="javascript:void(0)">
                     <iconify-icon icon="mdi:point-of-sale" class="menu-icon"></iconify-icon>
                     <span>Spot Sale</span>
@@ -637,6 +637,12 @@
                         <a href="{{ route('sale-deposits.index') }}">
                             <iconify-icon icon="solar:hand-money-outline" class="menu-icon"></iconify-icon>
                             <span>Sale Amount Deposit</span>
+                        </a>
+                    </li>
+                    <li class="{{ Route::is('student-gifts.*') ? 'active' : '' }}">
+                        <a href="{{ route('student-gifts.index') }}">
+                            <iconify-icon icon="solar:gift-outline" class="menu-icon"></iconify-icon>
+                            <span>Student Gifts</span>
                         </a>
                     </li>
                 </ul>

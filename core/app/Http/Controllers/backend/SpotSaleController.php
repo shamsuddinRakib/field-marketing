@@ -37,6 +37,7 @@ class SpotSaleController extends Controller
 
         $base = SpotSale::query()
             ->select(['id', 'user_id', 'total', 'subtotal', 'discount', 'teacher_id', 'library_id', 'student_id', 'customer_id', 'status', 'note', 'created_at'])
+            ->where('is_gift', 0)
             ->with([
                 'user:id,name',
                 'customer.institution:id,institution_name',

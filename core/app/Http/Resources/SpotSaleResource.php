@@ -52,6 +52,7 @@ class SpotSaleResource extends JsonResource
             'total_amount' => (float) $this->total,
             'grand_total'  => (float) $this->total,
             'note'         => $this->note,
+            'is_gift'      => (bool) ($this->is_gift ?? false),
             'status'       => $this->status,
             'created_at'   => $this->created_at,
             'updated_at'   => $this->updated_at,

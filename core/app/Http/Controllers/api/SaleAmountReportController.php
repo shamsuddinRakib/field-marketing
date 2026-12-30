@@ -42,6 +42,7 @@ class SaleAmountReportController extends Controller
             'student.institution:id,institution_name',
         ])
             ->where('user_id', $userId)
+            ->where('is_gift', 0)
             ->where('status', 'approved');
 
         if (!empty($filters['start_at']) && !empty($filters['end_at'])) {

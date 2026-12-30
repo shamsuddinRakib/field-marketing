@@ -478,9 +478,24 @@ class FundRequestController extends Controller
                 ]);
             }
 
+            // MR confirms receipt: mark FundRequest received, deliver distribution, and credit CurrentFund
+            $fundRequest->status = 'received';
             $fundRequest->save();
 
-            if ($distribution && $distribution->status !== 'delivered') {
+            if (!$distribution) {
+                $distribution = FundDistribution::create([
+                    'user_id'           => $userId,
+                    'fund_request_id'   => $fundRequest->id,
+                    'amount'            => $requestedAmount,
+                    'received_amount'   => $actualAmount,
+                    'received_at'       => $now,
+                    'collection_type'   => $collectionType,
+                    'library_id'        => $libraryId,
+                    'collection_source' => $collectionSource,
+                    'note'              => 'Requisition #' . $fundRequest->id . ($fundRequest->note ? ' (' . $fundRequest->note . ')' : ''),
+                    'status'            => 'delivered',
+                ]);
+            } else {
                 if ($collectionType !== null) {
                     $distribution->collection_type = $collectionType;
                     $distribution->library_id = $libraryId;
@@ -490,22 +505,49 @@ class FundRequestController extends Controller
                 }
                 $distribution->received_amount = $actualAmount;
                 $distribution->received_at = $now;
+                $distribution->status = 'delivered';
                 $distribution->save();
             }
 
+            $stock = CurrentFund::where('user_id', $userId)->lockForUpdate()->first();
+            if ($stock) {
+                $stock->increment('balance', $actualAmount);
+            } else {
+                CurrentFund::create([
+                    'user_id' => $userId,
+                    'balance' => $actualAmount,
+                ]);
+            }
+
+            FundTransferLedger::create([
+                'ref_type'  => 'Distribution',
+                'ref_id'    => $distribution->id,
+                'amount'    => $actualAmount,
+                'direction' => 'IN',
+                'note'      => "Fund Request #{$fundRequest->id} received by MR" . ($receivedNote ? " ({$receivedNote})" : ''),
+            ]);
+
             DB::commit();
+
+            \App\Services\NotificationService::notifyAdmins(
+                'Fund Receipt Confirmed',
+                trim(($request->user()?->name ?: 'MR') . ' confirmed receipt of ' . number_format($actualAmount, 2) . ' BDT for fund request #' . $fundRequest->id . '.'),
+                'fund_request',
+                (int) $fundRequest->id,
+                route('fund-request.index')
+            );
 
             $currentBalance = (float) (CurrentFund::where('user_id', $userId)->value('balance') ?? 0.0);
 
             return response()->json([
                 'success'                     => true,
-                'message'                     => 'Received amount submitted successfully. Waiting for admin confirmation.',
+                'message'                     => 'Fund receipt confirmed and added to your balance.',
                 'requested_amount'            => $requestedAmount,
                 'reported_amount'             => $actualAmount,
                 'received_amount'             => $actualAmount,
                 'short_amount'                => $shortAmount,
                 'extra_amount'                => $extraAmount,
-                'awaiting_admin_confirmation' => true,
+                'awaiting_admin_confirmation' => false,
                 'current_fund_balance'        => $currentBalance,
                 'data'                        => new FundRequestResource($fundRequest->fresh($this->fundRequestRelations())),
             ]);

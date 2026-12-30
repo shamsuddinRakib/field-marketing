@@ -10,18 +10,36 @@ use Illuminate\Http\Request;
 class MrPerformanceLeaderboardController extends Controller
 {
     private const ALL_CATEGORIES = ['school', 'college', 'coaching', 'batch'];
+    private const ALL_GROUPS     = ['school+college', 'coaching+batch'];
 
     /**
      * Get MR Performance Leaderboard based on Marketing Representatives Performance metrics.
+     * Supports grouped types (school_college, coaching_batch), CPV, and CPTV/CPD.
      */
     public function index(Request $request)
     {
+        $normalizeGroup = static function (string $val): string {
+            $v = strtolower(trim($val));
+            return match ($v) {
+                'school_college', 'school college', 'school+college'     => 'school+college',
+                'coaching_batch', 'coaching batch', 'coaching+batch'     => 'coaching+batch',
+                default                                                  => $v,
+            };
+        };
+
+        if ($request->filled('type')) {
+            $request->merge(['type' => $normalizeGroup((string) $request->input('type'))]);
+        }
+        if ($request->filled('sort_by')) {
+            $request->merge(['sort_by' => $normalizeGroup((string) $request->input('sort_by'))]);
+        }
+
         // Support comma-separated string or single string for categories in addition to array
-        if ($request->has('categories') && is_string($request->input('categories'))) {
-            $parsed = array_values(array_filter(array_map(
-                fn($v) => strtolower(trim($v)),
-                explode(',', $request->input('categories'))
-            )));
+        if ($request->has('categories')) {
+            $rawInputCats = is_string($request->input('categories'))
+                ? explode(',', $request->input('categories'))
+                : (is_array($request->input('categories')) ? $request->input('categories') : []);
+            $parsed = array_values(array_filter(array_map($normalizeGroup, $rawInputCats)));
             $request->merge(['categories' => $parsed]);
         }
 
@@ -30,35 +48,71 @@ class MrPerformanceLeaderboardController extends Controller
             'year'         => ['nullable', 'integer', 'between:2020,2100'],
             'start_date'   => ['nullable', 'date'],
             'end_date'     => ['nullable', 'date', 'after_or_equal:start_date'],
+            'type'         => ['nullable', 'string', 'in:all,school+college,coaching+batch,cpv,cptv'],
             'categories'   => ['nullable', 'array'],
-            'categories.*' => ['string', 'in:school,college,coaching,batch'],
-            'sort_by'      => ['nullable', 'string', 'in:visits,school_college,coaching_batch,cpv,cptv'],
+            'categories.*' => ['string', 'in:school+college,coaching+batch'],
+            'sort_by'      => ['nullable', 'string', 'in:visits,school+college,coaching+batch,cpv,cptv'],
             'sort_dir'     => ['nullable', 'string', 'in:asc,desc'],
             'user_id'      => ['nullable', 'integer', 'exists:users,id'],
             'search'       => ['nullable', 'string', 'max:150'],
             'limit'        => ['nullable'],
         ]);
 
-        $selectedCategories = !empty($validated['categories'])
-            ? array_values(array_unique($validated['categories']))
-            : self::ALL_CATEGORIES;
+        $type = strtolower((string) ($validated['type'] ?? 'all'));
 
-        $sortBy = $validated['sort_by'] ?? 'visits';
+        // Resolve grouped categories (school+college, coaching+batch) -> underlying categories
+        $rawCats = !empty($validated['categories']) ? $validated['categories'] : [];
+        if ($type === 'school+college' && empty($rawCats)) {
+            $rawCats = ['school+college'];
+        } elseif ($type === 'coaching+batch' && empty($rawCats)) {
+            $rawCats = ['coaching+batch'];
+        }
+
+        $selectedGroups = [];
+        $expandedCats   = [];
+        foreach ($rawCats as $c) {
+            if ($c === 'school+college') {
+                $selectedGroups[] = 'school+college';
+                $expandedCats[]   = 'school';
+                $expandedCats[]   = 'college';
+            } elseif ($c === 'coaching+batch') {
+                $selectedGroups[] = 'coaching+batch';
+                $expandedCats[]   = 'coaching';
+                $expandedCats[]   = 'batch';
+            }
+        }
+
+        $selectedCategories = !empty($expandedCats)
+            ? array_values(array_unique($expandedCats))
+            : self::ALL_CATEGORIES;
+        $selectedGroups = !empty($selectedGroups)
+            ? array_values(array_unique($selectedGroups))
+            : self::ALL_GROUPS;
+
+        // Resolve sort_by from either explicit sort_by or type
+        $sortBy = $validated['sort_by'] ?? match ($type) {
+            'school+college' => 'school+college',
+            'coaching+batch' => 'coaching+batch',
+            'cpv'            => 'cpv',
+            'cptv'           => 'cptv',
+            default          => 'visits',
+        };
+
         $defaultDir = in_array($sortBy, ['cpv', 'cptv'], true) ? 'asc' : 'desc';
-        $sortDir = $validated['sort_dir'] ?? $defaultDir;
+        $sortDir    = $validated['sort_dir'] ?? $defaultDir;
 
         $rawLimit = (string) ($validated['limit'] ?? 'all');
-        $limit = $rawLimit === 'all' ? null : max(1, min(200, (int) $rawLimit));
+        $limit    = $rawLimit === 'all' ? null : max(1, min(200, (int) $rawLimit));
 
-        $search = trim((string) ($validated['search'] ?? ''));
+        $search       = trim((string) ($validated['search'] ?? ''));
         $filterUserId = !empty($validated['user_id']) ? (int) $validated['user_id'] : null;
 
         $reportCtrl = app(FieldMarketingReportController::class);
         [$startDate, $endDate, $periodLabel] = $reportCtrl->resolvePeriodRange($validated);
         $perf = $reportCtrl->buildMrPerformanceDataset($startDate, $endDate, $filterUserId);
 
-        // Enrich each MR row with school_college, coaching_batch, and selected_visits
-        $enriched = array_map(function (array $row) use ($selectedCategories) {
+        // Enrich each MR row with school_college, coaching_batch, selected_visits, cpd, and active_metric_value
+        $enriched = array_map(function (array $row) use ($selectedCategories, $sortBy) {
             $school   = (int) ($row['school'] ?? 0);
             $college  = (int) ($row['college'] ?? 0);
             $coaching = (int) ($row['coaching'] ?? 0);
@@ -75,24 +129,38 @@ class MrPerformanceLeaderboardController extends Controller
                 };
             }
 
+            $schoolCollege = $school + $college;
+            $coachingBatch = $coaching + $batch;
+            $cpv           = round((float) ($row['cpv'] ?? 0), 2);
+            $cptv          = round((float) ($row['cptv'] ?? 0), 2);
+
+            $activeMetricValue = match ($sortBy) {
+                'school+college' => $schoolCollege,
+                'coaching+batch' => $coachingBatch,
+                'cpv'            => $cpv,
+                'cptv'           => $cptv,
+                default          => $selectedVisits,
+            };
+
             return [
-                'user_id'            => (int) $row['user_id'],
-                'employee_id'        => $row['employee_id'],
-                'mr_name'            => (string) $row['mr_name'],
-                'school'             => $school,
-                'college'            => $college,
-                'school_college'     => $school + $college,
-                'coaching'           => $coaching,
-                'batch'              => $batch,
-                'coaching_batch'     => $coaching + $batch,
-                'selected_visits'    => $selectedVisits,
-                'inst_total'         => (int) ($row['inst_total'] ?? 0),
-                'unique_institution' => (int) ($row['unique_institution'] ?? 0),
-                'unique_teacher'     => (int) ($row['unique_teacher'] ?? 0),
-                'raw_teacher'        => (int) ($row['raw_teacher'] ?? 0),
-                'total_expense'      => round((float) ($row['total_expense'] ?? 0), 2),
-                'cpv'                => round((float) ($row['cpv'] ?? 0), 2),
-                'cptv'               => round((float) ($row['cptv'] ?? 0), 2),
+                'user_id'             => (int) $row['user_id'],
+                'employee_id'         => $row['employee_id'],
+                'mr_name'             => (string) $row['mr_name'],
+                'school'              => $school,
+                'college'             => $college,
+                'school_college'      => $schoolCollege,
+                'coaching'            => $coaching,
+                'batch'               => $batch,
+                'coaching_batch'      => $coachingBatch,
+                'selected_visits'     => $selectedVisits,
+                'inst_total'          => (int) ($row['inst_total'] ?? 0),
+                'unique_institution'  => (int) ($row['unique_institution'] ?? 0),
+                'unique_teacher'      => (int) ($row['unique_teacher'] ?? 0),
+                'raw_teacher'         => (int) ($row['raw_teacher'] ?? 0),
+                'total_expense'       => round((float) ($row['total_expense'] ?? 0), 2),
+                'cpv'                 => $cpv,
+                'cptv'                => $cptv,
+                'active_metric_value' => $activeMetricValue,
             ];
         }, $perf['rows']);
 
@@ -104,26 +172,26 @@ class MrPerformanceLeaderboardController extends Controller
             }));
         }
 
-        // Compute Top 10 / 1st 10 averages across the filtered dataset
-        $byVisitsDesc = $this->sortRows($enriched, 'visits', 'desc');
-        $bySchoolCollegeDesc = $this->sortRows($enriched, 'school_college', 'desc');
-        $byCoachingBatchDesc = $this->sortRows($enriched, 'coaching_batch', 'desc');
-        $byCpvAsc = $this->sortRows($enriched, 'cpv', 'asc');
-        $byCptvAsc = $this->sortRows($enriched, 'cptv', 'asc');
+        // Compute Top 10 / 1st 10 averages dynamically based on active filtered dataset
+        $byVisitsDesc        = $this->sortRows($enriched, 'visits', 'desc');
+        $bySchoolCollegeDesc = $this->sortRows($enriched, 'school+college', 'desc');
+        $byCoachingBatchDesc = $this->sortRows($enriched, 'coaching+batch', 'desc');
+        $byCpvAsc            = $this->sortRows($enriched, 'cpv', 'asc');
+        $byCptvAsc           = $this->sortRows($enriched, 'cptv', 'asc');
 
         $top10VisitSlice = array_slice($byVisitsDesc, 0, 10);
-        $top10VisitAvg = count($top10VisitSlice) > 0
+        $top10VisitAvg   = count($top10VisitSlice) > 0
             ? round(array_sum(array_column($top10VisitSlice, 'selected_visits')) / count($top10VisitSlice), 2)
             : 0.0;
 
-        $activeCpv = array_values(array_filter($byCpvAsc, fn($r) => $r['cpv'] > 0));
-        $first10Cpv = array_slice($activeCpv, 0, 10);
+        $activeCpv     = array_values(array_filter($byCpvAsc, fn($r) => $r['cpv'] > 0));
+        $first10Cpv    = array_slice($activeCpv, 0, 10);
         $first10CpvAvg = count($first10Cpv) > 0
             ? round(array_sum(array_column($first10Cpv, 'cpv')) / count($first10Cpv), 2)
             : 0.0;
 
-        $activeCptv = array_values(array_filter($byCptvAsc, fn($r) => $r['cptv'] > 0));
-        $first10Cptv = array_slice($activeCptv, 0, 10);
+        $activeCptv     = array_values(array_filter($byCptvAsc, fn($r) => $r['cptv'] > 0));
+        $first10Cptv    = array_slice($activeCptv, 0, 10);
         $first10CptvAvg = count($first10Cptv) > 0
             ? round(array_sum(array_column($first10Cptv, 'cptv')) / count($first10Cptv), 2)
             : 0.0;
@@ -136,8 +204,9 @@ class MrPerformanceLeaderboardController extends Controller
 
         $summary = array_merge($perf['summary'], [
             'total_mrs'             => count($enriched),
-            'total_school_college'  => (int) ($perf['summary']['total_school'] ?? 0) + (int) ($perf['summary']['total_college'] ?? 0),
-            'total_coaching_batch'  => (int) ($perf['summary']['total_coaching'] ?? 0) + (int) ($perf['summary']['total_batch'] ?? 0),
+            'total_selected_visits' => array_sum(array_column($enriched, 'selected_visits')),
+            'total_school_college'  => array_sum(array_column($enriched, 'school_college')),
+            'total_coaching_batch'  => array_sum(array_column($enriched, 'coaching_batch')),
             'top10_visit_avg'       => $top10VisitAvg,
             'first10_cpv_avg'       => $first10CpvAvg,
             'first10_cptv_avg'      => $first10CptvAvg,
@@ -150,16 +219,25 @@ class MrPerformanceLeaderboardController extends Controller
             'start_date'   => $startDate,
             'end_date'     => $endDate,
             'filters'      => [
-                'period'     => $validated['period'] ?? 'current_quarter',
-                'year'       => $validated['year'] ?? null,
-                'start_date' => $startDate,
-                'end_date'   => $endDate,
-                'categories' => $selectedCategories,
-                'sort_by'    => $sortBy,
-                'sort_dir'   => $sortDir,
-                'user_id'    => $filterUserId,
-                'search'     => $search,
-                'limit'      => $limit ?? 'all',
+                'period'          => $validated['period'] ?? 'current_quarter',
+                'year'            => $validated['year'] ?? null,
+                'start_date'      => $startDate,
+                'end_date'        => $endDate,
+                'type'            => $type,
+                'groups'          => $selectedGroups,
+                'categories'      => $selectedGroups,
+                'sort_by'         => $sortBy,
+                'sort_dir'        => $sortDir,
+                'user_id'         => $filterUserId,
+                'search'          => $search,
+                'limit'           => $limit ?? 'all',
+                'available_types' => [
+                    ['key' => 'all', 'label' => 'Selected Category Visits'],
+                    ['key' => 'school+college', 'label' => 'School + College Visits'],
+                    ['key' => 'coaching+batch', 'label' => 'Coaching + Batch Visits'],
+                    ['key' => 'cpv', 'label' => 'CPV (Cost Per Visit)'],
+                    ['key' => 'cptv', 'label' => 'CPTV (Cost Per Teaching Visit)'],
+                ],
             ],
             'summary'    => $summary,
             'highlights' => [
@@ -186,8 +264,8 @@ class MrPerformanceLeaderboardController extends Controller
     private function sortRows(array $rows, string $sortBy, string $sortDir): array
     {
         $field = match ($sortBy) {
-            'school_college' => 'school_college',
-            'coaching_batch' => 'coaching_batch',
+            'school+college' => 'school_college',
+            'coaching+batch' => 'coaching_batch',
             'cpv'            => 'cpv',
             'cptv'           => 'cptv',
             default          => 'selected_visits',
@@ -211,7 +289,6 @@ class MrPerformanceLeaderboardController extends Controller
                 return $sortDir === 'asc' ? ($va <=> $vb) : ($vb <=> $va);
             }
 
-            // Tie-breakers: higher selected_visits, then alphabetical MR name
             if ($a['selected_visits'] !== $b['selected_visits']) {
                 return $b['selected_visits'] <=> $a['selected_visits'];
             }

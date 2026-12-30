@@ -474,42 +474,23 @@ class FundRequestController extends Controller
 
         try {
             DB::transaction(function () use ($fundRequest) {
-                $now = now();
                 $requestedAmount = round((float) $fundRequest->amount, 2);
 
                 // 1. Mark fund request as approved (waiting for MR receipt confirmation)
                 $fundRequest->status = 'approved';
                 $fundRequest->save();
 
-                // 2. Immediately create delivered FundDistribution & credit CurrentFund + Ledger
+                // 2. Create pending FundDistribution (CurrentFund is credited only when MR confirms receipt)
                 $existingDist = FundDistribution::where('fund_request_id', $fundRequest->id)->lockForUpdate()->first();
                 if (!$existingDist) {
-                    $dist = FundDistribution::create([
+                    FundDistribution::create([
                         'user_id'         => $fundRequest->user_id,
                         'fund_request_id' => $fundRequest->id,
                         'amount'          => $requestedAmount,
-                        'received_amount' => $requestedAmount,
-                        'received_at'     => $now,
+                        'received_amount' => null,
+                        'received_at'     => null,
                         'note'            => 'Requisition #' . $fundRequest->id . ($fundRequest->note ? ' (' . $fundRequest->note . ')' : ''),
-                        'status'          => 'delivered',
-                    ]);
-
-                    $stock = CurrentFund::where('user_id', $fundRequest->user_id)->lockForUpdate()->first();
-                    if ($stock) {
-                        $stock->increment('balance', $requestedAmount);
-                    } else {
-                        CurrentFund::create([
-                            'user_id' => $fundRequest->user_id,
-                            'balance' => $requestedAmount,
-                        ]);
-                    }
-
-                    FundTransferLedger::create([
-                        'ref_type'  => 'Distribution',
-                        'ref_id'    => $dist->id,
-                        'amount'    => $requestedAmount,
-                        'direction' => 'IN',
-                        'note'      => 'Requisition #' . $fundRequest->id . ($fundRequest->note ? ': ' . $fundRequest->note : ''),
+                        'status'          => 'pending',
                     ]);
                 }
             });
@@ -518,7 +499,7 @@ class FundRequestController extends Controller
                 \App\Services\NotificationService::notifyMr(
                     (int) $fundRequest->user_id,
                     'Fund Request Approved',
-                    'Your fund request #' . $fundRequest->id . ' (' . number_format((float) $fundRequest->amount, 2) . ' BDT) has been approved and delivered.',
+                    'Your fund request #' . $fundRequest->id . ' (' . number_format((float) $fundRequest->amount, 2) . ' BDT) has been approved. Please confirm receipt once you receive the fund.',
                     'fund_request',
                     (int) $fundRequest->id
                 );
@@ -527,7 +508,7 @@ class FundRequestController extends Controller
             return response()->json([
                 'success' => true,
                 'ok'      => true,
-                'msg'     => 'Fund request approved & delivered to MR balance.',
+                'msg'     => 'Fund request approved. Waiting for MR receipt confirmation.',
             ]);
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'msg' => 'Something went wrong: ' . $e->getMessage()], 500);

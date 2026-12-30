@@ -18,15 +18,17 @@ class SpotSale extends Model
         'student_id',
         'status', // pending | approved
         'note',
+        'is_gift',
     ];
 
     protected $casts = [
         'subtotal' => 'float',
         'discount' => 'float',
         'total'    => 'float',
+        'is_gift'  => 'boolean',
     ];
 
-    /* ================= Relations ================= */
+    /* Relations */
 
     public function items()
     {

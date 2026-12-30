@@ -32,9 +32,10 @@ class MrPerformanceLeaderboardItemResource extends JsonResource
             'unique_institution' => (int) ($row['unique_institution'] ?? 0),
             'unique_teacher'     => (int) ($row['unique_teacher'] ?? 0),
             'raw_teacher'        => (int) ($row['raw_teacher'] ?? 0),
-            'total_expense'      => round((float) ($row['total_expense'] ?? 0), 2),
-            'cpv'                => round((float) ($row['cpv'] ?? 0), 2),
-            'cptv'               => round((float) ($row['cptv'] ?? 0), 2),
+            'total_expense'       => round((float) ($row['total_expense'] ?? 0), 2),
+            'cpv'                 => round((float) ($row['cpv'] ?? 0), 2),
+            'cptv'                => round((float) ($row['cptv'] ?? 0), 2),
+            'active_metric_value' => round((float) ($row['active_metric_value'] ?? 0), 2),
         ];
     }
 }

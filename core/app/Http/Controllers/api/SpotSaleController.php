@@ -34,6 +34,7 @@ class SpotSaleController extends Controller
             'student.institution',
         ])
             ->where('user_id', auth('sanctum')->id())
+            ->where('is_gift', 0)
             ->latest('id');
 
         if ($request->filled('status')) {

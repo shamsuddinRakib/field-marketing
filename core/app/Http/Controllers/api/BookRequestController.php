@@ -510,7 +510,6 @@ class BookRequestController extends Controller
                 }
 
                 $distribution->status = 'delivered';
-                $distribution->received_at = $now;
                 $distribution->save();
             } elseif (!$distribution) {
                 // If direct approval without a separate distribution record, credit stock directly from book_request_items

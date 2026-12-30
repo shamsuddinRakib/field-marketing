@@ -96,10 +96,21 @@ class InventoryController extends Controller
                 ->selectRaw('asi.product_id as pid, COALESCE(SUM(asi.quantity), 0) as total_qty')
                 ->pluck('total_qty', 'pid');
 
+            $giftDistByProduct = DB::table('spot_sales as ss')
+                ->join('spot_sale_items as ssi', 'ssi.spot_sale_id', '=', 'ss.id')
+                ->where('ss.user_id', $userId)
+                ->where('ss.status', 'approved')
+                ->where('ss.is_gift', 1)
+                ->whereIn('ssi.product_id', $productIds)
+                ->groupBy('ssi.product_id')
+                ->selectRaw('ssi.product_id as pid, COALESCE(SUM(ssi.quantity), 0) as total_qty')
+                ->pluck('total_qty', 'pid');
+
             $saleDistByProduct = DB::table('spot_sales as ss')
                 ->join('spot_sale_items as ssi', 'ssi.spot_sale_id', '=', 'ss.id')
                 ->where('ss.user_id', $userId)
                 ->where('ss.status', 'approved')
+                ->where('ss.is_gift', 0)
                 ->whereIn('ssi.product_id', $productIds)
                 ->groupBy('ssi.product_id')
                 ->selectRaw('ssi.product_id as pid, COALESCE(SUM(ssi.quantity), 0) as total_qty')
@@ -122,7 +133,7 @@ class InventoryController extends Controller
             foreach ($items as $item) {
                 $pid = (int) $item->product_id;
                 $item->received_stock       = (int) ($receivedByProduct[$pid] ?? 0);
-                $item->specimen_distributed = (int) ($specimenDistByProduct[$pid] ?? 0);
+                $item->specimen_distributed = (int) ($specimenDistByProduct[$pid] ?? 0) + (int) ($giftDistByProduct[$pid] ?? 0);
                 $item->sale_distributed     = (int) ($saleDistByProduct[$pid] ?? 0);
                 $item->returned_stock       = (int) ($returnedByProduct[$pid] ?? 0);
             }
@@ -182,12 +193,19 @@ class InventoryController extends Controller
             ->join('assign_specimen_items as asi', 'asi.assign_specimen_id', '=', 'asp.id')
             ->where('asp.user_id', $userId)
             ->where('asp.status', 'approved')
-            ->sum('asi.quantity');
+            ->sum('asi.quantity')
+            + (int) DB::table('spot_sales as ss')
+                ->join('spot_sale_items as ssi', 'ssi.spot_sale_id', '=', 'ss.id')
+                ->where('ss.user_id', $userId)
+                ->where('ss.status', 'approved')
+                ->where('ss.is_gift', 1)
+                ->sum('ssi.quantity');
 
         $totalSaleDistributed = (int) DB::table('spot_sales as ss')
             ->join('spot_sale_items as ssi', 'ssi.spot_sale_id', '=', 'ss.id')
             ->where('ss.user_id', $userId)
             ->where('ss.status', 'approved')
+            ->where('ss.is_gift', 0)
             ->sum('ssi.quantity');
 
         if ($mrId === null) {

@@ -29,11 +29,17 @@ class RepresentativeInventoryController extends Controller
         $totalAssigned = (int) DB::table('assign_specimen_items as asi')
             ->join('assign_specimens as aspec', 'aspec.id', '=', 'asi.assign_specimen_id')
             ->where('aspec.status', 'approved')
-            ->sum('asi.quantity');
+            ->sum('asi.quantity')
+            + (int) DB::table('spot_sale_items as ssi')
+                ->join('spot_sales as ss', 'ss.id', '=', 'ssi.spot_sale_id')
+                ->where('ss.status', 'approved')
+                ->where('ss.is_gift', 1)
+                ->sum('ssi.quantity');
 
         $totalSpotSold = (int) DB::table('spot_sale_items as ssi')
             ->join('spot_sales as ss', 'ss.id', '=', 'ssi.spot_sale_id')
             ->where('ss.status', 'approved')
+            ->where('ss.is_gift', 0)
             ->sum('ssi.quantity');
 
         $totalReturned = (int) DB::table('book_returns')
@@ -85,15 +91,27 @@ class RepresentativeInventoryController extends Controller
                 'assign_sum',
                 'assign_sum.user_id', '=', 'mr.user_id'
             )
-            // 3. Total Spot Sold (Approved only)
+            // 3. Total Spot Sold (Approved paid sales only, excluding student gifts)
             ->leftJoinSub(
                 DB::table('spot_sales as ss')
                     ->join('spot_sale_items as ssi', 'ssi.spot_sale_id', '=', 'ss.id')
                     ->where('ss.status', 'approved')
+                    ->where('ss.is_gift', 0)
                     ->select('ss.user_id', DB::raw('SUM(ssi.quantity) as total_spot_sold'))
                     ->groupBy('ss.user_id'),
                 'spot_sum',
                 'spot_sum.user_id', '=', 'mr.user_id'
+            )
+            // 3b. Total Student Gifts (Approved gifts from specimen stock)
+            ->leftJoinSub(
+                DB::table('spot_sales as ss')
+                    ->join('spot_sale_items as ssi', 'ssi.spot_sale_id', '=', 'ss.id')
+                    ->where('ss.status', 'approved')
+                    ->where('ss.is_gift', 1)
+                    ->select('ss.user_id', DB::raw('SUM(ssi.quantity) as total_gifted'))
+                    ->groupBy('ss.user_id'),
+                'gift_sum',
+                'gift_sum.user_id', '=', 'mr.user_id'
             )
             // 4. Total Returned (Received/Partial only)
             ->leftJoinSub(
@@ -128,7 +146,7 @@ class RepresentativeInventoryController extends Controller
                 'b.name as branch_name',
                 'upz.upazila_name',
                 DB::raw('COALESCE(dist_sum.total_distributed, 0) as total_distributed'),
-                DB::raw('COALESCE(assign_sum.total_assigned, 0) as total_assigned'),
+                DB::raw('(COALESCE(assign_sum.total_assigned, 0) + COALESCE(gift_sum.total_gifted, 0)) as total_assigned'),
                 DB::raw('COALESCE(spot_sum.total_spot_sold, 0) as total_spot_sold'),
                 DB::raw('COALESCE(return_sum.total_returned, 0) as total_returned'),
                 DB::raw('COALESCE(stock_sum.current_stock_total, 0) as current_stock'),
@@ -320,10 +338,22 @@ class RepresentativeInventoryController extends Controller
                     ->join('spot_sale_items as ssi', 'ssi.spot_sale_id', '=', 'ss.id')
                     ->where('ss.user_id', $userId)
                     ->where('ss.status', 'approved')
+                    ->where('ss.is_gift', 0)
                     ->select('ssi.product_id', DB::raw('SUM(ssi.quantity) as qty'))
                     ->groupBy('ssi.product_id'),
                 'spot',
                 'spot.product_id', '=', 'p.id'
+            )
+            ->leftJoinSub(
+                DB::table('spot_sales as ss')
+                    ->join('spot_sale_items as ssi', 'ssi.spot_sale_id', '=', 'ss.id')
+                    ->where('ss.user_id', $userId)
+                    ->where('ss.status', 'approved')
+                    ->where('ss.is_gift', 1)
+                    ->select('ssi.product_id', DB::raw('SUM(ssi.quantity) as qty'))
+                    ->groupBy('ssi.product_id'),
+                'gift',
+                'gift.product_id', '=', 'p.id'
             )
             ->leftJoinSub(
                 DB::table('book_returns as br')
@@ -342,7 +372,7 @@ class RepresentativeInventoryController extends Controller
                 DB::raw('COALESCE(cs.specimen_stock, 0) as specimen_stock'),
                 DB::raw('COALESCE(cs.sale_stock, 0) as sale_stock'),
                 DB::raw('COALESCE(dist.qty, 0) as distributed_qty'),
-                DB::raw('COALESCE(asgn.qty, 0) as assigned_qty'),
+                DB::raw('(COALESCE(asgn.qty, 0) + COALESCE(gift.qty, 0)) as assigned_qty'),
                 DB::raw('COALESCE(spot.qty, 0) as spot_sold_qty'),
                 DB::raw('COALESCE(ret.qty, 0) as returned_qty')
             )

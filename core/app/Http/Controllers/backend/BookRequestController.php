@@ -397,7 +397,7 @@ class BookRequestController extends Controller
                 'quantity'          => array_sum($mergedItems),
                 'distribution_type' => $distType,
                 'note'              => 'Distribution for Request #' . $bookRequest->id . ($bookRequest->note ? ' - ' . $bookRequest->note : ''),
-                'status'            => 'delivered',
+                'status'            => 'pending',
             ]);
 
             foreach ($mergedItems as $productId => $qty) {
@@ -407,9 +407,6 @@ class BookRequestController extends Controller
                     'quantity'                => $qty,
                 ]);
             }
-
-            $distribution->load('items');
-            app(ProductDistributionController::class)->creditDistributionStock($distribution);
 
             if ($bookRequest->request_group_id) {
                 BookRequest::where('request_group_id', $bookRequest->request_group_id)->update([
@@ -439,7 +436,7 @@ class BookRequestController extends Controller
 
         return response()->json([
             'ok'              => true,
-            'msg'             => 'Books distributed & delivered successfully.',
+            'msg'             => 'Books approved & dispatched. Waiting for MR receipt confirmation.',
             'distribution_id' => $distribution->id,
         ]);
     }
