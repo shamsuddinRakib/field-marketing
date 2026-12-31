@@ -44,6 +44,8 @@ class NotificationResource extends JsonResource
         $raw = trim((string) ($this->action_url ?? ''));
 
         if ($raw !== '') {
+            $raw = \App\Services\NotificationService::normalizeActionUrl($raw) ?? $raw;
+
             if (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://')) {
                 return $raw;
             }

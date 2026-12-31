@@ -5,13 +5,14 @@ use App\Models\backend\Role;
 use App\Models\Traits\HasPermissions;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Laravel\Sanctum\HasApiTokens;
-use Illuminate\Database\Eloquent\SoftDeletes;
+// use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable, SoftDeletes, HasPermissions, HasApiTokens;
+    // use HasFactory, Notifiable, SoftDeletes, HasPermissions, HasApiTokens;
+    use HasFactory, Notifiable, HasPermissions, HasApiTokens;
 
     protected $table = 'users';
 

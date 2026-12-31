@@ -749,7 +749,7 @@ Route::middleware(['web', 'auth', 'perm', 'branchscope'])->group(function () {
    AI ASSISTANT — remaining integration steps when the controller is ready
    --------------------------------------------------------------------------
    DONE already:
-     - Chat UI view: resources/views/backend/modules/ai_chat/index.blade.php
+     - Chat UI view: resources/views/backend/modules/ai_chat/index.blade.phpma
      - Page route:   GET /ai-chat   (name: ai.chat) — see the group at top
      - Sidebar menu: resources/views/backend/include/sidebar.blade.php
                      ("AI Assistant" item — wrap it in @perm('ai.chat') when the
