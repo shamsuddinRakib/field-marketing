@@ -100,11 +100,21 @@
 
     .pos-cart-table thead th {
         vertical-align: middle !important;
-        padding: 8px 10px !important;
+        padding: 10px 10px !important;
         font-size: 13px !important;
         font-weight: 600 !important;
-        background-color: #f8fafc;
+        background-color: #f8fafc !important;
         border-bottom: 1px solid #e2e8f0;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+    }
+
+    .pos-p-name {
+        line-height: 1.45 !important;
+        padding-top: 2px;
+        white-space: normal !important;
+        word-break: break-word;
     }
 
     .pos-cart-table tbody tr {
@@ -166,9 +176,15 @@
     }
 
     .pos-qty-stepper input.pos-qty-input::-webkit-outer-spin-button,
-    .pos-qty-stepper input.pos-qty-input::-webkit-inner-spin-button {
+    .pos-qty-stepper input.pos-qty-input::-webkit-inner-spin-button,
+    #posDiscountInput::-webkit-outer-spin-button,
+    #posDiscountInput::-webkit-inner-spin-button {
         -webkit-appearance: none;
         margin: 0;
+    }
+
+    #posDiscountInput {
+        -moz-appearance: textfield;
     }
 
     .pos-btn-remove {
@@ -181,6 +197,18 @@
         border-radius: 6px;
         font-size: 13px;
         line-height: 1;
+    }
+
+    .pos-picker-card .text-center iconify-icon,
+    .pos-picker-card .text-center svg,
+    #posEmptyCartRow iconify-icon,
+    #posEmptyCartRow svg {
+        display: block !important;
+        width: fit-content !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        font-size: 2.25rem !important;
+        line-height: 1 !important;
     }
 </style>
 
@@ -319,8 +347,8 @@
                                             <div class="d-flex align-items-center gap-2">
                                                 <img src="{{ $thumbImg }}" class="pos-cart-thumb" alt="Book"
                                                     onerror="this.src='{{ $defaultBookImg }}';">
-                                                <div class="overflow-hidden">
-                                                    <div class="fw-semibold text-neutral-800 text-sm lh-sm text-truncate"
+                                                <div style="min-width: 0; flex: 1;">
+                                                    <div class="fw-semibold text-neutral-800 text-sm pos-p-name"
                                                         title="{{ $pName }}">{{ $pName }}</div>
                                                     @if ($metaStr)
                                                         <span
@@ -374,24 +402,28 @@
                     </div>
                     <div class="text-end">
                         @if ($showPrice)
-                            <div class="d-flex flex-column align-items-end gap-1">
-                                <div class="text-sm">
-                                    <span class="text-muted me-2">Subtotal:</span>
-                                    <span class="fw-semibold text-neutral-800 text-nowrap">৳&nbsp;<span
+                            <div class="d-flex flex-column gap-2" style="width: 240px;">
+                                <div class="d-flex align-items-center justify-content-between text-sm">
+                                    <span class="text-muted text-start" style="width: 110px;">Subtotal:</span>
+                                    <span class="fw-semibold text-neutral-800 text-nowrap text-end flex-shrink-0"
+                                        style="width: 120px; padding-right: 10px;">৳&nbsp;<span
                                             id="posSubtotalText">0.00</span></span>
                                     <input type="hidden" name="subtotal" id="posSubtotalInput" value="0.00">
                                 </div>
-                                <div class="d-flex align-items-center justify-content-end text-sm">
-                                    <label for="posDiscountInput" class="text-muted me-2 mb-0">Discount (৳):</label>
+                                <div class="d-flex align-items-center justify-content-between text-sm">
+                                    <label for="posDiscountInput" class="text-muted text-start mb-0"
+                                        style="width: 110px;">Discount (৳):</label>
                                     <input type="number" step="0.01" min="0" name="discount"
                                         id="posDiscountInput"
-                                        class="form-control form-control-sm text-end fw-semibold py-1 px-8 radius-6"
-                                        style="width: 110px; height: 28px;" placeholder="0.00"
+                                        class="form-control form-control-sm text-end fw-semibold py-1 radius-6 flex-shrink-0"
+                                        style="width: 120px; height: 30px; padding-right: 10px;" placeholder="0.00"
                                         value="{{ isset($spotSale) && $spotSale->discount !== null ? number_format((float) $spotSale->discount, 2, '.', '') : '0.00' }}">
                                 </div>
-                                <div class="border-top pt-1 mt-1">
-                                    <span class="text-xs text-muted me-1 fw-bold">Grand Total:</span>
-                                    <span class="fw-bold text-primary-600 fs-6 text-nowrap">৳&nbsp;<span
+                                <div class="d-flex align-items-center justify-content-between border-top pt-2 mt-1">
+                                    <span class="text-xs text-muted text-start fw-bold" style="width: 110px;">Grand
+                                        Total:</span>
+                                    <span class="fw-bold text-primary-600 fs-6 text-nowrap text-end flex-shrink-0"
+                                        style="width: 120px; padding-right: 10px;">৳&nbsp;<span
                                             id="posGrandTotalText">0.00</span></span>
                                     <input type="hidden" name="total" id="posGrandTotalInput" value="0.00">
                                 </div>
@@ -476,7 +508,7 @@
                 }
 
                 $subcatSelect.empty().append(new Option('Select Subcategory', '', !selectedId, !
-                selectedId));
+                    selectedId));
 
                 if (selectedId && selectedText) {
                     $subcatSelect.append(new Option(selectedText, selectedId, true, true));
@@ -648,10 +680,10 @@
                     html += `
                         <div class="pos-product-item ${inCart ? 'in-cart' : ''}"
                              data-id="${pId}" data-name="${escapeHtml(pName)}" data-meta="${escapeHtml(metaBadge)}" data-image="${escapeHtml(pImg)}" data-price="${pPrice}" data-stock="${pStock !== null ? pStock : ''}">
-                            <div class="d-flex align-items-center gap-2 pe-2 flex-grow-1 overflow-hidden">
+                            <div class="d-flex align-items-center gap-2 pe-2 flex-grow-1" style="min-width: 0;">
                                 <img src="${escapeHtml(pImg)}" class="pos-product-thumb" alt="Book" onerror="this.src='${defaultBookImg}';">
-                                <div class="overflow-hidden">
-                                    <div class="fw-semibold text-neutral-800 text-sm pos-p-name text-truncate" title="${escapeHtml(pName)}">${escapeHtml(pName)}</div>
+                                <div style="min-width: 0; flex: 1;">
+                                    <div class="fw-semibold text-neutral-800 text-sm pos-p-name" title="${escapeHtml(pName)}">${escapeHtml(pName)}</div>
                                     <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
                                         ${metaBadge ? `<span class="badge bg-light text-secondary text-xs radius-4">${escapeHtml(metaBadge)}</span>` : ''}
                                         ${priceBadge}
@@ -754,8 +786,8 @@
                                 <input type="hidden" name="items[${nextItemIndex}][product_id]" value="${pId}">
                                 <div class="d-flex align-items-center gap-2">
                                     <img src="${escapeHtml(pImg)}" class="pos-cart-thumb" alt="Book" onerror="this.src='${defaultBookImg}';">
-                                    <div class="overflow-hidden">
-                                        <div class="fw-semibold text-neutral-800 text-sm lh-sm text-truncate" title="${escapeHtml(pName)}">${escapeHtml(pName)}</div>
+                                    <div style="min-width: 0; flex: 1;">
+                                        <div class="fw-semibold text-neutral-800 text-sm pos-p-name" title="${escapeHtml(pName)}">${escapeHtml(pName)}</div>
                                         ${pMeta ? `<span class="badge bg-light text-secondary text-xs mt-1 radius-4">${escapeHtml(pMeta)}</span>` : ''}
                                     </div>
                                 </div>
@@ -813,21 +845,21 @@
 
             // Manual Qty Input Change
             $cartBody.off('input change', '.pos-qty-input').on('input change', '.pos-qty-input',
-        function() {
-                const $row = $(this).closest('.pos-cart-row');
-                const maxStock = $row.attr('data-max-stock') ? parseInt($row.attr('data-max-stock'),
-                    10) : null;
-                let val = parseInt($(this).val() || 1, 10);
-                if (val < 1) val = 1;
-                if (maxStock !== null && val > maxStock) {
-                    val = maxStock;
-                }
-                $(this).val(val);
+                function() {
+                    const $row = $(this).closest('.pos-cart-row');
+                    const maxStock = $row.attr('data-max-stock') ? parseInt($row.attr('data-max-stock'),
+                        10) : null;
+                    let val = parseInt($(this).val() || 1, 10);
+                    if (val < 1) val = 1;
+                    if (maxStock !== null && val > maxStock) {
+                        val = maxStock;
+                    }
+                    $(this).val(val);
 
-                const pId = $row.attr('data-product-id');
-                syncProductCatalogItem(pId);
-                updateCartSummary();
-            });
+                    const pId = $row.attr('data-product-id');
+                    syncProductCatalogItem(pId);
+                    updateCartSummary();
+                });
 
             // Remove item from Cart
             $cartBody.off('click', '.pos-btn-remove').on('click', '.pos-btn-remove', function() {

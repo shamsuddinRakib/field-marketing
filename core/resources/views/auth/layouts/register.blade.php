@@ -12,14 +12,14 @@
         <div class="max-w-464-px mx-auto w-100">
 
             <div class="text-center">
-                <a href="javascript:void(0)" class="mb-40 max-w-290-px d-flex justify-content-center mx-auto">
+                {{-- <a href="javascript:void(0)" class="mb-40 max-w-290-px d-flex justify-content-center mx-auto">
                     @php
                             $logoUrl = optional($companySetting)->logo
                                 ? image($companySetting->logo)
                                 : asset('theme/admin/assets/images/logo1.png');
                         @endphp
                     <img src="{{ $logoUrl }}" alt="Logo" style="width:168px;height:auto;">
-                </a>
+                </a> --}}
                 <h4 class="mb-12">Create your account</h4>
                 <p class="mb-32 text-secondary-light text-lg">Fill the fields below to continue</p>
             </div>

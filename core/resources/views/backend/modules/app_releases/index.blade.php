@@ -150,15 +150,15 @@
                         </div>
 
                         <div class="col-md-4 d-flex flex-column justify-content-end gap-2">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="arIsActive" checked>
-                                <label class="form-check-label fw-medium" for="arIsActive">
+                            <div class="form-check style-check d-flex align-items-center gap-2">
+                                <input class="form-check-input m-0" type="checkbox" id="arIsActive" checked>
+                                <label class="form-check-label fw-medium mb-0 cursor-pointer" for="arIsActive">
                                     Set as Active / Latest Version
                                 </label>
                             </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="arNotifyMrs" checked>
-                                <label class="form-check-label fw-medium" for="arNotifyMrs">
+                            <div class="form-check style-check d-flex align-items-center gap-2">
+                                <input class="form-check-input m-0" type="checkbox" id="arNotifyMrs" checked>
+                                <label class="form-check-label fw-medium mb-0 cursor-pointer" for="arNotifyMrs">
                                     Send Update Notification to All MRs
                                 </label>
                             </div>

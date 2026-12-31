@@ -113,7 +113,7 @@
                         </select>
                     </div>
 
-                    <div class="col-xl-2 col-lg-3 col-md-6">
+                    <div class="col-xl-3 col-lg-4 col-md-6">
                         <label for="lbSortDir" class="form-label fw-medium mb-1">Order</label>
                         <select id="lbSortDir" name="sort_dir" class="form-select">
                             <option value="desc" selected>High to Low</option>
@@ -121,21 +121,22 @@
                         </select>
                     </div>
 
-                    <div class="col-xl-5 col-lg-6 col-md-12">
+                    <div class="col-xl-auto col-lg-6 col-md-12">
                         <label class="form-label fw-medium mb-1 d-block">Categories (Grouped)</label>
-                        <div class="d-flex flex-wrap gap-3 pt-1">
+                        <div class="d-inline-flex flex-wrap align-items-center gap-4 px-14 border radius-8 bg-neutral-50"
+                            style="min-height: 40px;">
                             @foreach (['school_college' => 'School + College', 'coaching_batch' => 'Coaching + Batch'] as $val => $lbl)
-                                <div class="form-check form-check-inline m-0">
-                                    <input class="form-check-input lb-cat-check" type="checkbox" name="categories[]"
+                                <div class="form-check style-check d-flex align-items-center gap-2 m-0">
+                                    <input class="form-check-input lb-cat-check m-0" type="checkbox" name="categories[]"
                                         id="lb_cat_{{ $val }}" value="{{ $val }}" checked>
-                                    <label class="form-check-label text-sm fw-medium"
+                                    <label class="form-check-label text-sm fw-medium mb-0 cursor-pointer"
                                         for="lb_cat_{{ $val }}">{{ $lbl }}</label>
                                 </div>
                             @endforeach
                         </div>
                     </div>
 
-                    <div class="col-xl-auto col-md-12 d-flex gap-2">
+                    <div class="col-xl-auto col-md-12 d-flex align-items-center gap-2">
                         <button type="submit" id="btnApplyLb"
                             class="btn btn-primary px-16 py-9 d-inline-flex align-items-center gap-1">
                             <iconify-icon icon="solar:filter-outline" class="text-lg"></iconify-icon>
@@ -293,7 +294,9 @@
         (function() {
             window.S2 && window.S2.auto && window.S2.auto();
             if ($.fn.select2) {
-                $('#lbPeriod').select2({ width: '100%' });
+                $('#lbPeriod').select2({ width: '100%', minimumResultsForSearch: Infinity });
+                $('#lbSortBy').select2({ width: '100%', minimumResultsForSearch: Infinity });
+                $('#lbSortDir').select2({ width: '100%', minimumResultsForSearch: Infinity });
             }
 
             const $form = $('#mrLbForm');
@@ -320,9 +323,9 @@
             $sortBy.on('change', function() {
                 const metric = $(this).val();
                 if (metric === 'cpv' || metric === 'cptv') {
-                    $sortDir.val('asc');
+                    $sortDir.val('asc').trigger('change.select2');
                 } else {
-                    $sortDir.val('desc');
+                    $sortDir.val('desc').trigger('change.select2');
                 }
             });
 
@@ -430,8 +433,8 @@
                 $('#lbUserFilter').val(null).trigger('change');
                 $('#lbSearchInput').val('');
                 $('.lb-cat-check').prop('checked', true);
-                $sortBy.val('visits');
-                $sortDir.val('desc');
+                $sortBy.val('visits').trigger('change.select2');
+                $sortDir.val('desc').trigger('change.select2');
                 loadLeaderboard();
             });
 
