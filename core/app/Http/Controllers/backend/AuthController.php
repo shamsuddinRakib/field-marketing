@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\Hash;
 class AuthController extends Controller
 {
 
-    // --- Web (session) ---
     public function showLogin()
     {
         return view('auth.layouts.login');
@@ -65,7 +64,7 @@ class AuthController extends Controller
         $user->status    = 1;
         $user->save();
 
-        // রেজিস্ট্রেশন শেষে auto-login (চাইলে বন্ধ রাখতে পারেন)
+        // রেজিস্ট্রেশন শেষে auto-login
         Auth::login($user);
         $req->session()->regenerate();
 
@@ -77,12 +76,12 @@ class AuthController extends Controller
 
     public function login(Request $req)
     {
-        // 🔐 Already logged in? redirect
+        // Already logged in? redirect
         if (Auth::check()) {
             return redirect()->route('backend.dashboard');
         }
 
-        // ✅ Validation
+        // Validation
         $data = $req->validate([
             'identifier' => 'required|string',
             'password'   => 'required|string',
@@ -93,7 +92,7 @@ class AuthController extends Controller
         $pwd      = $data['password'];
         $remember = (bool) ($data['remember'] ?? false);
 
-        // 🔍 Detect login type
+        // Detect login type
         if (filter_var($id, FILTER_VALIDATE_EMAIL)) {
             $creds = ['email' => $id, 'password' => $pwd, 'status' => 1];
         } elseif (preg_match('/^\+?\d[\d\s\-()]{4,}$/', $id)) {
@@ -102,32 +101,30 @@ class AuthController extends Controller
             $creds = ['username' => $id, 'password' => $pwd, 'status' => 1];
         }
 
-        // 🔐 Login attempt
+        // Login attempt
         if (! Auth::attempt($creds, $remember)) {
             return back()
                 ->withErrors(['identifier' => 'Invalid credentials'])
                 ->withInput();
         }
 
-        // 🔐 Regenerate session (security)
+        // Regenerate session (security)
         $req->session()->regenerate();
 
         $user = Auth::user();
 
-        // ---------------------------------
         // Branch & Warehouse Context Setup
-        // ---------------------------------
 
-        // 🟢 Super Admin → access all branches
+        // Super Admin → access all branches
         if ($user->isSuper()) {
             BranchScope::setAll();
             return redirect()->intended(route('backend.dashboard'));
         }
 
-        // 🏢 Set Branch Scope
+        // Set Branch Scope
         BranchScope::setBranch((int) $user->branch_id);
 
-        // 📦 Default Warehouse
+        // Default Warehouse
         // $warehouseId = Warehouse::where('branch_id', $user->branch_id)
         //     ->where('is_default', 1)
         //     ->value('id') ?? Warehouse::where('branch_id', $user->branch_id)->value('id');
@@ -148,7 +145,7 @@ class AuthController extends Controller
         //         ]);
         // }
 
-        // 📦 Set Warehouse Scope
+        // Set Warehouse Scope
         // WarehouseScope::set((int) $warehouseId);
 
         return redirect()->intended(route('backend.dashboard'));

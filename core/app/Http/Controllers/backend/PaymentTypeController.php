@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers\backend;
 
 use App\Http\Controllers\Controller;
@@ -70,7 +71,7 @@ class PaymentTypeController extends Controller
 
             $icon = '<div  style="width:70px"><img src="' . image($b->image) . '" alt="img"></div>';
 
-          
+
             $data[] = [
                 $b->id,
                 $nameCol,
@@ -91,7 +92,7 @@ class PaymentTypeController extends Controller
 
     public function createModal()
     {
-       
+
         return view('backend.modules.payment_types.create_modal'); // partial only
     }
 
@@ -122,12 +123,12 @@ class PaymentTypeController extends Controller
     public function editModal(PaymentType $paymentType)
     {
 
-      
+
         return view('backend.modules.payment_types.edit_modal', compact('paymentType'));
     }
 
-    
-   
+
+
     public function update(Request $req, PaymentType $paymentType)
     {
         $data = $req->validate([
@@ -175,18 +176,18 @@ class PaymentTypeController extends Controller
         if (isset($iconPath) && file_exists($iconPath)) {
             unlink($iconPath);
         }
-      
+
 
         return response()->json(['ok' => true, 'msg' => 'PaymentType deleted']);
     }
 
     // public function select2(Request $r)
     // {
-        
+
     //     $q = trim($r->input('q', ''));
     //     $type = $r->type;
     //     $base = PaymentType::query()->where('PaymentType_type_id',$type)->where('is_active', 1);
-      
+
 
     //     if ($q !== '') {
     //         $base->where(function($x) use ($q){
@@ -208,27 +209,26 @@ class PaymentTypeController extends Controller
     // }
 
     public function select2(Request $r)
-{
-    $q = trim($r->input('q', ''));
+    {
+        $q = trim($r->input('q', ''));
 
-    $base = PaymentType::query()
-        ->where('is_active', 1);
+        $base = PaymentType::query()
+            ->where('is_active', 1);
 
-    if ($q !== '') {
-        $base->where('name', 'like', "%{$q}%");
+        if ($q !== '') {
+            $base->where('name', 'like', "%{$q}%");
+        }
+
+        $items = $base
+            ->orderBy('name')
+            ->limit(20)
+            ->get(['id', 'name']);
+
+        return response()->json([
+            'results' => $items->map(fn($t) => [
+                'id'   => $t->id,
+                'text' => $t->name,
+            ]),
+        ]);
     }
-
-    $items = $base
-        ->orderBy('name')
-        ->limit(20)
-        ->get(['id', 'name']);
-
-    return response()->json([
-        'results' => $items->map(fn ($t) => [
-            'id'   => $t->id,
-            'text' => $t->name,
-        ]),
-    ]);
-}
-
 }

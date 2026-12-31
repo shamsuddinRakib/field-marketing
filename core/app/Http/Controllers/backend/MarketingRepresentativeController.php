@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\backend;
 
 use App\Http\Controllers\Controller;
+use App\Models\backend\CurrentFund;
 use App\Models\backend\MarketingRepresentative;
 use App\Models\backend\MarketingRepresentativeTerritory;
 use App\Models\backend\District;
+use App\Models\backend\MrDesignation;
+use App\Models\backend\ProductDistribution;
 use App\Models\backend\Role;
+use App\Models\backend\SpotSale;
 use App\Models\backend\Upazila;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -44,7 +48,7 @@ class MarketingRepresentativeController extends Controller
         $orderDirection = strtolower($request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
         $search = trim($request->input('search.value', ''));
 
-        $designationTable = (new \App\Models\backend\MrDesignation())->getTable();
+        $designationTable = (new MrDesignation())->getTable();
 
         $query = MarketingRepresentative::query()
             ->leftJoin('users as us', 'us.id', '=', 'marketing_representatives.user_id')
@@ -52,7 +56,7 @@ class MarketingRepresentativeController extends Controller
             ->leftJoin('upazilas as u', 'u.id', '=', 'marketing_representatives.upazila_id')
             ->leftJoin("{$designationTable} as des", 'des.id', '=', 'marketing_representatives.mr_designation_id')
             ->leftJoinSub(
-                \App\Models\backend\CurrentFund::query()
+                CurrentFund::query()
                     ->select('user_id')
                     ->selectRaw('SUM(balance) as current_fund')
                     ->groupBy('user_id'),
@@ -62,7 +66,7 @@ class MarketingRepresentativeController extends Controller
                 'marketing_representatives.user_id'
             )
             ->leftJoinSub(
-                \App\Models\backend\ProductDistribution::query()
+                ProductDistribution::query()
                     ->select('user_id')
                     ->selectRaw('SUM(quantity) as total_product')
                     ->where('status', 'delivered')
@@ -73,7 +77,7 @@ class MarketingRepresentativeController extends Controller
                 'marketing_representatives.user_id'
             )
             ->leftJoinSub(
-                \App\Models\backend\SpotSale::query()
+                SpotSale::query()
                     ->select('user_id')
                     ->selectRaw('COUNT(id) as total_spot_sales_count')
                     ->selectRaw('SUM(total) as total_spot_sales_amount')
@@ -92,7 +96,7 @@ class MarketingRepresentativeController extends Controller
                 'des.designation_name',
                 'b.name as branch_name',
                 'u.upazila_name',
-                \Illuminate\Support\Facades\DB::raw('COALESCE(cf.current_fund, 0) as current_fund'),
+                DB::raw('COALESCE(cf.current_fund, 0) as current_fund'),
                 DB::raw('COALESCE(pd.total_product, 0) as total_product'),
                 DB::raw('COALESCE(ss.total_spot_sales_count, 0) as total_spot_sales_count'),
                 DB::raw('COALESCE(ss.total_spot_sales_amount, 0) as total_spot_sales_amount')
@@ -429,21 +433,21 @@ class MarketingRepresentativeController extends Controller
         $userId = $representative->user_id;
 
         // Current Fund
-        $currentFund = \App\Models\backend\CurrentFund::where('user_id', $userId)
+        $currentFund = CurrentFund::where('user_id', $userId)
             ->sum('balance');
 
         // Total Delivered Product Quantity
-        $totalProduct = \App\Models\backend\ProductDistribution::where('user_id', $userId)
+        $totalProduct = ProductDistribution::where('user_id', $userId)
             ->where('status', 'delivered')
             ->sum('quantity');
 
         // Approved Spot Sales Count
-        $totalSpotSalesCount = \App\Models\backend\SpotSale::where('user_id', $userId)
+        $totalSpotSalesCount = SpotSale::where('user_id', $userId)
             ->where('status', 'approved')
             ->count();
 
         // Approved Spot Sales Amount
-        $totalSpotSalesAmount = \App\Models\backend\SpotSale::where('user_id', $userId)
+        $totalSpotSalesAmount = SpotSale::where('user_id', $userId)
             ->where('status', 'approved')
             ->sum('total');
 

@@ -71,7 +71,7 @@ class RepresentativeInventoryController extends Controller
             ->leftJoin('mr_designations as des', 'des.id', '=', 'mr.mr_designation_id')
             ->leftJoin('branches as b', 'b.id', '=', 'mr.branch_id')
             ->leftJoin('upazilas as upz', 'upz.id', '=', 'mr.upazila_id')
-            // 1. Total Distributed (Delivered only)
+            // Total Distributed (Delivered only)
             ->leftJoinSub(
                 DB::table('product_distributions as pd')
                     ->join('product_distribution_items as pdi', 'pdi.product_distribution_id', '=', 'pd.id')
@@ -81,7 +81,7 @@ class RepresentativeInventoryController extends Controller
                 'dist_sum',
                 'dist_sum.user_id', '=', 'mr.user_id'
             )
-            // 2. Total Specimen Assigned (Approved only)
+            // Total Specimen Assigned (Approved only)
             ->leftJoinSub(
                 DB::table('assign_specimens as aspec')
                     ->join('assign_specimen_items as asi', 'asi.assign_specimen_id', '=', 'aspec.id')
@@ -91,7 +91,7 @@ class RepresentativeInventoryController extends Controller
                 'assign_sum',
                 'assign_sum.user_id', '=', 'mr.user_id'
             )
-            // 3. Total Spot Sold (Approved paid sales only, excluding student gifts)
+            // Total Spot Sold (Approved paid sales only, excluding student gifts)
             ->leftJoinSub(
                 DB::table('spot_sales as ss')
                     ->join('spot_sale_items as ssi', 'ssi.spot_sale_id', '=', 'ss.id')
@@ -102,7 +102,7 @@ class RepresentativeInventoryController extends Controller
                 'spot_sum',
                 'spot_sum.user_id', '=', 'mr.user_id'
             )
-            // 3b. Total Student Gifts (Approved gifts from specimen stock)
+            // Total Student Gifts (Approved gifts from specimen stock)
             ->leftJoinSub(
                 DB::table('spot_sales as ss')
                     ->join('spot_sale_items as ssi', 'ssi.spot_sale_id', '=', 'ss.id')
@@ -113,7 +113,7 @@ class RepresentativeInventoryController extends Controller
                 'gift_sum',
                 'gift_sum.user_id', '=', 'mr.user_id'
             )
-            // 4. Total Returned (Received/Partial only)
+            // Total Returned (Received/Partial only)
             ->leftJoinSub(
                 DB::table('book_returns as br')
                     ->whereIn('br.status', ['received', 'partial'])
@@ -122,7 +122,7 @@ class RepresentativeInventoryController extends Controller
                 'return_sum',
                 'return_sum.marketing_representative_id', '=', 'mr.id'
             )
-            // 5. Current Stock Total In Hand
+            // Current Stock Total In Hand
             ->leftJoinSub(
                 DB::table('current_stocks as cs')
                     ->select(

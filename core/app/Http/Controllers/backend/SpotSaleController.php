@@ -101,10 +101,10 @@ class SpotSaleController extends Controller
             //          data-id="' . $b->id . '"
             //          style="border: none; cursor: pointer;">Pending</button>';
 
-            // ---------------- ACTION BUTTONS ----------------
+            // ACTION BUTTONS
             $actions = '<div class="d-inline-flex align-items-center gap-1">';
 
-            // 👁 View details (always available, like expense print)
+            // View details (always available, like expense print)
             $actions .= '
             <a href="#"
                class="w-32-px h-32-px rounded-circle d-inline-flex align-items-center justify-content-center
@@ -641,7 +641,7 @@ class SpotSaleController extends Controller
             throw new \Exception('No items found in this spot sale to approve.');
         }
 
-        // 1. Verify and deduct MR CurrentStock and record StockLedger OUT
+        // Verify and deduct MR CurrentStock and record StockLedger OUT
         foreach ($spotSale->items as $item) {
             $stock = CurrentStock::where('user_id', $spotSale->user_id)
                 ->where('product_id', $item->product_id)

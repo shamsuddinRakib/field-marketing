@@ -592,9 +592,7 @@ class BookReturnController extends Controller
         }
     }
 
-    /**
-     * Deduct returned books from Marketing Representative's CurrentStock and record StockLedger.
-     */
+    
     protected function adjustStockForReturn(BookReturn $bookReturn, int $alreadyDeducted, int $targetDeduction): void
     {
         $netToDeduct = $targetDeduction - $alreadyDeducted;
@@ -641,9 +639,7 @@ class BookReturnController extends Controller
         ]);
     }
 
-    /**
-     * Restore books back to Marketing Representative's CurrentStock and record compensating StockLedger.
-     */
+    
     protected function restoreStock(int $representativeId, int $productId, int $quantity, int $refId, string $note, string $returnType = 'specimen'): void
     {
         if ($quantity <= 0) {

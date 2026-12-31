@@ -17,9 +17,7 @@ use Illuminate\Support\Facades\Schema;
 
 class SaleAmountReportController extends Controller
 {
-    /**
-     * Display the Sale Amount Report index page.
-     */
+    
     public function index()
     {
         // Fetch all active Marketing Representatives for the filter dropdown
@@ -33,22 +31,21 @@ class SaleAmountReportController extends Controller
         return view('backend.modules.reports.sale_amounts.index', compact('mrs'));
     }
 
-    /**
-     * AJAX DataTable data provider for Sale Amount Report.
-     */
+ 
     public function listAjax(Request $request)
     {
         $filters = $this->resolveReportFilters($request);
 
-        // 1. Subquery: sum of quantities for each spot_sale
+        // Subquery: sum of quantities for each spot_sale
         $itemSums = DB::table('spot_sale_items')
             ->select('spot_sale_id', DB::raw('SUM(quantity) as total_qty'))
             ->groupBy('spot_sale_id');
 
-        // 2. Base Spot Sale Query
+        // Base Spot Sale Query
         $saleQuery = DB::table('spot_sales as ss')
             ->leftJoin('spot_sale_customers as ssc', 'ssc.id', '=', 'ss.customer_id')
             ->leftJoinSub($itemSums, 'ssi_sum', 'ssi_sum.spot_sale_id', '=', 'ss.id')
+            ->where('ss.is_gift', 0)
             ->where('ss.status', 'approved');
 
         if (!empty($filters['start_at']) && !empty($filters['end_at'])) {
@@ -181,7 +178,7 @@ class SaleAmountReportController extends Controller
                 'total_spot_sale'          => $totalSale,
                 'sale_amt_transfer'        => $transferred,
                 'current_spot_sale_amount' => $currentAmount,
-                'expense_fund_balance'     => (float) $r->current_spot_sale_amount, // pure company expense fund in current_funds
+                'expense_fund_balance'     => (float) $r->current_spot_sale_amount, 
                 'teacher_sales_amt'        => (float) $r->teacher_sales_amt,
                 'library_sales_amt'        => (float) $r->library_sales_amt,
                 'student_sales_amt'        => (float) $r->student_sales_amt,
@@ -197,9 +194,7 @@ class SaleAmountReportController extends Controller
         ]);
     }
 
-    /**
-     * Show drill-down details modal for a single representative.
-     */
+  
     public function detailsModal(Request $request, int $user)
     {
         $filters = $this->resolveReportFilters($request);
@@ -220,7 +215,7 @@ class SaleAmountReportController extends Controller
             ->orderByDesc('id')
             ->first();
 
-        // 1. Fetch individual Spot Sales of this MR within the period
+        // Fetch individual Spot Sales of this MR within the period
         $salesQuery = SpotSale::with([
             'items.product:id,name,price',
             'customer.institution:id,institution_name',
@@ -231,6 +226,7 @@ class SaleAmountReportController extends Controller
             'student.institution:id,institution_name',
         ])
             ->where('user_id', $userId)
+            ->where('is_gift', 0)
             ->where('status', 'approved');
 
         if (!empty($filters['start_at']) && !empty($filters['end_at'])) {
@@ -256,11 +252,12 @@ class SaleAmountReportController extends Controller
 
         $sales = $salesQuery->latest('id')->get();
 
-        // 2. Product-wise sales breakdown
+        // Product-wise sales breakdown
         $productQuery = DB::table('spot_sale_items as ssi')
             ->join('spot_sales as ss', 'ss.id', '=', 'ssi.spot_sale_id')
             ->join('products as p', 'p.id', '=', 'ssi.product_id')
             ->where('ss.user_id', $userId)
+            ->where('ss.is_gift', 0)
             ->where('ss.status', 'approved');
 
         if (!empty($filters['start_at']) && !empty($filters['end_at'])) {
@@ -278,7 +275,7 @@ class SaleAmountReportController extends Controller
             ->orderByDesc('total_amount')
             ->get();
 
-        // 3. Customer-wise totals
+        // Customer-wise totals
         $teacherSales = $sales->filter(fn($s) => $s->customerType() === 'teacher');
         $librarySales = $sales->filter(fn($s) => $s->customerType() === 'library');
         $studentSales = $sales->filter(fn($s) => $s->customerType() === 'student');
@@ -322,9 +319,7 @@ class SaleAmountReportController extends Controller
         ]);
     }
 
-    /**
-     * Resolve and validate all filter inputs (From Date and To Date support).
-     */
+    
     public function resolveReportFilters(Request $request): array
     {
         $fromInput = trim((string) ($request->input('from_date') ?? $request->input('from') ?? $request->input('start_date') ?? ''));

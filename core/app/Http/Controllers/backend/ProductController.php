@@ -4,6 +4,7 @@ namespace App\Http\Controllers\backend;
 
 use App\Http\Controllers\Controller;
 use App\Models\backend\Category;
+use App\Models\backend\MarketingRepresentative;
 use App\Models\backend\Product;
 use App\Models\backend\ProductSpecification;
 use App\Models\backend\Subcategory;
@@ -699,15 +700,15 @@ class ProductController extends Controller
         $colors = Product::where('parent_id', $product->id)
             ->with('color')
             ->get()
-            ->unique('color_id'); // filter duplicates in PHP
+            ->unique('color_id'); 
         $sizes = Product::where('parent_id', $product->id)
             ->with('size')
             ->get()
-            ->unique('size_id'); // filter duplicates in PHP
+            ->unique('size_id'); 
         $papers = Product::where('parent_id', $product->id)
             ->with('paper_quality')
             ->get()
-            ->unique('paper_id'); // filter duplicates in PHP
+            ->unique('paper_id'); 
 
         $products = Product::with('specifications')->where('parent_id', $product->id)->get();
 
@@ -1271,7 +1272,7 @@ class ProductController extends Controller
                 ]);
             }
 
-            $resolvedUserId = \App\Models\backend\MarketingRepresentative::where('id', $userId)->value('user_id') ?? $userId;
+            $resolvedUserId = MarketingRepresentative::where('id', $userId)->value('user_id') ?? $userId;
             $stockCol = $copyType === 'sale' ? 'sale_stock' : 'specimen_stock';
 
             $base->join('current_stocks', function ($join) use ($resolvedUserId) {
@@ -1283,7 +1284,7 @@ class ProductController extends Controller
                 ->orderByDesc("current_stocks.{$stockCol}")
                 ->orderBy('products.name');
         } elseif ($showStock && $userId) {
-            $resolvedUserId = \App\Models\backend\MarketingRepresentative::where('id', $userId)->value('user_id') ?? $userId;
+            $resolvedUserId = MarketingRepresentative::where('id', $userId)->value('user_id') ?? $userId;
             $stockType = $r->input('stock_type');
             $stockCol = match ($stockType) {
                 'specimen' => 'specimen_stock',
@@ -1436,16 +1437,13 @@ class ProductController extends Controller
     //     return response()->json(['data' => $variants]);
     // }
 
-    /**
-     * AJAX: Variants under a parent (now returns system_qty per variant)
-     * Route: GET /products/{product}/variants?warehouse_id=...&branch_id=...
-     */
+    
     public function variants(Request $request, Product $product)
     {
         $warehouseId = $request->query('warehouse_id') ?? null;
         $branchId    = $request->query('branch_id') ?? 0; // default 0 if not provided
 
-        // 1) Try real children
+        // Try real children
         $variants = Product::query()
             ->where('parent_id', $product->id)
             ->orWhere('id', $product->id) // include parent itself if it has no children
@@ -1455,7 +1453,7 @@ class ProductController extends Controller
             ->orderBy('id', 'asc')
             ->get();
 
-        // 2) If no children AND the product itself is a sellable single → treat itself as variant
+        // If no children AND the product itself is a sellable single → treat itself as variant
         if ($variants->isEmpty() && $product->is_active && $product->is_sellable) {
             $variants = collect([$product->only(['id', 'name', 'sku', 'thumbnail_image', 'cost_price'])]);
             // normalize key names
@@ -1470,7 +1468,7 @@ class ProductController extends Controller
             });
         }
 
-        // 3) Map and attach system_qty for each variant (if warehouseId provided)
+        // Map and attach system_qty for each variant (if warehouseId provided)
         $results = $variants->map(function ($p) use ($warehouseId, $branchId) {
             $systemQty = 0.0;
             if ($warehouseId) {

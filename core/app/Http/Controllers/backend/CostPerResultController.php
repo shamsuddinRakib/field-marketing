@@ -48,7 +48,7 @@ class CostPerResultController extends Controller
 
         $filterUserId = !empty($data['user_id']) ? (int) $data['user_id'] : null;
 
-        // 1. Visit counts from AssignSpecimen grouped by MR (user_id)
+        // Visit counts from AssignSpecimen grouped by MR (user_id)
         $visitRows = AssignSpecimen::query()
             ->select([
                 'user_id',
@@ -94,7 +94,7 @@ class CostPerResultController extends Controller
             ->groupBy('q.user_id')
             ->pluck('unique_institution_visits', 'user_id');
 
-        // 2. Posted expenses from Expense grouped by MR (user_id)
+        // Posted expenses from Expense grouped by MR (user_id)
         $expenseRows = Expense::query()
             ->select([
                 'user_id',

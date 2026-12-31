@@ -35,7 +35,7 @@ class DepartmentController extends Controller
 
         $filtered = (clone $base)->count();
 
-        // ❗Serial হবে ID ascending অনুযায়ী
+        // Serial হবে ID ascending অনুযায়ী
         $orderCol = $columns[$orderIdx] ?? 'id';
 
         // Main query

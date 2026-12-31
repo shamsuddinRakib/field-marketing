@@ -57,9 +57,7 @@ class MrLocationController extends Controller
         ));
     }
 
-    /**
-     * Update global MR location tracking distance (in meters) stored in website_settings.
-     */
+    
     public function updateDistance(Request $request)
     {
         $data = $request->validate([

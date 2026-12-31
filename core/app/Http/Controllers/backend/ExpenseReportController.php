@@ -14,9 +14,7 @@ use Illuminate\Support\Facades\Schema;
 
 class ExpenseReportController extends Controller
 {
-    /**
-     * Display the Expense & Fund Report index page.
-     */
+    
     public function index()
     {
         $mrs = DB::table('marketing_representatives as mr')
@@ -33,14 +31,12 @@ class ExpenseReportController extends Controller
         return view('backend.modules.reports.expenses.index', compact('mrs', 'categories'));
     }
 
-    /**
-     * AJAX DataTable/summary data provider for Expense & Fund Report.
-     */
+    
     public function listAjax(Request $request)
     {
         $filters = $this->resolveReportFilters($request);
 
-        // 1. Expense aggregation per MR user_id
+        // Expense aggregation per MR user_id
         $expQuery = DB::table('expenses as e')
             ->whereNotNull('e.user_id');
 
@@ -93,7 +89,7 @@ class ExpenseReportController extends Controller
                 ->keyBy('user_id');
         }
 
-        // 2. Fund Received aggregation (delivered fund distributions within date range)
+        // Fund Received aggregation (delivered fund distributions within date range)
         $fundDistQuery = DB::table('fund_distributions as fd')
             ->where('fd.status', 'delivered')
             ->whereNotNull('fd.user_id');
@@ -115,14 +111,14 @@ class ExpenseReportController extends Controller
             COALESCE(SUM(COALESCE(fd.received_amount, fd.amount)), 0) as fund_received
         ")->groupBy('fd.user_id')->get()->keyBy('user_id');
 
-        // 3. Live Current Fund Balances
+        // Live Current Fund Balances
         $currentFundRows = DB::table('current_funds')
             ->when(!empty($filters['user_id']), fn($q) => $q->where('user_id', $filters['user_id']))
             ->select('user_id', 'balance')
             ->get()
             ->keyBy('user_id');
 
-        // 4. Determine relevant MR user IDs
+        // Determine relevant MR user IDs
         // When filtering strictly by category or specific status, list only MRs with matching expenses.
         if (!empty($filters['category_id']) || $filters['status'] !== 'all') {
             $userIds = $expRows->keys()->map(fn($id) => (int) $id)->unique()->values();
@@ -252,9 +248,7 @@ class ExpenseReportController extends Controller
         ]);
     }
 
-    /**
-     * Show drill-down expense & fund breakdown modal for a single representative.
-     */
+    
     public function detailsModal(Request $request, int $user)
     {
         $filters = $this->resolveReportFilters($request);
@@ -275,7 +269,7 @@ class ExpenseReportController extends Controller
             ->orderByDesc('id')
             ->first();
 
-        // 1. Expenses List
+        // Expenses List
         $expensesQuery = Expense::with(['items.category:id,name,requires_location'])
             ->where('user_id', $userId);
 
@@ -299,7 +293,7 @@ class ExpenseReportController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        // 2. Category Breakdown
+        // Category Breakdown
         $catQuery = DB::table('expense_items as ei')
             ->join('expenses as e', 'e.id', '=', 'ei.expense_id')
             ->leftJoin('expense_categories as ec', 'ec.id', '=', 'ei.expense_category_id')
@@ -334,7 +328,7 @@ class ExpenseReportController extends Controller
             ->orderByDesc('total_amount')
             ->get();
 
-        // 3. Delivered Fund Distributions
+        // Delivered Fund Distributions
         $fundDistQuery = FundDistribution::with([
             'library:id,library_name',
             'fundRequest:id,amount,received_amount,collection_type,library_id,collection_source',
@@ -387,9 +381,7 @@ class ExpenseReportController extends Controller
         ]);
     }
 
-    /**
-     * Resolve and validate filter inputs.
-     */
+    
     public function resolveReportFilters(Request $request): array
     {
         $fromInput = trim((string) ($request->input('from_date') ?? $request->input('from') ?? $request->input('start_date') ?? ''));

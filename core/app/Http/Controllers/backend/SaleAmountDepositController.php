@@ -14,9 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 class SaleAmountDepositController extends Controller
 {
-    /**
-     * Display the Sale Amount Deposit listing page.
-     */
+    
     public function index()
     {
         $totalApproved = (float) SaleDeposit::where('status', 'approved')->sum('amount');
@@ -32,9 +30,7 @@ class SaleAmountDepositController extends Controller
         ));
     }
 
-    /**
-     * DataTable AJAX provider for Sale Amount Deposits.
-     */
+    
     public function listAjax(Request $request)
     {
         $draw      = (int) $request->input('draw');
@@ -158,18 +154,14 @@ class SaleAmountDepositController extends Controller
         ]);
     }
 
-    /**
-     * Show modal to record a new Sale Amount Deposit.
-     */
+    
     public function createModal()
     {
         $today = Carbon::today()->toDateString();
         return view('backend.modules.sale_deposit.createModal', compact('today'));
     }
 
-    /**
-     * Store a new Sale Amount Deposit.
-     */
+    
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -233,18 +225,14 @@ class SaleAmountDepositController extends Controller
         }
     }
 
-    /**
-     * Status change modal.
-     */
+    
     public function statusModal(SaleDeposit $saleDeposit)
     {
         $saleDeposit->load(['user:id,name,phone', 'representative:id,user_id,employee_id']);
         return view('backend.modules.sale_deposit.statusModal', compact('saleDeposit'));
     }
 
-    /**
-     * Update deposit status (Approve / Reject).
-     */
+   
     public function updateStatus(Request $request, SaleDeposit $saleDeposit)
     {
         $data = $request->validate([
@@ -323,9 +311,7 @@ class SaleAmountDepositController extends Controller
         }
     }
 
-    /**
-     * Show modal to edit a pending deposit.
-     */
+    
     public function editModal(SaleDeposit $saleDeposit)
     {
         if ($saleDeposit->status === 'approved') {
@@ -336,9 +322,7 @@ class SaleAmountDepositController extends Controller
         return view('backend.modules.sale_deposit.editModal', compact('saleDeposit'));
     }
 
-    /**
-     * Update pending deposit.
-     */
+   
     public function update(Request $request, SaleDeposit $saleDeposit)
     {
         if ($saleDeposit->status === 'approved') {
@@ -377,9 +361,7 @@ class SaleAmountDepositController extends Controller
         return response()->json(['ok' => true, 'msg' => 'Deposit updated successfully.']);
     }
 
-    /**
-     * Delete pending deposit.
-     */
+    
     public function destroy(SaleDeposit $saleDeposit)
     {
         if ($saleDeposit->status === 'approved') {
@@ -391,11 +373,7 @@ class SaleAmountDepositController extends Controller
         return response()->json(['ok' => true, 'msg' => 'Deposit record deleted successfully.']);
     }
 
-    /**
-     * Record deposit audit in FundTransferLedger.
-     * Note: current_funds is reserved exclusively for Expense / Fund allowances.
-     * Spot Sale cash is tracked via (Total Spot Sales - Total Approved Deposits).
-     */
+    
     private function applyDepositFundDeduction(SaleDeposit $deposit): void
     {
         $amount = (float) $deposit->amount;

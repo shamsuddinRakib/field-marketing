@@ -581,9 +581,7 @@ class BookRequestController extends Controller
         ]);
     }
 
-    /**
-     * @return int[]
-     */
+ 
     private function resolveMrAssignedUpazilaIds(MarketingRepresentative $mr): array
     {
         $mr->loadMissing('territories');

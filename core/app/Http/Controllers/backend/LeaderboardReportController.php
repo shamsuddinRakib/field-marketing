@@ -9,9 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class LeaderboardReportController extends Controller
 {
-    /**
-     * Display the Leaderboard Report index page.
-     */
+    
     public function index()
     {
         $now            = Carbon::now();
@@ -27,9 +25,7 @@ class LeaderboardReportController extends Controller
         ));
     }
 
-    /**
-     * AJAX provider for Leaderboard Report (Institutions, Libraries, Teachers).
-     */
+   
     public function listAjax(Request $request)
     {
         $filters = $this->resolveFilters($request);
@@ -59,9 +55,7 @@ class LeaderboardReportController extends Controller
         ]);
     }
 
-    /**
-     * Resolve and normalize request filters.
-     */
+    
     protected function resolveFilters(Request $request): array
     {
         $now    = Carbon::now();
@@ -156,9 +150,7 @@ class LeaderboardReportController extends Controller
         ];
     }
 
-    /**
-     * Query Institution Leaderboard (School, College, Coaching, Batch).
-     */
+    
     protected function getInstitutionLeaderboard(array $filters): array
     {
         $itemsSub = $this->specimenItemsSubquery();
@@ -229,9 +221,7 @@ class LeaderboardReportController extends Controller
         })->all();
     }
 
-    /**
-     * Query Library Leaderboard (Wholesaler, Retailer, Agent).
-     */
+    
     protected function getLibraryLeaderboard(array $filters): array
     {
         $itemsSub = $this->specimenItemsSubquery();
@@ -301,9 +291,7 @@ class LeaderboardReportController extends Controller
         })->all();
     }
 
-    /**
-     * Query Teacher Leaderboard.
-     */
+    
     protected function getTeacherLeaderboard(array $filters): array
     {
         $itemsSub = $this->specimenItemsSubquery();
@@ -370,9 +358,7 @@ class LeaderboardReportController extends Controller
         })->all();
     }
 
-    /**
-     * Subquery to aggregate specimen item quantities per assign_specimen record.
-     */
+    
     protected function specimenItemsSubquery()
     {
         return DB::table('assign_specimen_items')
@@ -380,9 +366,7 @@ class LeaderboardReportController extends Controller
             ->groupBy('assign_specimen_id');
     }
 
-    /**
-     * Apply deterministic sorting with tie-breakers.
-     */
+    
     protected function applySorting($query, string $sortBy, bool $hasUniqueTeachers): void
     {
         if ($sortBy === 'sale') {

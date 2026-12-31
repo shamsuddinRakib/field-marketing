@@ -427,7 +427,7 @@ class ExpenseController extends Controller
 
     public function editModal(Expense $expense)
     {
-        // 🔒 Posted / cancelled expense edit block (UI safety)
+        // Posted / cancelled expense edit block
         if (in_array($expense->status, ['posted', 'cancelled'], true)) {
             abort(403, ucfirst($expense->status) . ' expense cannot be edited');
         }
@@ -445,7 +445,7 @@ class ExpenseController extends Controller
 
     public function update(Request $req, Expense $expense)
     {
-        // 🔒 Posted / cancelled expense cannot be modified
+        // Posted / cancelled expense cannot be modified
         if (in_array($expense->status, ['posted', 'cancelled'], true)) {
             return response()->json([
                 'ok' => false,
@@ -631,9 +631,6 @@ class ExpenseController extends Controller
         ]);
     }
 
-    /**
-     * Update expense status from draft to posted or cancelled
-     */
     public function toggleStatus(Request $req, Expense $expense)
     {
         $validated = $req->validate([

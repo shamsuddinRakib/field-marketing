@@ -11,9 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class AssignSpecimenReportController extends Controller
 {
-    /**
-     * Display the Specimen Visit Report main index page.
-     */
+    
     public function index()
     {
         $now            = Carbon::now();
@@ -38,9 +36,7 @@ class AssignSpecimenReportController extends Controller
         ));
     }
 
-    /**
-     * AJAX DataTable data provider with 2-level Quarter-Based Unique Aggregation.
-     */
+    
     public function listAjax(Request $request)
     {
         $filters = $this->resolveReportFilters($request);
@@ -61,7 +57,7 @@ class AssignSpecimenReportController extends Controller
             ? '0 AS raw_library_q'
             : 'SUM(CASE WHEN asp.library_id IS NOT NULL THEN 1 ELSE 0 END) AS raw_library_q';
 
-        // 1. Inner grouping per (MR, calendar year, calendar quarter)
+        // Inner grouping per (MR, calendar year, calendar quarter)
         // Prevents the same Teacher/Library visited multiple times within the same 3-month quarter
         // from inflating the unique count, while automatically recognizing visits in subsequent quarters.
         $quarterAgg = $this->buildReportBaseQuery($filters)
@@ -94,7 +90,7 @@ class AssignSpecimenReportController extends Controller
             )
             ->select('mr1.user_id', 'mr1.employee_id');
 
-        // 2. Outer query: rollup across all active quarters for each MR
+        // Outer query: rollup across all active quarters for each MR
         $records = DB::query()
             ->fromSub($quarterAgg, 'q')
             ->leftJoin('users as u', 'u.id', '=', 'q.user_id')
@@ -187,9 +183,7 @@ class AssignSpecimenReportController extends Controller
         ]);
     }
 
-    /**
-     * Show drill-down details modal for a single representative.
-     */
+    
     public function detailsModal(Request $request, int $user)
     {
         $filters = $this->resolveReportFilters($request);
@@ -240,9 +234,7 @@ class AssignSpecimenReportController extends Controller
         ]);
     }
 
-    /**
-     * Resolve and validate all filter inputs.
-     */
+  
     public function resolveReportFilters(Request $request): array
     {
         $allowedPeriods = ['current_quarter', 'last_quarter', 'q1', 'q2', 'q3', 'q4', 'all_quarters', 'custom'];
@@ -320,9 +312,7 @@ class AssignSpecimenReportController extends Controller
         ];
     }
 
-    /**
-     * Build base query from assign_specimens with date fallback & joins.
-     */
+   
     public function buildReportBaseQuery(array $filters, ?int $forceUserId = null)
     {
         // Join with subquery of assign_specimen_items to sum quantities per assign record
@@ -374,9 +364,7 @@ class AssignSpecimenReportController extends Controller
         return $query;
     }
 
-    /**
-     * Fetch breakdown per specific Teacher or Library for the details modal.
-     */
+   
     public function fetchVisitTargetBreakdown(array $filters, int $userId, string $targetType)
     {
         $isTeacher = $targetType === 'teacher';

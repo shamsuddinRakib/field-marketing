@@ -270,7 +270,7 @@ class AssignSpecimenController extends Controller
 
         DB::beginTransaction();
         try {
-            // 1. Verify MR has sufficient specimen stock in hand before assigning (when giving products)
+            // Verify MR has sufficient specimen stock in hand before assigning (when giving products)
             if (!empty($merged)) {
                 foreach ($merged as $productId => $qty) {
                     $stock = CurrentStock::where('user_id', $data['user_id'])
@@ -287,7 +287,7 @@ class AssignSpecimenController extends Controller
                 }
             }
 
-            // 2. Create AssignSpecimen directly with approved status
+            // Create AssignSpecimen directly with approved status
             $specimen = AssignSpecimen::create([
                 'user_id'          => $data['user_id'],
                 'teacher_id'       => $data['customer_type'] === 'teacher' ? $data['teacher_id'] : null,
@@ -306,7 +306,7 @@ class AssignSpecimenController extends Controller
                 'status'           => 'approved',
             ]);
 
-            // 3. Create items, decrement CurrentStock, and record StockLedger OUT (when giving products)
+            // Create items, decrement CurrentStock, and record StockLedger OUT (when giving products)
             if (!empty($merged)) {
                 foreach ($merged as $productId => $qty) {
                     AssignSpecimenItem::create([

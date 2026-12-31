@@ -9,17 +9,13 @@ use Illuminate\Support\Facades\DB;
 
 class FieldMarketingReportController extends Controller
 {
-    /**
-     * Display the Field Marketing Reports Hub (card-based navigation).
-     */
+
     public function index()
     {
         return view('backend.modules.reports.field_marketing.index');
     }
 
-    /**
-     * Display the Monthly Expense Report page.
-     */
+
     public function monthly()
     {
         $now          = Carbon::now();
@@ -38,9 +34,7 @@ class FieldMarketingReportController extends Controller
         ));
     }
 
-    /**
-     * AJAX JSON provider for Monthly Report (D.A, H.R, Total D.A, T.A, M.A, TOB, O.Exp, Total).
-     */
+
     public function monthlyAjax(Request $request)
     {
         $data = $request->validate([
@@ -119,9 +113,7 @@ class FieldMarketingReportController extends Controller
         ]);
     }
 
-    /**
-     * Display the Quarterly Team Performance Report page.
-     */
+
     public function quarterly()
     {
         $now            = Carbon::now();
@@ -137,9 +129,7 @@ class FieldMarketingReportController extends Controller
         ));
     }
 
-    /**
-     * AJAX JSON provider for Quarterly Team Performance (Present vs Previous Quarter).
-     */
+
     public function quarterlyAjax(Request $request)
     {
         $data = $request->validate([
@@ -176,9 +166,7 @@ class FieldMarketingReportController extends Controller
         ]);
     }
 
-    /**
-     * Display the Quarterly Cost report page (3-month breakdown of Salary, Expenses & Specimen Copy).
-     */
+
     public function quarterlyCost()
     {
         $now            = Carbon::now();
@@ -194,9 +182,7 @@ class FieldMarketingReportController extends Controller
         ));
     }
 
-    /**
-     * AJAX JSON provider for Quarterly Cost (Salary + Expense Categories + Specimen Copy per month).
-     */
+
     public function quarterlyCostAjax(Request $request)
     {
         $data = $request->validate([
@@ -380,9 +366,7 @@ class FieldMarketingReportController extends Controller
         ]);
     }
 
-    /**
-     * Display the Marketing Representatives Performance List page.
-     */
+
     public function mrPerformance()
     {
         $now            = Carbon::now();
@@ -398,9 +382,7 @@ class FieldMarketingReportController extends Controller
         ));
     }
 
-    /**
-     * AJAX JSON provider for MR Performance List.
-     */
+
     public function mrPerformanceAjax(Request $request)
     {
         $data = $request->validate([
@@ -425,9 +407,7 @@ class FieldMarketingReportController extends Controller
         ]);
     }
 
-    /**
-     * Display the MR Performance Leaderboard page.
-     */
+
     public function mrPerformanceLeaderboard()
     {
         $now            = Carbon::now();
@@ -443,9 +423,7 @@ class FieldMarketingReportController extends Controller
         ));
     }
 
-    /**
-     * AJAX JSON provider for MR Performance Leaderboard (shares API leaderboard logic).
-     */
+
     public function mrPerformanceLeaderboardAjax(Request $request)
     {
         $apiResponse = app(\App\Http\Controllers\api\MrPerformanceLeaderboardController::class)->index($request);
@@ -454,9 +432,7 @@ class FieldMarketingReportController extends Controller
         return response()->json($payload['data'] ?? []);
     }
 
-    /**
-     * Display the Category Wise Average Visiting Performance page.
-     */
+
     public function categoryAverage()
     {
         $now            = Carbon::now();
@@ -472,9 +448,7 @@ class FieldMarketingReportController extends Controller
         ));
     }
 
-    /**
-     * AJAX JSON provider for Category Wise Average Visiting Performance (Top to Low + Top 10 Avg).
-     */
+
     public function categoryAverageAjax(Request $request)
     {
         $data = $request->validate([
@@ -649,9 +623,7 @@ class FieldMarketingReportController extends Controller
         ]);
     }
 
-    /**
-     * Resolve month, year, start/end dates and formatted month label.
-     */
+
     private function resolveMonthRange(array $data): array
     {
         $now   = Carbon::now();
@@ -871,9 +843,7 @@ class FieldMarketingReportController extends Controller
         ];
     }
 
-    /**
-     * Resolve current and previous comparison date ranges from period filter.
-     */
+
     private function resolveComparisonPeriodPair(array $data): array
     {
         $now    = Carbon::now();
@@ -927,15 +897,13 @@ class FieldMarketingReportController extends Controller
             $y = $now->year;
         }
 
-        [, , $curStart, $curEnd, $curLabel, , , $prevStart, $prevEnd, $prevLabel] =
+        [,, $curStart, $curEnd, $curLabel,,, $prevStart, $prevEnd, $prevLabel] =
             $this->resolveQuarterPair(['quarter' => $q, 'year' => $y]);
 
         return [$curStart, $curEnd, $curLabel, $prevStart, $prevEnd, $prevLabel];
     }
 
-    /**
-     * Fetch active MRs for filter dropdown.
-     */
+
     private function fetchActiveMrs()
     {
         return DB::table('marketing_representatives as mr')
@@ -946,9 +914,7 @@ class FieldMarketingReportController extends Controller
             ->get();
     }
 
-    /**
-     * Resolve present quarter and previous quarter date ranges and labels.
-     */
+
     private function resolveQuarterPair(array $data): array
     {
         $now = Carbon::now();
@@ -973,9 +939,8 @@ class FieldMarketingReportController extends Controller
         ];
     }
 
-    /**
-     * Fetch quarter-based unique counts (excluding Library) and CPV/CPTV metrics.
-     */
+    // Fetch quarter-based unique counts (excluding Library) and CPV/CPTV metrics.
+
     private function fetchQuarterMetrics(string $startDate, string $endDate, ?int $filterUserId): array
     {
         $visitStats = DB::table('assign_specimens as asp')
@@ -1024,9 +989,7 @@ class FieldMarketingReportController extends Controller
         ];
     }
 
-    /**
-     * Build a single Present vs Previous Quarter comparison row.
-     */
+   
     private function buildComparisonRow(string $key, string $label, float $current, float $previous, bool $isCurrency = false): array
     {
         $diff = round($current - $previous, 2);
@@ -1314,9 +1277,7 @@ class FieldMarketingReportController extends Controller
         return $ranked;
     }
 
-    /**
-     * Safely convert integer IDs into a SQL IN(...) list (fallback -1 when empty).
-     */
+   
     private function toSqlIdList(array $ids): string
     {
         $clean = array_values(array_filter(array_map('intval', $ids), fn($v) => $v > 0));

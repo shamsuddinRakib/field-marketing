@@ -75,7 +75,7 @@ class InstitutionController extends Controller
             $statusRaw = trim($row['status'] ?? 'Active');
             $status = in_array(strtolower($statusRaw), ['1', 'active', 'true', 'সক্রিয়']) ? 1 : 0;
 
-            // 1. Resolve District
+            // Resolve District
             $district = $districtName !== '' && function_exists('resolve_district_by_name')
                 ? resolve_district_by_name($districtName)
                 : null;
@@ -107,7 +107,7 @@ class InstitutionController extends Controller
                 }
             }
 
-            // 2. Resolve Upazila (strictly scoped by districtId if district is known)
+            // Resolve Upazila (strictly scoped by districtId if district is known)
             $upazila = $upazilaName !== '' && function_exists('resolve_upazila_by_name')
                 ? resolve_upazila_by_name($upazilaName, $districtId)
                 : null;
@@ -166,14 +166,14 @@ class InstitutionController extends Controller
 
             $locText = $district ? ($district->district_bn_name ?: $district->district_name) : $districtName;
 
-            // 3. Identify if institution already exists in DB
+            // Identify if institution already exists in DB
             $existing = null;
             if ($code !== '') {
                 $existing = Institution::where('code', $code)->first();
             }
 
             if (!$existing && $name !== '') {
-                // 3a. Exact match: same name + same district + same upazila
+                // Exact match: same name + same district + same upazila
                 if ($districtId && $upazilaId) {
                     $existing = Institution::where('institution_name', $name)
                         ->where('district_id', $districtId)
@@ -181,7 +181,7 @@ class InstitutionController extends Controller
                         ->first();
                 }
 
-                // 3b. Match same name + same district where upazila_id is NULL in DB
+                // Match same name + same district where upazila_id is NULL in DB
                 if (!$existing && $districtId) {
                     $existing = Institution::where('institution_name', $name)
                         ->where('district_id', $districtId)
@@ -189,7 +189,7 @@ class InstitutionController extends Controller
                         ->first();
                 }
 
-                // 3c. Match same name where both district_id and upazila_id are NULL in DB
+                // Match same name where both district_id and upazila_id are NULL in DB
                 if (!$existing) {
                     $existing = Institution::where('institution_name', $name)
                         ->whereNull('district_id')
@@ -197,7 +197,7 @@ class InstitutionController extends Controller
                         ->first();
                 }
 
-                // 3d. Legacy Barguna record patch (district_id=1, upazila_id=1) when incoming district is not Barguna
+                // Legacy Barguna record patch (district_id=1, upazila_id=1) when incoming district is not Barguna
                 if (!$existing && $districtId && $districtId != 1) {
                     $existing = Institution::where('institution_name', $name)
                         ->where('district_id', 1)
@@ -206,7 +206,7 @@ class InstitutionController extends Controller
                 }
             }
 
-            // 4. If existing institution is found: check if any NULL / missing fields can be backfilled
+            // If existing institution is found: check if any NULL / missing fields can be backfilled
             if ($existing) {
                 $needsUpdate = false;
                 $updateData = [];
@@ -407,9 +407,7 @@ class InstitutionController extends Controller
                 });
             }
 
-            // =========================================================================
-            // COLUMN-WISE FILTERS (Upazila, District, Division, Status)
-            // =========================================================================
+            
             $filterUpazila = trim((string) ($request->input('filter_upazila') ?: $request->input('columns.4.search.value', '')));
             if ($filterUpazila !== '') {
                 $query->where('u.upazila_name', 'like', "%{$filterUpazila}%");
